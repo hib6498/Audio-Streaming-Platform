@@ -8,6 +8,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.S3StorageService;
 import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.track.dtos.UpdateTrackMetadataRequest;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
@@ -35,18 +36,33 @@ public class TrackService {
     this.playlistService = playlistService;
   }
 
+  private static void assertOwner(TrackEntity track, Long userId) {
+    Long ownerId =
+        track.getFeatures().stream()
+            .filter(feature -> feature.getRole() == TrackRole.OWNER)
+            .findAny()
+            .orElseThrow(
+                () -> new IllegalStateException("Track " + track.getTrackId() + " has no owner"))
+            .getUserInfo()
+            .getUserId();
+    if (!Objects.equals(ownerId, userId)) throw new ForbiddenException("You do not own this track");
+  }
+
   @Transactional
   public TrackEntity saveTrackMetadata(
       UserInfoEntity userInfoEntity, UpdateTrackMetadataRequest detailsDTO, Long trackId) {
-    String artworkSavedUri = "";
-    if (detailsDTO.coverArt() != null) {
-      artworkSavedUri = storageService.saveArtwork(detailsDTO.coverArt());
-    }
-
     TrackEntity track =
         trackRepository
             .findByIdWithFeatures(trackId)
             .orElseThrow(() -> new NotFoundException("Track doesn't exist for given is"));
+
+    // Authorize BEFORE any side effect (file write, feature rewrite).
+    assertOwner(track, userInfoEntity.getUserId());
+
+    String artworkSavedUri = "";
+    if (detailsDTO.coverArt() != null) {
+      artworkSavedUri = storageService.saveArtwork(detailsDTO.coverArt());
+    }
 
     if (detailsDTO.featureIds().isPresent()) {
       List<UserInfoEntity> features = new ArrayList<>();
@@ -54,17 +70,6 @@ public class TrackService {
       features.addAll(userService.gatherUsersInfo(detailsDTO.featureIds().get().stream().toList()));
       updateFeaturesForTrack(track, features, userInfoEntity.getUserId());
     }
-
-    boolean isOwner =
-        Objects.equals(
-            track.getFeatures().stream()
-                .filter(entity -> entity.getRole() == TrackRole.OWNER)
-                .findAny()
-                .orElseThrow(() -> new RuntimeException("No owner found"))
-                .getUserInfo()
-                .getUserId(),
-            userInfoEntity.getUserId());
-    if (!isOwner) throw new ForbiddenException("You do not own the track");
     track.setTitle(detailsDTO.trackName());
 
     if (!artworkSavedUri.isBlank()) {
@@ -90,11 +95,20 @@ public class TrackService {
     return trackRepository.save(trackEntity);
   }
 
-  public TrackEntity markTrackEncoding(Long trackId) {
+  @Transactional
+  public TrackEntity markTrackEncoding(Long trackId, Long uploadId, Long callerId) {
     TrackEntity trackEntity =
         trackRepository
-            .findById(trackId)
+            .findByIdWithFeatures(trackId)
             .orElseThrow(() -> new NotFoundException("No track entry found."));
+
+    assertOwner(trackEntity, callerId);
+
+    StorageStatusEntity store = trackEntity.getStore();
+    if (store == null || !Objects.equals(store.getId(), uploadId)) {
+      throw new ForbiddenException("This upload does not belong to the track");
+    }
+
     trackEntity.setTrackStatus(TrackStatus.ENCODING);
     return trackRepository.save(trackEntity);
   }
@@ -142,19 +156,18 @@ public class TrackService {
 
     List<TrackUserEntity> features =
         featuresInfo.stream()
-            .map(
-                user ->
-                    new TrackUserEntity()
-                        .setKey(
-                            new TrackUserKey()
-                                .setTrackId(track.getTrackId())
-                                .setUserId(user.getUserId()))
-                        .setTrack(track)
-                        .setRole(
-                            Objects.equals(user.getUserId(), ownerId)
-                                ? TrackRole.OWNER
-                                : TrackRole.FEATURE)
-                        .setUserInfo(user))
+            .map(user ->
+                new TrackUserEntity()
+                    .setKey(
+                        new TrackUserKey()
+                            .setTrackId(track.getTrackId())
+                            .setUserId(user.getUserId()))
+                    .setTrack(track)
+                    .setRole(
+                        Objects.equals(user.getUserId(), ownerId)
+                            ? TrackRole.OWNER
+                            : TrackRole.FEATURE)
+                    .setUserInfo(user))
             .toList();
 
     track.getFeatures().addAll(features);
