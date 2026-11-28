@@ -33,6 +33,8 @@ public class TrackController {
   @GetMapping("/{trackId}")
   public ResponseEntity<TrackInfo> getTrack(@PathVariable Long trackId) {
     TrackEntity details = trackService.getTrack(trackId);
+    if (details.getTrackStatus() == TrackStatus.FAILED)
+      throw new ForbiddenException("Track processing failed");
     if (details.getTrackStatus() != TrackStatus.READY)
       throw new ForbiddenException("Track is not yet ready");
 
@@ -112,7 +114,8 @@ public class TrackController {
     UserInfoEntity user = userService.populateUserInfoObject(userInfo);
     StorageStatusEntity statusEntity =
         s3StorageService.presignedPutRequestComplete(request.uploadId());
-    TrackEntity trackEntity = trackService.markTrackEncoding(request.trackId());
+    TrackEntity trackEntity =
+        trackService.markTrackEncoding(request.trackId(), request.uploadId(), user.getUserId());
     trackEventProducer.sendTrackProcessEvent(
         new TrackProcessEvent(trackEntity.getTrackId(), statusEntity.getS3Key()));
     return ResponseEntity.ok().build();

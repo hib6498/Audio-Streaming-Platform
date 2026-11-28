@@ -3,6 +3,7 @@ package org.hib6498.audio_streaming.track;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
@@ -15,6 +16,7 @@ import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 public class TrackService {
   private final TrackRepository trackRepository;
@@ -172,5 +174,28 @@ public class TrackService {
 
     track.getFeatures().addAll(features);
     return track.getFeatures();
+  }
+
+  /**
+   * Called when the transcoder reports a failure. Only an ENCODING track can fail: a late or
+   * duplicate FAILED message must never downgrade a track that is already READY.
+   */
+  @Transactional
+  public TrackEntity markTrackFailed(Long trackId) {
+    TrackEntity track =
+        trackRepository
+            .findById(trackId)
+            .orElseThrow(() -> new NotFoundException("No track entry found."));
+
+    if (track.getTrackStatus() != TrackStatus.ENCODING) {
+      log.warn(
+          "Ignoring FAILED result for track {} because its status is {}",
+          trackId,
+          track.getTrackStatus());
+      return track;
+    }
+
+    track.setTrackStatus(TrackStatus.FAILED);
+    return trackRepository.save(track);
   }
 }
