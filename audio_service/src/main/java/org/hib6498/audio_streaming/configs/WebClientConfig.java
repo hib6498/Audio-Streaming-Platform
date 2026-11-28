@@ -23,46 +23,37 @@ public class WebClientConfig {
         .baseUrl(baseUrl)
 
         // auth filter
-        .filter(
-            (request, next) ->
-                next.exchange(
-                    ClientRequest.from(request)
-                        .headers(h -> h.setBearerAuth(tokenManager.getToken()))
-                        .build()))
+        .filter((request, next) ->
+            next.exchange(
+                ClientRequest.from(request)
+                    .headers(h -> h.setBearerAuth(tokenManager.getToken()))
+                    .build()))
 
         // error logging filter
-        .filter(
-            (request, next) ->
-                next.exchange(request)
-                    .flatMap(
-                        response -> {
-                          if (response.statusCode().isError()) {
-                            return response
-                                .bodyToMono(String.class)
-                                .flatMap(
-                                    body -> {
-                                      System.out.println(
-                                          "WebClient error: "
-                                              + response.statusCode()
-                                              + " Body: "
-                                              + body);
+        .filter((request, next) ->
+            next.exchange(request)
+                .flatMap(response -> {
+                  if (response.statusCode().isError()) {
+                    return response
+                        .bodyToMono(String.class)
+                        .flatMap(body -> {
+                          System.out.println(
+                              "WebClient error: " + response.statusCode() + " Body: " + body);
 
-                                      // rebuild response so downstream can still read it
-                                      ClientResponse newResponse =
-                                          ClientResponse.create(response.statusCode())
-                                              .headers(
-                                                  headers ->
-                                                      headers.addAll(
-                                                          response.headers().asHttpHeaders()))
-                                              .body(body)
-                                              .build();
+                          // rebuild response so downstream can still read it
+                          ClientResponse newResponse =
+                              ClientResponse.create(response.statusCode())
+                                  .headers(
+                                      headers -> headers.addAll(response.headers().asHttpHeaders()))
+                                  .body(body)
+                                  .build();
 
-                                      return Mono.just(newResponse);
-                                    });
-                          }
+                          return Mono.just(newResponse);
+                        });
+                  }
 
-                          return Mono.just(response);
-                        }))
+                  return Mono.just(response);
+                }))
         .build();
   }
 

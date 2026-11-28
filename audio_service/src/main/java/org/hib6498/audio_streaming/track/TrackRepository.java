@@ -10,16 +10,16 @@ import org.springframework.data.repository.query.Param;
 public interface TrackRepository extends JpaRepository<TrackEntity, Long> {
   @Query(
       """
-                SELECT DISTINCT new org.hib6498.audio_streaming.user.UserInfoDTO(
-                    u.userId,
-                    u.username,
-                    u.displayName,
-                    u.profilePic
-                )
-                FROM TrackUserEntity tu
-                JOIN tu.userInfo u
-                JOIN FETCH TrackEntity t
-            """)
+          SELECT DISTINCT new org.hib6498.audio_streaming.user.UserInfoDTO(
+              u.userId,
+              u.username,
+              u.displayName,
+              u.profilePic
+          )
+          FROM TrackUserEntity tu
+          JOIN tu.userInfo u
+          JOIN FETCH TrackEntity t
+      """)
   List<UserInfoDTO> getAllSongsForUser();
 
   @Query("SELECT t FROM TrackEntity t JOIN FETCH t.store WHERE t.trackId = :trackId")

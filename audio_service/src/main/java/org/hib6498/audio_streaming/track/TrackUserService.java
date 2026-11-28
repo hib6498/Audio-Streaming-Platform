@@ -28,19 +28,18 @@ public class TrackUserService {
       TrackEntity track, List<UserInfoEntity> featuresInfo, Long ownerId) {
     List<TrackUserEntity> features =
         featuresInfo.stream()
-            .map(
-                user ->
-                    new TrackUserEntity()
-                        .setKey(
-                            new TrackUserKey()
-                                .setTrackId(track.getTrackId())
-                                .setUserId(user.getUserId()))
-                        .setTrack(track)
-                        .setRole(
-                            Objects.equals(user.getUserId(), ownerId)
-                                ? TrackRole.OWNER
-                                : TrackRole.FEATURE)
-                        .setUserInfo(user))
+            .map(user ->
+                new TrackUserEntity()
+                    .setKey(
+                        new TrackUserKey()
+                            .setTrackId(track.getTrackId())
+                            .setUserId(user.getUserId()))
+                    .setTrack(track)
+                    .setRole(
+                        Objects.equals(user.getUserId(), ownerId)
+                            ? TrackRole.OWNER
+                            : TrackRole.FEATURE)
+                    .setUserInfo(user))
             .toList();
 
     return trackUserRepository.saveAll(features);

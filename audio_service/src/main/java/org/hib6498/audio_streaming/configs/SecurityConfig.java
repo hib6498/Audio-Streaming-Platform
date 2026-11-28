@@ -23,9 +23,8 @@ public class SecurityConfig {
     return http.csrf(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
-        .authorizeHttpRequests(
-            request ->
-                request.requestMatchers("/track/upload").authenticated().anyRequest().permitAll())
+        .authorizeHttpRequests(request ->
+            request.requestMatchers("/track/upload").authenticated().anyRequest().permitAll())
         .addFilterAfter(jwtFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
   }

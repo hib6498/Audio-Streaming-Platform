@@ -18,7 +18,7 @@ public class RabbitMQConfig {
   public static final String TRACK_EVENTS_ROUTING_KEY = "track.events.process";
   public static final String TRACK_COMPLETE_QUEUE = "track.transcode.complete";
 
-  //user queue
+  // user queue
   @Bean
   public Queue profileUpdateQueue() {
     return QueueBuilder.durable(USER_QUEUE).quorum().build();
@@ -47,7 +47,9 @@ public class RabbitMQConfig {
 
   @Bean
   public Binding trackEventsBinding(Queue trackEventsQueue, TopicExchange trackEventsExchange) {
-    return BindingBuilder.bind(trackEventsQueue).to(trackEventsExchange).with(TRACK_EVENTS_ROUTING_KEY);
+    return BindingBuilder.bind(trackEventsQueue)
+        .to(trackEventsExchange)
+        .with(TRACK_EVENTS_ROUTING_KEY);
   }
 
   @Bean
