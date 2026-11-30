@@ -1,234 +1,212 @@
 # Audio Streaming Platform
 
-A SoundCloud-inspired audio streaming platform built to explore production-grade system design patterns including presigned upload flows, asynchronous media processing, and multi-service containerized deployment.
+A SoundCloud-inspired audio streaming platform. Artists sign up, upload tracks, and organise them into playlists; listeners browse artists and stream tracks.
+
+**What you can do with it**
+
+- Register and log in (JWT authentication)
+- Upload audio files directly to object storage using presigned URLs
+- Have uploads converted to Opus/OGG in the background
+- Edit track metadata, cover art and featured artists
+- Browse artists and their discographies, build playlists, and stream tracks
+
+## What's in the repo
+
+| Part | Folder | What it is | Port |
+|---|---|---|---|
+| Auth service | `auth_service/` | Spring Boot. Registration, login, JWT issuing, profile pictures | 8080 |
+| Audio service | `audio_service/` | Spring Boot. Tracks, playlists, artists, uploads, streaming | 8090 |
+| Transcoding worker | `transcoding/` | Python. Converts uploaded audio in the background | none |
+| Config server | `config/` | Spring Cloud Config. Serves configuration to both Spring services | 8888 |
+| Frontend | `frontend/` | React + Vite web app | 5173 |
+
+It also needs three pieces of infrastructure, which `docker-compose.yml` provides: **PostgreSQL** (host port 5433), **RabbitMQ** (5672, management UI on 15672) and **Garage**, an S3-compatible object store (3900).
+
+The API base URLs are `http://localhost:8080/api/v1` (auth) and `http://localhost:8090/api/v1` (audio).
 
 ---
 
-## Architecture Overview
-
-```
-Client
-  |
-  |-- POST /api/v1/tracks/upload/presigned-url --> Audio Service (Spring Boot)
-  |                                                        |
-  |                                                   Garage (S3)
-  |                                                        |
-  |-- PUT (presigned URL) -------------------------------->|
-  |
-  |-- POST /api/v1/tracks/upload/complete ---------> Audio Service
-                                                           |
-                                                    RabbitMQ (track.transcode)
-                                                           |
-                                               Python Transcoding Worker
-                                                           |
-                                                    ffprobe + ffmpeg
-                                                           |
-                                                    Garage (S3)
-                                                           |
-                                                    RabbitMQ (track.transcode.complete)
-                                                           |
-                                               Audio Service RabbitListener
-                                                           |
-                                                      PostgreSQL
-```
-
-Schema
-![er_diagram](https://github.com/hib6498/Audio-Streaming-Platform/blob/5ba5a80de53177357db8616bc4db50d0b95e1e21/er_diagram.png)
----
-
-## Services
-
-### Auth Service (Spring Boot)
-
-Handles user identity and issues credentials consumed by the audio service.
-
-Responsibilities:
-- User registration and login
-- Issues JWT tokens for authenticated sessions
-- Publishes user info events to RabbitMQ (`user` queue) on profile changes so the audio service stays in sync without direct service-to-service calls
-
-### Audio Service (Spring Boot)
-
-The core API server, authenticated via JWT tokens issued by the auth service.
-
-Exposes:
-- `/api/v1/**` — versioned REST API for tracks, playlists, artists, and user profiles
-
-Responsibilities:
-- Consumes user info events from RabbitMQ to maintain a local user read model
-- Issues presigned PUT URLs for direct client-to-S3 uploads
-- Manages track metadata, upload status, and artist relationships
-- Publishes transcoding jobs to RabbitMQ after upload confirmation
-- Listens for transcoding results and updates track status accordingly
-- Serves cover art via a proxy endpoint (Garage is not publicly accessible)
-- Runs a scheduled reconciliation job to resolve uploads that never hit the complete endpoint
-
-### Transcoding Worker (Python + Pika)
-
-A standalone worker that consumes from the `track.transcode` queue and processes audio files.
-
-Processing pipeline per track:
-1. Download original file from Garage
-2. Probe with ffprobe to determine codec and bitrate
-3. Decide whether to transcode based on format and bitrate
-    - Lossless (FLAC, WAV, AIFF, ALAC) — always transcode to Opus
-    - Lossy above 128k — transcode to save bandwidth
-    - Lossy at or below 128k — skip transcode, avoid quality degradation
-4. Transcode with ffmpeg to Opus/OGG at 128k, or remux with codec copy if skipping
-5. Strip all embedded metadata from the output in both cases
-6. Upload processed file back to Garage
-7. Delete original file
-8. Publish result to `track.transcode.complete`
-
-Supports multiple parallel worker processes via `WORKER_COUNT` environment variable. Handles RabbitMQ reconnection, dead lettering for malformed messages, and full cleanup of temporary files on failure.
-
-### Storage (Garage)
-
-Self-hosted S3-compatible object storage. Garage does not support bucket policies, ACLs, or event notifications, so all access control and event handling is managed at the application layer.
-
-Object key structure:
-```
-tracks/{trackId}/audio.ogg       — transcoded audio
-tracks/{trackId}/cover.{ext}     — cover art
-```
-
----
-
-## Key Design Decisions
-
-### Microservices with event-driven user sync
-
-The auth and audio services are independently deployable. Rather than making synchronous calls between them, the auth service publishes user info to a RabbitMQ queue whenever a profile changes. The audio service consumes these events and maintains its own local user read model. This keeps the services decoupled — the audio service never calls the auth service at request time.
-
-### Presigned URL upload flow
-
-Rather than routing file uploads through the application server, the backend issues a short-lived presigned PUT URL. The client uploads directly to Garage and the server is never in the data path. This keeps server memory and bandwidth usage low regardless of file size and allows the upload infrastructure to scale independently.
-
-On upload completion, the client hits `/api/v1/tracks/upload/complete`. A scheduled reconciliation job runs every 60 seconds as a safety net to handle cases where this endpoint is never called — it checks S3 via `headObject` and updates status accordingly.
-
-### Asynchronous transcoding pipeline
-
-Transcoding is offloaded to a separate Python worker via RabbitMQ. The upload endpoint returns immediately after publishing the job, and the track moves through `DRAFT -> PROCESSING -> READY` asynchronously. This prevents long-running ffmpeg processes from blocking HTTP threads and allows the transcoding layer to scale independently of the API.
-
-### Conditional transcoding
-
-The worker probes each file before deciding whether to transcode. Re-encoding an already lossy file at a similar or lower bitrate degrades quality with no benefit. Only files that will meaningfully benefit from transcoding are processed through the ffmpeg encode pipeline — others are remuxed with codec copy to strip metadata while preserving the original audio data exactly.
-
----
-
-## Data Model
-
-```
-tracks
-  id, title, genre, description, status, cover_art_key, created_at, updated_at
-
-storage_status
-  id, track_id (FK), s3_key, status, expires_at, content_type, file_size, deleted_at
-
-track_artists
-  track_id (FK), user_id (FK), role (OWNER | FEATURED), can_edit
-
-users
-  id, ...
-```
-
-Track status flow:
-```
-DRAFT -> PROCESSING -> READY
-                    -> FAILED
-```
-
-Storage status flow:
-```
-PENDING -> COMPLETED
-        -> EXPIRED
-        -> FAILED
-```
-
----
-
-## Getting Started
-
-### Prerequisites
+## Prerequisites
 
 - Docker and Docker Compose
-- Java 21
-- Python 3.12 with uv
-
-### Environment Variables
-
-Each service reads configuration from environment variables. Copy the example files and fill in values:
-
-```bash
-cp transcoder/.env.example transcoder/.env
-```
-
-Required variables for the transcoder worker:
-
-```
-RABBITMQ_URL=amqp://user:password@host:5672/vhost
-S3_ENDPOINT=http://127.0.0.1:3900
-S3_ACCESS_KEY=
-S3_SECRET_KEY=
-S3_REGION=garage
-S3_BUCKET=audio-streaming
-INPUT_QUEUE=track.transcode
-OUTPUT_QUEUE=track.transcode.complete
-WORKER_COUNT=4
-LOG_LEVEL=INFO
-```
-
-### Running with Docker Compose
-
-```bash
-docker compose up
-```
-
-To scale the transcoding worker:
-
-```bash
-docker compose up --scale transcoder=4
-```
+- Java 17
+- Node.js 20.19+ (or 22.12+) and npm, for the frontend
+- [uv](https://docs.astral.sh/uv/), only if you run the worker outside Docker (it then also needs `ffmpeg` installed)
+- `openssl` and `git`, for the one-time setup below
 
 ---
 
-## Project Structure
+## Setup (once)
 
+### 1. Root `.env`
+
+Create a file named `.env` in the repository root. Docker Compose reads it automatically, and git ignores it.
+
+```bash
+ENCRYPT_KEY=<any long random string>            # decrypts {cipher} values in the config repo
+CONFIG_REPO_PATH=/absolute/path/to/config-repo  # see step 2
+GARAGE_DEFAULT_ACCESS_KEY=GK<24 hex characters>
+GARAGE_DEFAULT_SECRET_KEY=<64 hex characters>
+# optional, both default to guest
+# POSTGRES_USER=guest
+# POSTGRES_PASSWORD=guest
 ```
-audio-streaming/
-├── auth-service/                — Spring Boot auth service
-│   └── src/main/java/
-│       └── com/akash/auth_microservice/
-│           ├── user/            — user registration, login, JWT issuance
-│           └── configs/         — security and RabbitMQ configuration
-|           ...
-├── audio-service/               — Spring Boot audio service
-│   └── src/main/java/
-│       └── org/hib6498/audio_streaming/
-│           ├── track/           — track feature (controller, service, repository, entity)
-│           ├── playlist/        — playlist feature
-│           ├── storage/         — storage feature (S3 service, status entity)
-│           ├── user/            — user read model and event consumer
-│           └── configs/         — Spring, S3, and RabbitMQ configuration
-|           ...
-├── transcoder/                  — Python transcoding worker
-│   ├── worker.py
-│   ├── pyproject.toml
-│   ├── uv.lock
-│   └── Dockerfile
-└── docker-compose.yml
+
+Generate the values with:
+
+```bash
+openssl rand -hex 32            # ENCRYPT_KEY and GARAGE_DEFAULT_SECRET_KEY
+echo "GK$(openssl rand -hex 12)"  # GARAGE_DEFAULT_ACCESS_KEY
 ```
+
+`ENCRYPT_KEY` must be the same key that was used to encrypt the `{cipher}` values in the config repo. If you create a new key, re-encrypt those values (step 2).
+
+### 2. Config repo
+
+Both Spring services read their configuration from the config server, which serves it from a **git repository** on the `main` branch. Create one anywhere and point `CONFIG_REPO_PATH` at it:
+
+```bash
+mkdir config-repo && cd config-repo
+git init -b main
+# create the three files below, then:
+git add . && git commit -m "config"
+```
+
+The config server only serves **committed** files, so commit after every change.
+
+| File | Keys it must contain |
+|---|---|
+| `application.yml` (shared) | `spring.datasource.username`, `spring.datasource.password`, `spring.datasource.driver-class-name`, `spring.rabbitmq.host/port/username/password`, `rsa.public-key` |
+| `audio-microservice.yml` | `server.servlet.context-path` (`/api/v1`), `spring.datasource.url` (database `audio_service`), `spring.jpa.hibernate.ddl-auto` (`validate`), `spring.cloud.aws.credentials.access-key` / `secret-key`, `spring.cloud.aws.s3.endpoint` (`http://localhost:3900`), `spring.cloud.aws.s3.path-style-access-enabled` (`true`), `spring.cloud.aws.region.static` (`garage`), `s3.track-bucket` (`music-store`), `s3.assets-bucket` (`music-store-assets`), `AUTH_SERVICE_BASE_URL` (`http://localhost:8080/api/v1`), `CLIENT_ID`, `CLIENT_SECRET`, plus the multipart size limits |
+| `auth-microservice.yml` | `spring.datasource.url` (database `auth_service`), `rsa.private-key`, `STORAGE_LOCATION`, `REFRESH_KEY`, `ACCESS_TOKEN_EXPIRATION` (minutes), `REFRESH_TOKEN_EXPIRATION` (days) |
+
+Notes:
+
+- The Garage access and secret keys in `audio-microservice.yml` are the same pair as `GARAGE_DEFAULT_ACCESS_KEY` / `GARAGE_DEFAULT_SECRET_KEY` in the root `.env`.
+- `CLIENT_ID` and `CLIENT_SECRET` are how the audio service logs in to the auth service. They must match the client the auth service registers on startup (`auth_service/.../audio_client/CredentialsSeed.java`).
+- Generate the JWT signing key pair (3072-bit RSA). The public key goes in `application.yml`, the private key in `auth-microservice.yml`:
+
+  ```bash
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out private.pem
+  openssl pkey -in private.pem -pubout -out public.pem
+  ```
+
+- To store the private key (or any secret) encrypted, start the config server (step 5), then:
+
+  ```bash
+  curl -s http://localhost:8888/encrypt --data-binary @private.pem
+  ```
+
+  Put the output in the YAML as `"{cipher}<output>"`.
+
+### 3. Local `application.properties` for each Spring service
+
+Each service has a small, git-ignored `application.properties` in its own folder. It tells the service who it is and where the config server is.
+
+`auth_service/application.properties`:
+
+```properties
+spring.application.name=auth-microservice
+spring.config.import=configserver:http://localhost:8888
+spring.jpa.hibernate.ddl-auto=update
+```
+
+`audio_service/application.properties`:
+
+```properties
+spring.application.name=audio-microservice
+spring.config.import=configserver:http://localhost:8888
+server.port=8090
+ARTWORK_STORAGE_LOCATION=/absolute/path/to/an/existing/directory
+```
+
+The directory for `ARTWORK_STORAGE_LOCATION` (audio) and `STORAGE_LOCATION` (auth, set in the config repo) must exist and be writable.
+
+### 4. Worker and frontend settings
+
+```bash
+cp transcoding/.env.example transcoding/.env
+cp frontend/.env.example frontend/.env
+```
+
+In `transcoding/.env`, set `S3_ACCESS_KEY` and `S3_SECRET_KEY` to the Garage pair from step 1. The other defaults work with Docker Compose. If you run the worker outside Docker, change `RABBITMQ_URL` to `amqp://guest:guest@localhost:5672` and `S3_ENDPOINT` to `http://localhost:3900`.
+
+The frontend defaults already point at `localhost:8080` and `localhost:8090`.
+
+### 5. Start the infrastructure and create the databases and buckets
+
+```bash
+docker compose up -d postgres rabbit-mq garage config-server
+```
+
+Create the two databases (PostgreSQL only creates a default one):
+
+```bash
+docker exec postgres psql -U guest -c "CREATE DATABASE audio_service;"
+docker exec postgres psql -U guest -c "CREATE DATABASE auth_service;"
+```
+
+Create the two buckets and give the access key permission on them:
+
+```bash
+docker exec garage /garage bucket create music-store
+docker exec garage /garage bucket create music-store-assets
+docker exec garage /garage bucket allow --read --write --owner music-store --key <ACCESS_KEY>
+docker exec garage /garage bucket allow --read --write --owner music-store-assets --key <ACCESS_KEY>
+```
+
+Replace `<ACCESS_KEY>` with your `GARAGE_DEFAULT_ACCESS_KEY`. (Compose also creates an unused bucket called `my-bucket`; ignore it.)
 
 ---
 
-## Tech Stack
+## Run it
 
-| Layer | Technology                                     |
-|---|------------------------------------------------|
-| Auth service | Spring Boot, Spring Security, JWT              |
-| Audio service | Spring Boot, Spring Cloud AWS, Spring Security |
-| Database | PostgreSQL, JPA/Hibernate                      |
-| Message queue | RabbitMQ                                       |
-| Object storage | Garage (S3-compatible)                         |
-| Transcoding | Python, Pika, ffmpeg, ffprobe, boto3           |
-| Containerization | Docker                                         |
+Start things in this order. The audio service must be up before the worker, because the audio service creates the RabbitMQ queues and the worker only attaches to them. It should also be up before you register users, so it is already listening for user events.
+
+```bash
+# 1. audio service (from the repository root)
+./gradlew :audio_service:bootRun
+
+# 2. transcoding worker, in Docker
+docker compose up -d transcoder
+#    or without Docker:
+#    cd transcoding && uv sync && uv run worker.py
+
+# 3. auth service
+./gradlew :auth_service:bootRun
+
+# 4. frontend
+cd frontend && npm install && npm run dev
+```
+
+Open <http://localhost:5173>.
+
+The audio service creates its own database tables on startup (Flyway migrations, in `audio_service/src/main/resources/db/migration`). The auth service creates its tables through Hibernate (`ddl-auto=update`).
+
+### Try it
+
+1. Register and log in from the web app.
+2. Upload a track. The track first shows as not ready, then becomes playable once the worker has converted it.
+
+To call the APIs directly, import `Audio Streaming.postman_collection.json` into Postman. It has requests for registering, logging in, uploading, playlists and more, and uses `auth_base_url` and `audio_base_url` variables.
+
+---
+
+## Useful commands
+
+| Task | Command |
+|---|---|
+| Stop everything in Docker | `docker compose down` |
+| Wipe all data (databases, buckets, queues) | `docker compose down -v`, then redo "Start the infrastructure" |
+| RabbitMQ management UI | <http://localhost:15672> (`guest` / `guest`) |
+| Run the audio service tests | `./gradlew :audio_service:test` (needs Docker for the container-based tests) |
+| Run the worker tests | `cd transcoding && python -m unittest discover -s tests -v` |
+| Run several workers | `docker compose up -d --scale transcoder=3` |
+
+## Troubleshooting
+
+- **The config server won't start**: `ENCRYPT_KEY` or `CONFIG_REPO_PATH` is missing from the root `.env`, or the config repo has no commit on the `main` branch.
+- **A service can't find its configuration**: you changed a file in the config repo but didn't commit it, or `spring.application.name` doesn't match the file name (`audio-microservice`, `auth-microservice`).
+- **The worker logs "Queue not found"**: the audio service hasn't started yet. The worker keeps retrying and connects once it does.
+- **"Port already in use"**: something else is using 8080, 8090, 5433, 5672 or 3900.
+- **Uploads fail with an S3 error**: check that both buckets exist and that the access key has been allowed on them (step 5).
