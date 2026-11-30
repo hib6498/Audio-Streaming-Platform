@@ -22,6 +22,7 @@ public class TrackUserEntity {
   @JoinColumn(name = "user_id")
   private UserInfoEntity userInfo;
 
+  @Enumerated(EnumType.STRING)
   @Column(name = "role", nullable = false)
   private TrackRole role;
 }

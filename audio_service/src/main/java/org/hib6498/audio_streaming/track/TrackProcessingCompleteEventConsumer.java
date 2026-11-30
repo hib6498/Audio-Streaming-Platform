@@ -35,7 +35,7 @@ public class TrackProcessingCompleteEventConsumer {
         trackService.markCompleteTrackUpload(message.trackId(), message.s3Key());
       } else if (FAILED.equals(message.status())) {
         log.error("Transcode failed | trackId={} | error={}", message.trackId(), message.error());
-        trackService.markTrackFailed(message.trackId());
+        trackService.markTrackFailed(message.trackId(), message.error());
       } else {
         throw reject("Unknown status '" + message.status() + "' for track " + message.trackId());
       }

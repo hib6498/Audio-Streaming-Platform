@@ -16,7 +16,8 @@ import org.hibernate.annotations.CreationTimestamp;
 @EqualsAndHashCode(of = "trackId")
 public class TrackEntity {
   @Id
-  @GeneratedValue(strategy = GenerationType.SEQUENCE)
+  @SequenceGenerator(name = "tracks_seq", sequenceName = "tracks_track_id_seq", allocationSize = 50)
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "tracks_seq")
   @Column(name = "track_id", updatable = false)
   private Long trackId;
 
@@ -44,4 +45,7 @@ public class TrackEntity {
   @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
   @JoinColumn(name = "storage_status_id")
   private StorageStatusEntity store;
+
+  @Column(name = "failure_reason", length = 1000)
+  private String failureReason;
 }

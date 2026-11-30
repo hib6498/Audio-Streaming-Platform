@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 public class TrackService {
+  static final int MAX_FAILURE_REASON_LENGTH = 1000;
+
   private final TrackRepository trackRepository;
   private final StorageService storageService;
   private final UserService userService;
@@ -94,6 +96,7 @@ public class TrackService {
             .orElseThrow(() -> new NotFoundException("No track entry found."));
     trackEntity.setTrackStatus(TrackStatus.READY);
     trackEntity.getStore().setS3Key(s3Key);
+    trackEntity.setFailureReason(null);
     return trackRepository.save(trackEntity);
   }
 
@@ -181,21 +184,24 @@ public class TrackService {
    * duplicate FAILED message must never downgrade a track that is already READY.
    */
   @Transactional
-  public TrackEntity markTrackFailed(Long trackId) {
-    TrackEntity track =
-        trackRepository
-            .findById(trackId)
+  public TrackEntity markTrackFailed(Long trackId, String reason) {
+    TrackEntity track = trackRepository.findById(trackId)
             .orElseThrow(() -> new NotFoundException("No track entry found."));
 
     if (track.getTrackStatus() != TrackStatus.ENCODING) {
-      log.warn(
-          "Ignoring FAILED result for track {} because its status is {}",
-          trackId,
-          track.getTrackStatus());
+      log.warn("Ignoring FAILED result for track {} because its status is {}",
+              trackId, track.getTrackStatus());
       return track;
     }
 
     track.setTrackStatus(TrackStatus.FAILED);
+    track.setFailureReason(truncate(reason));
     return trackRepository.save(track);
+  }
+
+  /** The reason comes from another process: never trust its length. */
+  private static String truncate(String reason) {
+    if (reason == null || reason.length() <= MAX_FAILURE_REASON_LENGTH) return reason;
+    return reason.substring(0, MAX_FAILURE_REASON_LENGTH);
   }
 }
