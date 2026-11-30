@@ -1,5 +1,7 @@
 package org.hib6498.audio_streaming.configs;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
@@ -18,10 +20,14 @@ public class RabbitMQConfig {
   public static final String TRACK_EVENTS_ROUTING_KEY = "track.events.process";
   public static final String TRACK_COMPLETE_QUEUE = "track.transcode.complete";
 
+  public static final String DEAD_LETTER_EXCHANGE = "dlx.exchange";
+  public static final String DEAD_LETTER_SUFFIX = ".dlq";
+  public static final int DELIVERY_LIMIT = 5;
+
   // user queue
   @Bean
   public Queue profileUpdateQueue() {
-    return QueueBuilder.durable(USER_QUEUE).quorum().build();
+    return quorumQueueWithDeadLetter(USER_QUEUE);
   }
 
   @Bean
@@ -37,7 +43,7 @@ public class RabbitMQConfig {
   // track events queue
   @Bean
   public Queue trackEventsQueue() {
-    return QueueBuilder.durable(TRACK_EVENTS_QUEUE).quorum().build();
+    return quorumQueueWithDeadLetter(TRACK_EVENTS_QUEUE);
   }
 
   @Bean
@@ -54,7 +60,7 @@ public class RabbitMQConfig {
 
   @Bean
   public Queue trackCompleteQueue() {
-    return QueueBuilder.durable(TRACK_COMPLETE_QUEUE).quorum().build();
+    return quorumQueueWithDeadLetter(TRACK_COMPLETE_QUEUE);
   }
 
   // both use json messages
@@ -65,5 +71,37 @@ public class RabbitMQConfig {
     typeMapper.setTrustedPackages("org.hib6498.audio_streaming.track.dtos");
     converter.setJavaTypeMapper(typeMapper);
     return converter;
+  }
+
+  // dead letter declarations
+  public static String deadLetterQueueName(String queue) {
+    return queue + DEAD_LETTER_SUFFIX;
+  }
+
+  private static Queue quorumQueueWithDeadLetter(String name) {
+    return QueueBuilder.durable(name)
+        .quorum()
+        .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+        .deadLetterRoutingKey(deadLetterQueueName(name))
+        .deliveryLimit(DELIVERY_LIMIT)
+        .build();
+  }
+
+  @Bean
+  public Declarables deadLetterTopology() {
+    DirectExchange deadLetterExchange =
+        ExchangeBuilder.directExchange(DEAD_LETTER_EXCHANGE).build();
+
+    List<Declarable> declarables = new ArrayList<>();
+    declarables.add(deadLetterExchange);
+    for (String queue : List.of(USER_QUEUE, TRACK_EVENTS_QUEUE, TRACK_COMPLETE_QUEUE)) {
+      Queue deadLetterQueue = QueueBuilder.durable(deadLetterQueueName(queue)).quorum().build();
+      declarables.add(deadLetterQueue);
+      declarables.add(
+          BindingBuilder.bind(deadLetterQueue)
+              .to(deadLetterExchange)
+              .with(deadLetterQueueName(queue)));
+    }
+    return new Declarables(declarables);
   }
 }

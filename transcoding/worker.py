@@ -25,16 +25,16 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
     try:
         message = json.loads(body)
     except json.JSONDecodeError as e:
-        # malformed message — nack without requeue, will never be valid
+        # malformed message — reject(not nack) without requeue, will never be valid
         logger.error("Malformed message, discarding | error=%s | body=%s", e, body)
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
         return
 
     try:
         track_id, s3_key = validate_message(message)
     except ValueError as e:
         logger.error("Invalid message, discarding | error=%s", e)
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
         return
 
     logger.info("Received transcode job | trackId=%s | s3Key=%s", track_id, s3_key)
@@ -102,9 +102,9 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
             {"trackId": track_id, "status": "FAILED", "error": str(e)},
         )
 
-        # nack without requeue — broken files won't recover on retry
+        # reject(not nack) without requeue — broken files won't recover on retry
         # they go to the dead letter queue for manual inspection
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
 
     finally:
         # always clean up temp files regardless of outcome
@@ -129,6 +129,23 @@ def _publish_result(channel, queue: str, payload: dict):
         ),
     )
 
+def attach_to_queues(channel, config: WorkerConfig):
+    """Verify that the queues we use exist. We never declare them.
+
+    audio_service (Java) owns the whole RabbitMQ topology ... A passive declare only checks
+    existence, and makes the broker close the channel with a 404 when the queue is missing.
+    """
+    for queue in (config.input_queue, config.output_queue):
+        channel.queue_declare(queue=queue, passive=True)
+
+
+def _close_quietly(connection):
+    try:
+        if connection is not None and connection.is_open:
+            connection.close()
+    except Exception:
+        pass
+
 
 def main():
     setup_logging()
@@ -139,25 +156,12 @@ def main():
     logger.info("Worker starting | queue=%s", config.input_queue)
 
     while True:
+        connection = None
         try:
-            connection = pika.BlockingConnection(
-                pika.URLParameters(config.rabbitmq_url)
-            )
+            connection = pika.BlockingConnection(pika.URLParameters(config.rabbitmq_url))
             channel = connection.channel()
 
-            channel.queue_declare(
-                queue=config.input_queue,
-                durable=True,
-                arguments={"x-queue-type": "quorum"},
-            )
-            channel.queue_declare(
-                queue=config.output_queue,
-                durable=True,
-                arguments={"x-queue-type": "quorum"},
-            )
-
-            # dead letter queue — nacked messages land here for inspection
-            channel.queue_declare(queue=f"{config.input_queue}.dead", durable=True)
+            attach_to_queues(channel, config)
 
             channel.basic_qos(prefetch_count=config.prefetch_count)
             channel.basic_consume(
@@ -170,8 +174,12 @@ def main():
             logger.info("Worker ready | queue=%s", config.input_queue)
             channel.start_consuming()
 
-        except pika.exceptions.ConnectionClosedByBroker as e:
-            logger.warning("Connection closed by broker, reconnecting | error=%s", e)
+        except pika.exceptions.ChannelClosedByBroker as e:
+            if e.reply_code == 404:
+                logger.warning("Queue not found. audio_service declares the queues: is it running? "
+                               "Retrying | error=%s", e)
+            else:
+                logger.error("Channel closed by broker, reconnecting | error=%s", e)
 
         except pika.exceptions.AMQPChannelError as e:
             logger.error("Channel error, reconnecting | error=%s", e, exc_info=True)
@@ -182,6 +190,9 @@ def main():
         except KeyboardInterrupt:
             logger.info("Shutting down")
             break
+
+        finally:
+            _close_quietly(connection)
 
         time.sleep(config.reconnect_delay_seconds)
 

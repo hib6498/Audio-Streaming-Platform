@@ -1,0 +1,157 @@
+"""Unit tests for the transcoding worker (Phase 1 / Step 4).
+
+Run from the transcoding/ directory:
+
+    python -m unittest discover -s tests -v        (or:  uv run python -m unittest discover -s tests -v)
+"""
+import json
+import os
+import sys
+import unittest
+from unittest.mock import MagicMock, patch
+
+# make `import worker` work no matter where the tests are started from
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import worker  # noqa: E402
+from config import WorkerConfig  # noqa: E402
+
+
+def make_config() -> WorkerConfig:
+    return WorkerConfig(
+        rabbitmq_url="amqp://guest:guest@localhost:5672/",
+        s3_endpoint="http://localhost:3900",
+        s3_access_key="key",
+        s3_secret_key="secret",
+        s3_region="garage",
+        bucket="music-store",
+        input_queue="track.transcode",
+        output_queue="track.transcode.complete",
+        prefetch_count=1,
+        max_reconnect_attempts=10,
+        reconnect_delay_seconds=5,
+    )
+
+
+def delivery(tag: int = 7):
+    method = MagicMock()
+    method.delivery_tag = tag
+    return method
+
+
+def published_payloads(channel) -> list[dict]:
+    return [json.loads(c.kwargs["body"]) for c in channel.basic_publish.call_args_list]
+
+
+class AttachToQueuesTest(unittest.TestCase):
+    """audio_service owns the topology: the worker may look at queues but never declare them."""
+
+    def test_only_checks_that_queues_exist(self):
+        channel = MagicMock()
+
+        worker.attach_to_queues(channel, make_config())
+
+        calls = channel.queue_declare.call_args_list
+        self.assertEqual(2, len(calls))
+        for call in calls:
+            self.assertIs(True, call.kwargs.get("passive"), "queue_declare must be passive")
+        self.assertEqual(
+            {"track.transcode", "track.transcode.complete"},
+            {call.kwargs["queue"] for call in calls},
+        )
+
+    def test_never_declares_a_dead_letter_queue(self):
+        channel = MagicMock()
+
+        worker.attach_to_queues(channel, make_config())
+
+        declared = [call.kwargs["queue"] for call in channel.queue_declare.call_args_list]
+        self.assertFalse([q for q in declared if q.endswith((".dead", ".dlq"))])
+
+
+class CloseQuietlyTest(unittest.TestCase):
+    def test_closes_an_open_connection(self):
+        connection = MagicMock(is_open=True)
+        worker._close_quietly(connection)
+        connection.close.assert_called_once()
+
+    def test_ignores_none(self):
+        worker._close_quietly(None)  # must not raise
+
+    def test_does_not_close_an_already_closed_connection(self):
+        connection = MagicMock(is_open=False)
+        worker._close_quietly(connection)
+        connection.close.assert_not_called()
+
+    def test_swallows_errors_while_closing(self):
+        connection = MagicMock(is_open=True)
+        connection.close.side_effect = RuntimeError("already broken")
+        worker._close_quietly(connection)  # must not raise
+
+
+class ProcessMessageTest(unittest.TestCase):
+    """Characterization of how each outcome is acknowledged.
+
+    nack(requeue=False) is what routes a message to the dead-letter queue, so these
+    outcomes are the contract between the worker and the broker topology.
+    """
+
+    def run_message(self, body: bytes, s3=None):
+        channel = MagicMock()
+        worker.process_message(
+            channel, delivery(), None, body, config=make_config(), s3=s3 or MagicMock()
+        )
+        return channel
+
+    def test_malformed_json_is_nacked_without_requeue(self):
+        channel = self.run_message(b"{not json")
+
+        channel.basic_nack.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_ack.assert_not_called()
+        channel.basic_publish.assert_not_called()
+
+    def test_message_without_track_id_is_nacked_without_requeue(self):
+        channel = self.run_message(json.dumps({"s3Key": "10/original"}).encode())
+
+        channel.basic_nack.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_publish.assert_not_called()
+
+    @patch("worker.transcode")
+    @patch("worker.should_transcode", return_value=True)
+    @patch("worker.probe_audio", return_value={"codec": "mp3"})
+    def test_success_publishes_result_and_acks(self, _probe, _should, _transcode):
+        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": "10/original"}).encode())
+
+        self.assertEqual(
+            [{"trackId": "10", "s3Key": "tracks/10/audio.ogg", "status": "SUCCESS"}],
+            published_payloads(channel),
+        )
+        channel.basic_ack.assert_called_once_with(delivery_tag=7)
+        channel.basic_nack.assert_not_called()
+
+    def test_failure_reports_failed_then_nacks_without_requeue(self):
+        s3 = MagicMock()
+        s3.download_file.side_effect = RuntimeError("boom")
+
+        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": "10/original"}).encode(), s3)
+
+        self.assertEqual(
+            [{"trackId": "10", "status": "FAILED", "error": "boom"}],
+            published_payloads(channel),
+        )
+        channel.basic_nack.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_ack.assert_not_called()
+
+    def test_result_is_published_to_the_output_queue_via_the_default_exchange(self):
+        s3 = MagicMock()
+        s3.download_file.side_effect = RuntimeError("boom")
+
+        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": "10/original"}).encode(), s3)
+
+        call = channel.basic_publish.call_args
+        self.assertEqual("", call.kwargs["exchange"])
+        self.assertEqual("track.transcode.complete", call.kwargs["routing_key"])
+
+
+if __name__ == "__main__":
+    unittest.main()
