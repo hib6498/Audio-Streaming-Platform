@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX uq_track_artists_one_owner ON track_artists (track_id) WHERE role = 'OWNER';
