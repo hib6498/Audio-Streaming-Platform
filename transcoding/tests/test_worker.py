@@ -89,12 +89,43 @@ class CloseQuietlyTest(unittest.TestCase):
         worker._close_quietly(connection)  # must not raise
 
 
+class ValidateMessageTest(unittest.TestCase):
+    def test_returns_track_id_and_both_keys_as_strings(self):
+        self.assertEqual(
+            ("10", "uploads/10/source", "tracks/10/audio.ogg"),
+            worker.validate_message(
+                {"trackId": 10, "s3Key": "uploads/10/source", "outputKey": "tracks/10/audio.ogg"}
+            ),
+        )
+
+    def test_missing_output_key_is_invalid(self):
+        with self.assertRaises(ValueError):
+            worker.validate_message({"trackId": 10, "s3Key": "uploads/10/source"})
+
+    def test_missing_source_key_is_invalid(self):
+        with self.assertRaises(ValueError):
+            worker.validate_message({"trackId": 10, "outputKey": "tracks/10/audio.ogg"})
+
+    def test_output_key_equal_to_source_key_is_invalid(self):
+        # the worker deletes the source after uploading: equal keys would delete the result
+        with self.assertRaises(ValueError):
+            worker.validate_message({"trackId": 10, "s3Key": "same", "outputKey": "same"})
+
+
 class ProcessMessageTest(unittest.TestCase):
     """Characterization of how each outcome is acknowledged.
 
-    reject(requeue=False) is what routes a message to the dead-letter queue, so these
-    outcomes are the contract between the worker and the broker topology.
+    basic_reject(requeue=False) is what routes a message to the dead-letter queue (D-012), so
+    these outcomes are the contract between the worker and the broker topology.
     """
+
+    SOURCE = "uploads/10/source"
+    OUTPUT = "tracks/10/audio.ogg"
+
+    def job(self, **overrides) -> bytes:
+        message = {"trackId": 10, "s3Key": self.SOURCE, "outputKey": self.OUTPUT}
+        message.update(overrides)
+        return json.dumps(message).encode()
 
     def run_message(self, body: bytes, s3=None):
         channel = MagicMock()
@@ -103,15 +134,21 @@ class ProcessMessageTest(unittest.TestCase):
         )
         return channel
 
-    def test_malformed_json_is_nacked_without_requeue(self):
+    def test_malformed_json_is_rejected_without_requeue(self):
         channel = self.run_message(b"{not json")
 
         channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
         channel.basic_ack.assert_not_called()
         channel.basic_publish.assert_not_called()
 
-    def test_message_without_track_id_is_nacked_without_requeue(self):
-        channel = self.run_message(json.dumps({"s3Key": "10/original"}).encode())
+    def test_message_without_track_id_is_rejected_without_requeue(self):
+        channel = self.run_message(json.dumps({"s3Key": self.SOURCE, "outputKey": self.OUTPUT}).encode())
+
+        channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_publish.assert_not_called()
+
+    def test_message_without_output_key_is_rejected_without_requeue(self):
+        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": self.SOURCE}).encode())
 
         channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
         channel.basic_publish.assert_not_called()
@@ -120,21 +157,32 @@ class ProcessMessageTest(unittest.TestCase):
     @patch("worker.should_transcode", return_value=True)
     @patch("worker.probe_audio", return_value={"codec": "mp3"})
     def test_success_publishes_result_and_acks(self, _probe, _should, _transcode):
-        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": "10/original"}).encode())
+        channel = self.run_message(self.job())
 
         self.assertEqual(
-            [{"trackId": "10", "s3Key": "tracks/10/audio.ogg", "status": "SUCCESS"}],
+            [{"trackId": "10", "s3Key": self.OUTPUT, "status": "SUCCESS"}],
             published_payloads(channel),
         )
         channel.basic_ack.assert_called_once_with(delivery_tag=7)
         channel.basic_reject.assert_not_called()
-        channel.basic_nack.assert_not_called()
 
-    def test_failure_reports_failed_then_nacks_without_requeue(self):
+    @patch("worker.transcode")
+    @patch("worker.should_transcode", return_value=True)
+    @patch("worker.probe_audio", return_value={"codec": "mp3"})
+    def test_uses_the_keys_from_the_message(self, _probe, _should, _transcode):
+        s3 = MagicMock()
+
+        self.run_message(self.job(outputKey="tracks/10/custom.ogg"), s3)
+
+        self.assertEqual(self.SOURCE, s3.download_file.call_args.args[1])
+        self.assertEqual("tracks/10/custom.ogg", s3.upload_file.call_args.args[2])
+        s3.delete_object.assert_called_once_with(Bucket="music-store", Key=self.SOURCE)
+
+    def test_failure_reports_failed_then_rejects_without_requeue(self):
         s3 = MagicMock()
         s3.download_file.side_effect = RuntimeError("boom")
 
-        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": "10/original"}).encode(), s3)
+        channel = self.run_message(self.job(), s3)
 
         self.assertEqual(
             [{"trackId": "10", "status": "FAILED", "error": "boom"}],
@@ -147,7 +195,7 @@ class ProcessMessageTest(unittest.TestCase):
         s3 = MagicMock()
         s3.download_file.side_effect = RuntimeError("boom")
 
-        channel = self.run_message(json.dumps({"trackId": 10, "s3Key": "10/original"}).encode(), s3)
+        channel = self.run_message(self.job(), s3)
 
         call = channel.basic_publish.call_args
         self.assertEqual("", call.kwargs["exchange"])

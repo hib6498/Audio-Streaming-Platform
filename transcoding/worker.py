@@ -13,12 +13,18 @@ from ffbprobe_utils import probe_audio, should_transcode
 logger = logging.getLogger(__name__)
 
 
-def validate_message(message: dict) -> tuple[str, str]:
+def validate_message(message: dict) -> tuple[str, str, str]:
     track_id = message.get("trackId")
     s3_key = message.get("s3Key")
-    if not track_id or not s3_key:
-        raise ValueError(f"Invalid message, missing trackId or s3Key: {message}")
-    return str(track_id), str(s3_key)
+    output_key = message.get("outputKey")
+    if not track_id or not s3_key or not output_key:
+        raise ValueError(
+            f"Invalid message, missing trackId, s3Key or outputKey: {message}"
+        )
+    if s3_key == output_key:
+        # the source is deleted after the upload: equal keys would delete the result
+        raise ValueError(f"Invalid message, s3Key equals outputKey: {message}")
+    return str(track_id), str(s3_key), str(output_key)
 
 
 def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
@@ -31,7 +37,7 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
         return
 
     try:
-        track_id, s3_key = validate_message(message)
+        track_id, s3_key, output_key = validate_message(message)
     except ValueError as e:
         logger.error("Invalid message, discarding | error=%s", e)
         ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
@@ -61,12 +67,11 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
         else:
             strip_metadata(input_path, output_path, probe["codec"])
 
-        transcoded_key = f"tracks/{track_id}/audio.ogg"
-        logger.info("Uploading | trackId=%s | key=%s", track_id, transcoded_key)
+        logger.info("Uploading | trackId=%s | key=%s", track_id, output_key)
         s3.upload_file(
             output_path,
             config.bucket,
-            transcoded_key,
+            output_key,
             ExtraArgs={"ContentType": "audio/ogg"},
         )
 
@@ -81,7 +86,7 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
         _publish_result(
             ch,
             config.output_queue,
-            {"trackId": track_id, "s3Key": transcoded_key, "status": "SUCCESS"},
+            {"trackId": track_id, "s3Key": output_key, "status": "SUCCESS"},
         )
 
         ch.basic_ack(delivery_tag=method.delivery_tag)

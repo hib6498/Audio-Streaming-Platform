@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.StorageService;
 import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.track.dtos.*;
@@ -117,7 +118,10 @@ public class TrackController {
     TrackEntity trackEntity =
         trackService.markTrackEncoding(request.trackId(), request.uploadId(), user.getUserId());
     trackEventProducer.sendTrackProcessEvent(
-        new TrackProcessEvent(trackEntity.getTrackId(), statusEntity.getS3Key()));
+        new TrackProcessEvent(
+            trackEntity.getTrackId(),
+            statusEntity.getS3Key(),
+            StorageKeys.streamKey(trackEntity.getTrackId())));
     return ResponseEntity.ok().build();
   }
 }
