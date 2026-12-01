@@ -92,7 +92,7 @@ class CloseQuietlyTest(unittest.TestCase):
 class ProcessMessageTest(unittest.TestCase):
     """Characterization of how each outcome is acknowledged.
 
-    nack(requeue=False) is what routes a message to the dead-letter queue, so these
+    reject(requeue=False) is what routes a message to the dead-letter queue, so these
     outcomes are the contract between the worker and the broker topology.
     """
 
@@ -106,14 +106,14 @@ class ProcessMessageTest(unittest.TestCase):
     def test_malformed_json_is_nacked_without_requeue(self):
         channel = self.run_message(b"{not json")
 
-        channel.basic_nack.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
         channel.basic_ack.assert_not_called()
         channel.basic_publish.assert_not_called()
 
     def test_message_without_track_id_is_nacked_without_requeue(self):
         channel = self.run_message(json.dumps({"s3Key": "10/original"}).encode())
 
-        channel.basic_nack.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
         channel.basic_publish.assert_not_called()
 
     @patch("worker.transcode")
@@ -127,6 +127,7 @@ class ProcessMessageTest(unittest.TestCase):
             published_payloads(channel),
         )
         channel.basic_ack.assert_called_once_with(delivery_tag=7)
+        channel.basic_reject.assert_not_called()
         channel.basic_nack.assert_not_called()
 
     def test_failure_reports_failed_then_nacks_without_requeue(self):
@@ -139,7 +140,7 @@ class ProcessMessageTest(unittest.TestCase):
             [{"trackId": "10", "status": "FAILED", "error": "boom"}],
             published_payloads(channel),
         )
-        channel.basic_nack.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
         channel.basic_ack.assert_not_called()
 
     def test_result_is_published_to_the_output_queue_via_the_default_exchange(self):
