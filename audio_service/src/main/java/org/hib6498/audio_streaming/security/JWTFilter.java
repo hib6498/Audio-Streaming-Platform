@@ -9,19 +9,14 @@ import lombok.NonNull;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.utils.JWTUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Component
 public class JWTFilter extends OncePerRequestFilter {
-  @Autowired
-  @Qualifier("handlerExceptionResolver")
-  HandlerExceptionResolver exceptionResolver;
-
+  @Autowired private ApiSecurityErrorHandler errorHandler;
   @Autowired private JWTUtils jwtUtils;
 
   @Override
@@ -33,24 +28,28 @@ public class JWTFilter extends OncePerRequestFilter {
 
     String jwt = jwtUtils.extractJwtFromRequest(request);
 
-    // move onto next filters if no jwt is found
+    // no token: carry on as anonymous (the authorization rules decide if that is allowed)
     if (jwt == null || jwt.isBlank()) {
       filterChain.doFilter(request, response);
       return;
     }
 
+    UserInfoEntity userDetails;
     try {
-      UserInfoEntity userDetails = jwtUtils.validateTokenAndRetrieveUser(jwt);
-      if (SecurityContextHolder.getContext().getAuthentication() == null) {
-        UsernamePasswordAuthenticationToken authToken =
-            new UsernamePasswordAuthenticationToken(
-                userDetails, userDetails.getPassword(), userDetails.getAuthorities());
-        SecurityContextHolder.getContext().setAuthentication(authToken);
-      }
+      userDetails = jwtUtils.validateTokenAndRetrieveUser(jwt);
     } catch (Exception e) {
-      exceptionResolver.resolveException(request, response, null, e);
+      // a token that was sent and is wrong ends the request, on public endpoints too
+      SecurityContextHolder.clearContext();
+      errorHandler.resolve(request, response, e, HttpServletResponse.SC_UNAUTHORIZED);
+      return;
     }
 
+    if (SecurityContextHolder.getContext().getAuthentication() == null) {
+      UsernamePasswordAuthenticationToken authToken =
+          new UsernamePasswordAuthenticationToken(
+              userDetails, userDetails.getPassword(), userDetails.getAuthorities());
+      SecurityContextHolder.getContext().setAuthentication(authToken);
+    }
     filterChain.doFilter(request, response);
   }
 }

@@ -27,9 +27,15 @@ public class JWTUtils {
         JWT.require(Algorithm.RSA256(publicKey)).withSubject("User").withIssuer("a-ms").build();
     DecodedJWT jwt = verifier.verify(token);
 
+    long userId;
+    try {
+      userId = Long.parseLong(jwt.getClaim("id").asString());
+    } catch (NumberFormatException e) {
+      // a missing or non-numeric id is a bad token (401), not a server error
+      throw new JWTVerificationException("The token has no valid user id.");
+    }
     UserInfoEntity userInfoEntity = new UserInfoEntity();
-    String id = jwt.getClaim("id").asString();
-    userInfoEntity.setUserId(Long.valueOf(id));
+    userInfoEntity.setUserId(userId);
     return userInfoEntity;
   }
 
