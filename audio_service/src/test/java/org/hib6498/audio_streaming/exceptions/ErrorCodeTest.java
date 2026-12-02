@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
-/** the code catalogue matches the API contract (section 7). */
 class ErrorCodeTest {
 
   @Test

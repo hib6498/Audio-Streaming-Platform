@@ -8,17 +8,17 @@ public final class PublicEndpoints {
 
   private static final List<String> GET_PATTERNS =
       List.of(
-          "/api/v1/tracks",
-          "/api/v1/tracks/*",
-          "/api/v1/tracks/*/stream-url",
-          "/api/v1/tracks/*/artwork",
-          "/api/v1/artists",
-          "/api/v1/users/*/tracks",
-          "/api/v1/users/*/playlists",
-          "/api/v1/playlists",
-          "/api/v1/playlists/*",
-          "/api/v1/playlists/*/tracks",
-          "/api/v1/playlists/*/artwork");
+          "/tracks",
+          "/tracks/*",
+          "/tracks/*/stream-url",
+          "/tracks/*/artwork",
+          "/artists",
+          "/users/*/tracks",
+          "/users/*/playlists",
+          "/playlists",
+          "/playlists/*",
+          "/playlists/*/tracks",
+          "/playlists/*/artwork");
 
   public static String[] getPatterns() {
     return GET_PATTERNS.toArray(String[]::new);
