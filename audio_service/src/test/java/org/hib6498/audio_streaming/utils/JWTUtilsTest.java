@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
- * Phase 1B / Step 2b: every way a token can be wrong ends in a JWTVerificationException (which the
+ * every way a token can be wrong ends in a JWTVerificationException (which the
  * error handler turns into 401), never in a stray NumberFormatException (a 500).
  */
 class JWTUtilsTest {
@@ -36,7 +36,10 @@ class JWTUtilsTest {
     static void generateKeys() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
-        KeyPair pair = generator.generateKeyPair();
+        KeyPair pair = generator.generateKeyPair();/**
+         * every way a token can be wrong ends in a JWTVerificationException (which the
+         * error handler turns into 401), never in a stray NumberFormatException (a 500).
+         */
         publicKey = (RSAPublicKey) pair.getPublic();
         algorithm = Algorithm.RSA256(publicKey, (RSAPrivateKey) pair.getPrivate());
 
