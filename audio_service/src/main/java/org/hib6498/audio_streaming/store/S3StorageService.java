@@ -60,17 +60,30 @@ public class S3StorageService {
   }
 
   @Transactional
-  public Pair<StorageStatusEntity, URL> generatePresignedUrlForTrackUpload(TrackEntity track) {
+  public Pair<StorageStatusEntity, URL> generatePresignedUrlForTrackUpload(
+      TrackEntity track, String contentType, long sizeBytes) {
     String key = StorageKeys.uploadKey(track.getTrackId());
-    StorageStatusEntity statusEntity =
-        new StorageStatusEntity().setStatus(UploadStatus.PENDING).setTrack(track).setS3Key(key);
-    PutObjectRequest request = PutObjectRequest.builder().bucket(trackBucket).key(key).build();
+    // Signing the type and length makes object storage itself refuse a different file.
+    PutObjectRequest request =
+        PutObjectRequest.builder()
+            .bucket(trackBucket)
+            .key(key)
+            .contentType(contentType)
+            .contentLength(sizeBytes)
+            .build();
 
-    PresignedPutObjectRequest presignedPutObjectRequest = generatePresignedPutRequest(request);
-    statusEntity.setExpiresAt(Timestamp.from(presignedPutObjectRequest.expiration()));
-    StorageStatusEntity entry = storageStatusRepository.save(statusEntity);
+    PresignedPutObjectRequest presigned = generatePresignedPutRequest(request);
+    StorageStatusEntity entry =
+        storageStatusRepository.save(
+            new StorageStatusEntity()
+                .setStatus(UploadStatus.PENDING)
+                .setTrack(track)
+                .setS3Key(key)
+                .setContentType(contentType)
+                .setSizeBytes(sizeBytes)
+                .setExpiresAt(Timestamp.from(presigned.expiration())));
     track.setStore(entry);
-    return Pair.of(entry, presignedPutObjectRequest.url());
+    return Pair.of(entry, presigned.url());
   }
 
   public StorageStatusEntity presignedPutRequestComplete(Long requestId) {

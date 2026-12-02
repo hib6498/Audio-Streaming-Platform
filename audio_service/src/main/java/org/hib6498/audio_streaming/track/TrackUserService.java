@@ -24,6 +24,11 @@ public class TrackUserService {
     return convertTAQueryResultToTFADTO(results);
   }
 
+  public boolean isOwner(Long trackId, Long userId) {
+    return trackUserRepository.existsByTrack_TrackIdAndUserInfo_UserIdAndRole(
+        trackId, userId, TrackRole.OWNER);
+  }
+
   public List<TrackUserEntity> saveFeaturesForTrack(
       TrackEntity track, List<UserInfoEntity> featuresInfo, Long ownerId) {
     List<TrackUserEntity> features =

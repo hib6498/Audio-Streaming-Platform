@@ -4,20 +4,16 @@ import java.net.URL;
 import java.util.List;
 import java.util.Objects;
 import org.hib6498.audio_streaming.store.S3StorageService;
-import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.StorageService;
-import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.track.dtos.*;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
-import org.springframework.data.util.Pair;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -28,7 +24,6 @@ public class TrackController {
   @Autowired private UserService userService;
   @Autowired private TrackUserService trackUserService;
   @Autowired private S3StorageService s3StorageService;
-  @Autowired private TrackEventProducer trackEventProducer;
 
   @GetMapping("/{trackId}")
   public ResponseEntity<TrackInfo> getTrack(@PathVariable Long trackId) {
@@ -80,43 +75,6 @@ public class TrackController {
     UserInfoEntity user = userService.populateUserInfoObject(userInfo);
     trackService.deleteTrack(trackId, user);
 
-    return ResponseEntity.ok().build();
-  }
-
-  @PostMapping("/upload/presigned-url")
-  public ResponseEntity<TrackPresignedUploadResponse> generatePresignedUrlForTracks(
-      @RequestBody TrackPresignedUploadRequest trackName,
-      @AuthenticationPrincipal UserInfoEntity userInfo) {
-    UserInfoEntity user = userService.populateUserInfoObject(userInfo);
-    TrackEntity newTrack = trackService.initializeTrackInfo(trackName.trackName());
-    List<TrackUserEntity> trackUserEntity =
-        trackUserService.saveFeaturesForTrack(newTrack, List.of(userInfo), userInfo.getUserId());
-    Pair<StorageStatusEntity, URL> storagePersist =
-        s3StorageService.generatePresignedUrlForTrackUpload(newTrack);
-
-    TrackPresignedUploadResponse response =
-        new TrackPresignedUploadResponse(
-            newTrack.getTrackId(),
-            storagePersist.getFirst().getId(),
-            storagePersist.getSecond().toString());
-    return ResponseEntity.ok(response);
-  }
-
-  @PostMapping("/upload/complete")
-  @Transactional
-  public ResponseEntity<Void> completeTrackUpload(
-      @RequestBody TrackUploadCompleteRequest request,
-      @AuthenticationPrincipal UserInfoEntity userInfo) {
-    UserInfoEntity user = userService.populateUserInfoObject(userInfo);
-    StorageStatusEntity statusEntity =
-        s3StorageService.presignedPutRequestComplete(request.uploadId());
-    TrackEntity trackEntity =
-        trackService.markTrackEncoding(request.trackId(), request.uploadId(), user.getUserId());
-    trackEventProducer.sendTrackProcessEvent(
-        new TrackProcessEvent(
-            trackEntity.getTrackId(),
-            statusEntity.getS3Key(),
-            StorageKeys.streamKey(trackEntity.getTrackId())));
     return ResponseEntity.ok().build();
   }
 }

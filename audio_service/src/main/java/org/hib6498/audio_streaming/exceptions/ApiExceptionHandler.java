@@ -4,6 +4,7 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.springframework.beans.TypeMismatchException;
@@ -40,7 +41,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ErrorCode code = ex.getCode();
     boolean useDefault =
         code.status().is5xxServerError() || ex.getMessage() == null || ex.getMessage().isBlank();
-    return problem(ex, code, useDefault ? code.defaultDetail() : ex.getMessage(), request);
+    String detail = useDefault ? code.defaultDetail() : ex.getMessage();
+    if (ex instanceof ValidationFailedException validation) {
+      return problem(ex, code, detail, request, Map.of("errors", validation.getErrors()));
+    }
+    return problem(ex, code, detail, request);
   }
 
   @ExceptionHandler(StorageException.class)
@@ -158,10 +163,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   private ResponseEntity<Object> problem(
       Exception ex, ErrorCode code, String detail, WebRequest request) {
+    return problem(ex, code, detail, request, Map.of());
+  }
+
+  private ResponseEntity<Object> problem(
+      Exception ex,
+      ErrorCode code,
+      String detail,
+      WebRequest request,
+      Map<String, Object> properties) {
     ProblemDetail problem =
         ProblemDetail.forStatusAndDetail(
             code.status(), detail != null ? detail : code.defaultDetail());
     problem.setProperty("code", code.name());
+    properties.forEach(problem::setProperty);
     return handleExceptionInternal(ex, problem, new HttpHeaders(), code.status(), request);
   }
 }

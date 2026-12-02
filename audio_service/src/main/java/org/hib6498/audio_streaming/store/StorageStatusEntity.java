@@ -34,4 +34,10 @@ public class StorageStatusEntity {
   @Enumerated(EnumType.STRING)
   @Column(name = "status", nullable = false)
   private UploadStatus status;
+
+  @Column(name = "content_type", nullable = false, length = 100)
+  private String contentType;
+
+  @Column(name = "size_bytes", nullable = false)
+  private Long sizeBytes;
 }

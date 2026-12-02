@@ -57,7 +57,8 @@ class S3StorageServiceKeyTest {
   void presigned_upload_key_ignores_the_title() {
     TrackEntity track = draftTrack(10L, HOSTILE_TITLE);
 
-    Pair<StorageStatusEntity, URL> result = service.generatePresignedUrlForTrackUpload(track);
+    Pair<StorageStatusEntity, URL> result =
+        service.generatePresignedUrlForTrackUpload(track, "audio/mpeg", 1234L);
 
     ArgumentCaptor<PutObjectPresignRequest> captor =
         ArgumentCaptor.forClass(PutObjectPresignRequest.class);
@@ -72,8 +73,8 @@ class S3StorageServiceKeyTest {
 
   @Test
   void two_tracks_with_the_same_title_get_different_keys() {
-    service.generatePresignedUrlForTrackUpload(draftTrack(10L, "Same title"));
-    service.generatePresignedUrlForTrackUpload(draftTrack(11L, "Same title"));
+    service.generatePresignedUrlForTrackUpload(draftTrack(10L, "Same title"), "audio/mpeg", 1234L);
+    service.generatePresignedUrlForTrackUpload(draftTrack(11L, "Same title"), "audio/mpeg", 1234L);
 
     ArgumentCaptor<PutObjectPresignRequest> captor =
         ArgumentCaptor.forClass(PutObjectPresignRequest.class);
@@ -83,6 +84,25 @@ class S3StorageServiceKeyTest {
         .isEqualTo("uploads/10/source");
     assertThat(captor.getAllValues().get(1).putObjectRequest().key())
         .isEqualTo("uploads/11/source");
+  }
+
+  @Test
+  void the_signed_request_and_the_stored_row_carry_the_declared_type_and_size() {
+    TrackEntity track = draftTrack(10L, "t");
+
+    service.generatePresignedUrlForTrackUpload(track, "audio/flac", 5_000_000L);
+
+    ArgumentCaptor<PutObjectPresignRequest> signed =
+        ArgumentCaptor.forClass(PutObjectPresignRequest.class);
+    verify(presigner).presignPutObject(signed.capture());
+    assertThat(signed.getValue().putObjectRequest().contentType()).isEqualTo("audio/flac");
+    assertThat(signed.getValue().putObjectRequest().contentLength()).isEqualTo(5_000_000L);
+
+    ArgumentCaptor<StorageStatusEntity> saved = ArgumentCaptor.forClass(StorageStatusEntity.class);
+    verify(storageStatusRepository).save(saved.capture());
+    assertThat(saved.getValue().getContentType()).isEqualTo("audio/flac");
+    assertThat(saved.getValue().getSizeBytes()).isEqualTo(5_000_000L);
+    assertThat(saved.getValue().getStatus()).isEqualTo(UploadStatus.PENDING);
   }
 
   private static TrackEntity draftTrack(long id, String title) {

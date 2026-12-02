@@ -51,8 +51,6 @@ class TrackServiceNotFoundCodesTest {
     assertThat(codeOf(() -> service.deleteTrack(99L, caller))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.markCompleteTrackUpload(99L, "tracks/99/audio.ogg")))
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
-    assertThat(codeOf(() -> service.markTrackEncoding(99L, 1L, 1L)))
-        .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.markTrackFailed(99L, "boom")))
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }

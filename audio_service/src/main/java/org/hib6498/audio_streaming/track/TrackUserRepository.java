@@ -42,4 +42,6 @@ public interface TrackUserRepository extends JpaRepository<TrackUserEntity, Trac
         ORDER BY t.createdAt DESC
       """)
   List<TrackArtistQueryResult> findAllTracksWithArtists();
+
+  boolean existsByTrack_TrackIdAndUserInfo_UserIdAndRole(Long trackId, Long userId, TrackRole role);
 }

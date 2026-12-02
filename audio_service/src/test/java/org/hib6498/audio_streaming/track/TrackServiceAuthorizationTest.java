@@ -135,44 +135,6 @@ class TrackServiceAuthorizationTest {
     verify(trackRepository).delete(track);
   }
 
-  // ---------------------------------------------------------------- completing an upload
-
-  @Test
-  void non_owner_cannot_complete_someone_elses_upload() {
-    TrackEntity track = trackOwnedBy(OWNER_ID, UPLOAD_ID);
-    when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
-
-    assertThatThrownBy(() -> service.markTrackEncoding(TRACK_ID, UPLOAD_ID, OTHER_ID))
-        .isInstanceOf(ForbiddenException.class);
-
-    assertThat(track.getTrackStatus()).isEqualTo(TrackStatus.DRAFT);
-    verify(trackRepository, never()).save(any());
-  }
-
-  @Test
-  void owner_cannot_attach_an_upload_that_belongs_to_another_track() {
-    TrackEntity track = trackOwnedBy(OWNER_ID, UPLOAD_ID);
-    when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
-    long someoneElsesUploadId = 999L;
-
-    assertThatThrownBy(() -> service.markTrackEncoding(TRACK_ID, someoneElsesUploadId, OWNER_ID))
-        .isInstanceOf(ForbiddenException.class);
-
-    assertThat(track.getTrackStatus()).isEqualTo(TrackStatus.DRAFT);
-    verify(trackRepository, never()).save(any());
-  }
-
-  @Test
-  void owner_can_complete_own_upload() {
-    TrackEntity track = trackOwnedBy(OWNER_ID, UPLOAD_ID);
-    when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
-    when(trackRepository.save(track)).thenReturn(track);
-
-    TrackEntity result = service.markTrackEncoding(TRACK_ID, UPLOAD_ID, OWNER_ID);
-
-    assertThat(result.getTrackStatus()).isEqualTo(TrackStatus.ENCODING);
-  }
-
   // ---------------------------------------------------------------- helpers
 
   private static UserInfoEntity user(long id) {

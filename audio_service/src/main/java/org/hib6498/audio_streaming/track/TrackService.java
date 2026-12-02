@@ -10,7 +10,6 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.S3StorageService;
 import org.hib6498.audio_streaming.store.StorageService;
-import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.track.dtos.UpdateTrackMetadataRequest;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
@@ -101,25 +100,6 @@ public class TrackService {
     trackEntity.setTrackStatus(TrackStatus.READY);
     trackEntity.getStore().setS3Key(s3Key);
     trackEntity.setFailureReason(null);
-    return trackRepository.save(trackEntity);
-  }
-
-  @Transactional
-  public TrackEntity markTrackEncoding(Long trackId, Long uploadId, Long callerId) {
-    TrackEntity trackEntity =
-        trackRepository
-            .findByIdWithFeatures(trackId)
-            .orElseThrow(
-                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
-
-    assertOwner(trackEntity, callerId);
-
-    StorageStatusEntity store = trackEntity.getStore();
-    if (store == null || !Objects.equals(store.getId(), uploadId)) {
-      throw new ForbiddenException("This upload does not belong to the track");
-    }
-
-    trackEntity.setTrackStatus(TrackStatus.ENCODING);
     return trackRepository.save(trackEntity);
   }
 
