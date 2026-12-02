@@ -3,6 +3,7 @@ package org.hib6498.audio_streaming.store;
 import java.net.URL;
 import java.sql.Timestamp;
 import java.time.Duration;
+import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.track.TrackEntity;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,16 +61,10 @@ public class S3StorageService {
 
   @Transactional
   public Pair<StorageStatusEntity, URL> generatePresignedUrlForTrackUpload(TrackEntity track) {
+    String key = StorageKeys.uploadKey(track.getTrackId());
     StorageStatusEntity statusEntity =
-        new StorageStatusEntity()
-            .setStatus(UploadStatus.PENDING)
-            .setTrack(track)
-            .setS3Key(track.getTrackId().toString() + "/" + track.getTitle());
-    PutObjectRequest request =
-        PutObjectRequest.builder()
-            .bucket(trackBucket)
-            .key(track.getTrackId() + "/" + track.getTitle())
-            .build();
+        new StorageStatusEntity().setStatus(UploadStatus.PENDING).setTrack(track).setS3Key(key);
+    PutObjectRequest request = PutObjectRequest.builder().bucket(trackBucket).key(key).build();
 
     PresignedPutObjectRequest presignedPutObjectRequest = generatePresignedPutRequest(request);
     statusEntity.setExpiresAt(Timestamp.from(presignedPutObjectRequest.expiration()));
@@ -82,7 +77,8 @@ public class S3StorageService {
     StorageStatusEntity statusEntity =
         storageStatusRepository
             .findById(requestId)
-            .orElseThrow(() -> new NotFoundException("No url entry found"));
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.UPLOAD_NOT_FOUND, "No url entry found"));
     statusEntity.setStatus(UploadStatus.COMPLETED);
     return storageStatusRepository.save(statusEntity);
   }

@@ -24,15 +24,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=validate")
 class MigrationsMatchEntitiesTest {
 
-    @Container @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18.4-bookworm");
+  @Container @ServiceConnection
+  static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18.4-bookworm");
 
-    @Autowired Flyway flyway;
+  @Autowired Flyway flyway;
 
-    @Test
-    void all_migrations_apply_and_hibernate_accepts_the_resulting_schema() {
-        // Reaching this line means the context started, i.e. Hibernate's validation passed.
-        assertThat(flyway.info().applied()).hasSize(3);
-        assertThat(flyway.info().pending()).isEmpty();
-    }
+  @Test
+  void all_migrations_apply_and_hibernate_accepts_the_resulting_schema() {
+    // Reaching this line means the context started, i.e. Hibernate's validation passed.
+    assertThat(flyway.info().applied()).hasSize(3);
+    assertThat(flyway.info().pending()).isEmpty();
+  }
 }

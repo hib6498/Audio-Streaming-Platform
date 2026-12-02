@@ -14,7 +14,10 @@ import org.hibernate.annotations.CreationTimestamp;
 @Accessors(chain = true)
 public class PlaylistEntity {
   @Id
-  @SequenceGenerator(name = "playlist_seq", sequenceName = "playlist_playlist_id_seq", allocationSize = 50)
+  @SequenceGenerator(
+      name = "playlist_seq",
+      sequenceName = "playlist_playlist_id_seq",
+      allocationSize = 50)
   @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "playlist_seq")
   @Column(name = "playlist_id", updatable = false)
   private Long playlistId;

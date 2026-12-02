@@ -3,7 +3,6 @@ package org.hib6498.audio_streaming.track;
 import java.net.URL;
 import java.util.List;
 import java.util.Objects;
-import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.store.S3StorageService;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.StorageService;
@@ -34,10 +33,6 @@ public class TrackController {
   @GetMapping("/{trackId}")
   public ResponseEntity<TrackInfo> getTrack(@PathVariable Long trackId) {
     TrackEntity details = trackService.getTrack(trackId);
-    if (details.getTrackStatus() == TrackStatus.FAILED)
-      throw new ForbiddenException("Track processing failed");
-    if (details.getTrackStatus() != TrackStatus.READY)
-      throw new ForbiddenException("Track is not yet ready");
 
     TrackInfo response = TrackInfo.from(details);
     return ResponseEntity.ok(response);

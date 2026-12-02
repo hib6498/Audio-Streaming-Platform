@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** Phase 1 / Step 6: object keys come from ids only. Plain unit test. */
+/** object keys come from ids only. Plain unit test. */
 class StorageKeysTest {
 
   @Test

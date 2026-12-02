@@ -40,9 +40,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Phase 1 / Step 4: proves the topology declared by RabbitMQConfig really dead-letters messages,
- * against a real RabbitMQ 4. It uses the production RabbitMQConfig beans, so it fails if the queue
- * arguments are wrong or rejected by the broker. Needs Docker.
+ * proves the topology declared by RabbitMQConfig really dead-letters messages, against a real
+ * RabbitMQ 4. It uses the production RabbitMQConfig beans, so it fails if the queue arguments are
+ * wrong or rejected by the broker. Needs Docker.
  */
 @Testcontainers
 class RabbitDeadLetterTopologyTest {

@@ -2,8 +2,9 @@ package org.hib6498.audio_streaming.playlist;
 
 import java.util.List;
 import java.util.Objects;
+import org.hib6498.audio_streaming.exceptions.ErrorCode;
+import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.exceptions.UnauthorizedAccessException;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistInfoResponse;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistRequest;
 import org.hib6498.audio_streaming.track.TrackEntity;
@@ -25,13 +26,15 @@ public class PlaylistService {
   public PlaylistEntity getPlaylist(Long playlistId) {
     return playlistRepository
         .findById(playlistId)
-        .orElseThrow(() -> new NotFoundException("No playlist found"));
+        .orElseThrow(
+            () -> new NotFoundException(ErrorCode.PLAYLIST_NOT_FOUND, "No playlist found..."));
   }
 
   public PlaylistEntity getFullPlaylist(Long playlistId) {
     return playlistRepository
         .findByIdWithTracks(playlistId)
-        .orElseThrow(() -> new NotFoundException("No playlist found."));
+        .orElseThrow(
+            () -> new NotFoundException(ErrorCode.PLAYLIST_NOT_FOUND, "No playlist found..."));
   }
 
   public PlaylistEntity createNewPlaylist(PlaylistRequest request, UserInfoEntity user) {
@@ -44,7 +47,7 @@ public class PlaylistService {
     PlaylistEntity playlist = getFullPlaylist(playlistId);
 
     if (!playlist.getUserInfo().getUserId().equals(userId)) {
-      throw new UnauthorizedAccessException("You do not own this playlist");
+      throw new ForbiddenException("You do not own this playlist");
     }
 
     if (playlist.getTracks().stream()
@@ -66,10 +69,11 @@ public class PlaylistService {
     PlaylistEntity playlist =
         playlistRepository
             .findById(playlistId)
-            .orElseThrow(() -> new NotFoundException("No playlist found."));
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.PLAYLIST_NOT_FOUND, "No playlist found..."));
 
     if (!playlist.getUserInfo().getUserId().equals(userId)) {
-      throw new UnauthorizedAccessException("You do not own this playlist");
+      throw new ForbiddenException("You do not own this playlist");
     }
 
     PlaylistTrackEntity deleteEntry =

@@ -17,7 +17,7 @@ import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 
 /**
- * Phase 1 / Step 4: the declared shape of the RabbitMQ topology. Plain unit tests, no broker.
+ * the declared shape of the RabbitMQ topology. Plain unit tests, no broker.
  * RabbitDeadLetterTopologyTest proves the same topology really works against RabbitMQ.
  */
 class RabbitMQConfigTest {
@@ -27,7 +27,8 @@ class RabbitMQConfigTest {
   @Test
   void every_pipeline_queue_is_quorum_and_dead_letters_into_its_own_dlq() {
     List<Queue> pipelineQueues =
-        List.of(config.profileUpdateQueue(), config.trackEventsQueue(), config.trackCompleteQueue());
+        List.of(
+            config.profileUpdateQueue(), config.trackEventsQueue(), config.trackCompleteQueue());
 
     assertThat(pipelineQueues)
         .extracting(Queue::getName)

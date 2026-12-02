@@ -22,60 +22,60 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class TrackServiceFailureTest {
 
-    @Mock TrackRepository trackRepository;
-    @Mock StorageService storageService;
-    @Mock UserService userService;
-    @Mock S3StorageService s3StorageService;
-    @Mock PlaylistService playlistService;
-    TrackService service;
+  @Mock TrackRepository trackRepository;
+  @Mock StorageService storageService;
+  @Mock UserService userService;
+  @Mock S3StorageService s3StorageService;
+  @Mock PlaylistService playlistService;
+  TrackService service;
 
-    @BeforeEach
-    void setUp() {
-        service =
-                new TrackService(
-                        trackRepository, storageService, userService, s3StorageService, playlistService);
-    }
+  @BeforeEach
+  void setUp() {
+    service =
+        new TrackService(
+            trackRepository, storageService, userService, s3StorageService, playlistService);
+  }
 
-    @Test
-    void encoding_track_becomes_failed() {
-        TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING);
-        when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
-        when(trackRepository.save(track)).thenReturn(track);
+  @Test
+  void encoding_track_becomes_failed() {
+    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING);
+    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    when(trackRepository.save(track)).thenReturn(track);
 
-        TrackEntity result = service.markTrackFailed(10L, "boom");
+    TrackEntity result = service.markTrackFailed(10L, "boom");
 
-        assertThat(result.getTrackStatus()).isEqualTo(TrackStatus.FAILED);
-        assertThat(result.getFailureReason()).isEqualTo("boom");
-    }
+    assertThat(result.getTrackStatus()).isEqualTo(TrackStatus.FAILED);
+    assertThat(result.getFailureReason()).isEqualTo("boom");
+  }
 
-    @Test
-    void an_overlong_reason_is_truncated_to_fit_the_column() {
-        TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING);
-        when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
-        when(trackRepository.save(track)).thenReturn(track);
+  @Test
+  void an_overlong_reason_is_truncated_to_fit_the_column() {
+    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING);
+    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    when(trackRepository.save(track)).thenReturn(track);
 
-        service.markTrackFailed(10L, "x".repeat(5000));
+    service.markTrackFailed(10L, "x".repeat(5000));
 
-        assertThat(track.getFailureReason()).hasSize(TrackService.MAX_FAILURE_REASON_LENGTH);
-    }
+    assertThat(track.getFailureReason()).hasSize(TrackService.MAX_FAILURE_REASON_LENGTH);
+  }
 
-    @Test
-    void a_late_failed_message_does_not_downgrade_a_ready_track() {
-        TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.READY);
-        when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+  @Test
+  void a_late_failed_message_does_not_downgrade_a_ready_track() {
+    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.READY);
+    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
 
-        service.markTrackFailed(10L, "boom");
+    service.markTrackFailed(10L, "boom");
 
-        assertThat(track.getTrackStatus()).isEqualTo(TrackStatus.READY);
-        assertThat(track.getFailureReason()).isNull();
-        verify(trackRepository, never()).save(any());
-    }
+    assertThat(track.getTrackStatus()).isEqualTo(TrackStatus.READY);
+    assertThat(track.getFailureReason()).isNull();
+    verify(trackRepository, never()).save(any());
+  }
 
-    @Test
-    void unknown_track_raises_not_found() {
-        when(trackRepository.findById(10L)).thenReturn(Optional.empty());
+  @Test
+  void unknown_track_raises_not_found() {
+    when(trackRepository.findById(10L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.markTrackFailed(10L, "boom"))
-                .isInstanceOf(NotFoundException.class);
-    }
+    assertThatThrownBy(() -> service.markTrackFailed(10L, "boom"))
+        .isInstanceOf(NotFoundException.class);
+  }
 }

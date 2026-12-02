@@ -15,7 +15,10 @@ import org.hib6498.audio_streaming.track.TrackEntity;
 public class StorageStatusEntity {
 
   @Id
-  @SequenceGenerator(name = "storage_status_seq", sequenceName = "storage_status_id_seq", allocationSize = 50)
+  @SequenceGenerator(
+      name = "storage_status_seq",
+      sequenceName = "storage_status_id_seq",
+      allocationSize = 50)
   @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "storage_status_seq")
   private Long id;
 

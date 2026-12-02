@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
+import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
@@ -58,7 +59,9 @@ public class TrackService {
     TrackEntity track =
         trackRepository
             .findByIdWithFeatures(trackId)
-            .orElseThrow(() -> new NotFoundException("Track doesn't exist for given is"));
+            .orElseThrow(() ->
+                new NotFoundException(
+                    ErrorCode.TRACK_NOT_FOUND, "Track doesn't exist for given is"));
 
     // Authorize BEFORE any side effect (file write, feature rewrite).
     assertOwner(track, userInfoEntity.getUserId());
@@ -93,7 +96,8 @@ public class TrackService {
     TrackEntity trackEntity =
         trackRepository
             .findByIdWithStore(trackId)
-            .orElseThrow(() -> new NotFoundException("No track entry found."));
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
     trackEntity.setTrackStatus(TrackStatus.READY);
     trackEntity.getStore().setS3Key(s3Key);
     trackEntity.setFailureReason(null);
@@ -105,7 +109,8 @@ public class TrackService {
     TrackEntity trackEntity =
         trackRepository
             .findByIdWithFeatures(trackId)
-            .orElseThrow(() -> new NotFoundException("No track entry found."));
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
 
     assertOwner(trackEntity, callerId);
 
@@ -119,15 +124,23 @@ public class TrackService {
   }
 
   public TrackEntity getTrack(Long trackId) {
-    return trackRepository
-        .findById(trackId)
-        .orElseThrow(() -> new NotFoundException("No tracks found."));
+    TrackEntity trackEntity =
+        trackRepository
+            .findById(trackId)
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No tracks found."));
+    if (trackEntity.getTrackStatus() == TrackStatus.FAILED)
+      throw new ForbiddenException("Track processing failed");
+    if (trackEntity.getTrackStatus() != TrackStatus.READY)
+      throw new ForbiddenException("Track is not yet ready");
+
+    return trackEntity;
   }
 
   public TrackEntity getTrackWithStore(Long trackId) {
     return trackRepository
         .findByIdWithStore(trackId)
-        .orElseThrow(() -> new NotFoundException("No tracks found."));
+        .orElseThrow(() -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No tracks found."));
   }
 
   @Transactional
@@ -135,7 +148,8 @@ public class TrackService {
     TrackEntity track =
         trackRepository
             .findByIdWithFeatures(trackId)
-            .orElseThrow(() -> new NotFoundException("Track not found."));
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "Track not found."));
 
     UserInfoEntity owner =
         track.getFeatures().stream()
@@ -185,12 +199,17 @@ public class TrackService {
    */
   @Transactional
   public TrackEntity markTrackFailed(Long trackId, String reason) {
-    TrackEntity track = trackRepository.findById(trackId)
-            .orElseThrow(() -> new NotFoundException("No track entry found."));
+    TrackEntity track =
+        trackRepository
+            .findById(trackId)
+            .orElseThrow(
+                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
 
     if (track.getTrackStatus() != TrackStatus.ENCODING) {
-      log.warn("Ignoring FAILED result for track {} because its status is {}",
-              trackId, track.getTrackStatus());
+      log.warn(
+          "Ignoring FAILED result for track {} because its status is {}",
+          trackId,
+          track.getTrackStatus());
       return track;
     }
 
