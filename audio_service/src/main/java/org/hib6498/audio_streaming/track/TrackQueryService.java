@@ -1,0 +1,107 @@
+package org.hib6498.audio_streaming.track;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.hib6498.audio_streaming.api.PageParams;
+import org.hib6498.audio_streaming.api.PageResponse;
+import org.hib6498.audio_streaming.exceptions.ApiException;
+import org.hib6498.audio_streaming.exceptions.ErrorCode;
+import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.SignedUrl;
+import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
+import org.hib6498.audio_streaming.track.dtos.TrackResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Everything a caller may read about tracks, with the visibility rule applied in one place. */
+@Service
+@Transactional(readOnly = true)
+public class TrackQueryService {
+  private static final Sort NEWEST_FIRST =
+      Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("trackId"));
+
+  private final TrackRepository trackRepository;
+  private final TrackUserRepository trackUserRepository;
+  private final S3StorageService s3StorageService;
+  private final TrackResponseMapper mapper;
+
+  public TrackQueryService(
+      TrackRepository trackRepository,
+      TrackUserRepository trackUserRepository,
+      S3StorageService s3StorageService,
+      TrackResponseMapper mapper) {
+    this.trackRepository = trackRepository;
+    this.trackUserRepository = trackUserRepository;
+    this.s3StorageService = s3StorageService;
+    this.mapper = mapper;
+  }
+
+  public PageResponse<TrackResponse> listReady(PageParams params) {
+    Page<TrackEntity> page =
+        trackRepository.findByTrackStatus(TrackStatus.READY, params.toPageable(NEWEST_FIRST));
+    return toResponse(page, null);
+  }
+
+  /** The caller's own tracks in every status, optionally narrowed to one. */
+  public PageResponse<TrackResponse> listOwn(Long callerId, TrackStatus status, PageParams params) {
+    Pageable pageable = params.toPageable(NEWEST_FIRST);
+    Page<TrackEntity> page =
+        status == null
+            ? trackRepository.findOwnedBy(callerId, pageable)
+            : trackRepository.findOwnedByWithStatus(callerId, status, pageable);
+    return toResponse(page, callerId);
+  }
+
+  /** {@code callerId} is null for an anonymous caller. */
+  public TrackResponse get(Long trackId, Long callerId) {
+    TrackEntity track = visibleTo(trackId, callerId);
+    return mapper.toResponse(track, track.getFeatures(), callerId);
+  }
+
+  public StreamUrlResponse streamUrl(Long trackId, Long callerId) {
+    TrackEntity track = visibleTo(trackId, callerId);
+    if (track.getTrackStatus() != TrackStatus.READY) {
+      throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
+    }
+    SignedUrl signed = s3StorageService.generatePresignedGetUrlForTrack(track);
+    return new StreamUrlResponse(signed.url().toString(), signed.expiresAt());
+  }
+
+  private TrackEntity visibleTo(Long trackId, Long callerId) {
+    TrackEntity track =
+        trackRepository.findByIdWithFeatures(trackId).orElseThrow(TrackQueryService::notFound);
+    // Until it is READY a track answers exactly like a missing one for everyone but its owner.
+    if (track.getTrackStatus() != TrackStatus.READY
+        && !TrackOwners.isOwner(track.getFeatures(), callerId)) {
+      throw notFound();
+    }
+    return track;
+  }
+
+  private PageResponse<TrackResponse> toResponse(Page<TrackEntity> page, Long callerId) {
+    Map<Long, List<TrackUserEntity>> featuresByTrack = featuresOf(page.getContent());
+    return PageResponse.from(
+        page,
+        track ->
+            mapper.toResponse(
+                track, featuresByTrack.getOrDefault(track.getTrackId(), List.of()), callerId));
+  }
+
+  /** One query for the whole page, instead of one per track. */
+  private Map<Long, List<TrackUserEntity>> featuresOf(Collection<TrackEntity> tracks) {
+    if (tracks.isEmpty()) return Map.of();
+    List<Long> ids = tracks.stream().map(TrackEntity::getTrackId).toList();
+    return trackUserRepository.findByTrackIds(ids).stream()
+        .collect(Collectors.groupingBy(feature -> feature.getTrack().getTrackId()));
+  }
+
+  private static NotFoundException notFound() {
+    return new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found.");
+  }
+}

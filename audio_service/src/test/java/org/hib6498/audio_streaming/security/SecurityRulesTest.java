@@ -127,17 +127,17 @@ class SecurityRulesTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
-              "/tracks",
-              "/tracks/1",
-              "/tracks/1/stream-url",
-              "/tracks/1/artwork",
-              "/artists",
-              "/users/1/tracks",
-              "/users/1/playlists",
-              "/playlists",
-              "/playlists/1",
-              "/playlists/1/tracks",
-              "/playlists/1/artwork"
+        "/tracks",
+        "/tracks/1",
+        "/tracks/1/stream-url",
+        "/tracks/1/artwork",
+        "/artists",
+        "/users/1/tracks",
+        "/users/1/playlists",
+        "/playlists",
+        "/playlists/1",
+        "/playlists/1/tracks",
+        "/playlists/1/artwork"
       })
   void the_public_endpoints_work_without_a_token(String path) throws Exception {
     mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string("anonymous"));

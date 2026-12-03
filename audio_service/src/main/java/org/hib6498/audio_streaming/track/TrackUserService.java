@@ -14,11 +14,6 @@ import org.springframework.stereotype.Service;
 public class TrackUserService {
   @Autowired private TrackUserRepository trackUserRepository;
 
-  public List<TracksForArtist> getAllTracks() {
-    List<TrackArtistQueryResult> results = trackUserRepository.findAllTracksWithArtists();
-    return convertTAQueryResultToTFADTO(results);
-  }
-
   public List<TracksForArtist> findTracksForUser(Long userId) {
     List<TrackArtistQueryResult> results = trackUserRepository.findTracksWithArtists(userId);
     return convertTAQueryResultToTFADTO(results);

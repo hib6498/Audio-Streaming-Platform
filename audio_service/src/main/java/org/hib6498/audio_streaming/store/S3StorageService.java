@@ -53,10 +53,11 @@ public class S3StorageService {
     return presigner.presignGetObject(presignRequest);
   }
 
-  public URL generatePresignedGetUrlForTrack(TrackEntity track) {
+  public SignedUrl generatePresignedGetUrlForTrack(TrackEntity track) {
     GetObjectRequest request =
         GetObjectRequest.builder().bucket(trackBucket).key(track.getStore().getS3Key()).build();
-    return generatePresignedGetRequest(request).url();
+    PresignedGetObjectRequest presigned = generatePresignedGetRequest(request);
+    return new SignedUrl(presigned.url(), presigned.expiration());
   }
 
   @Transactional
