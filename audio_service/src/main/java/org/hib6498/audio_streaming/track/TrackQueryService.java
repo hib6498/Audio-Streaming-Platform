@@ -60,12 +60,12 @@ public class TrackQueryService {
 
   /** {@code callerId} is null for an anonymous caller. */
   public TrackResponse get(Long trackId, Long callerId) {
-    TrackEntity track = visibleTo(trackId, callerId);
+    TrackEntity track = findVisible(trackId, callerId);
     return mapper.toResponse(track, track.getFeatures(), callerId);
   }
 
   public StreamUrlResponse streamUrl(Long trackId, Long callerId) {
-    TrackEntity track = visibleTo(trackId, callerId);
+    TrackEntity track = findVisible(trackId, callerId);
     if (track.getTrackStatus() != TrackStatus.READY) {
       throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
     }
@@ -73,7 +73,7 @@ public class TrackQueryService {
     return new StreamUrlResponse(signed.url().toString(), signed.expiresAt());
   }
 
-  private TrackEntity visibleTo(Long trackId, Long callerId) {
+  public TrackEntity findVisible(Long trackId, Long callerId) {
     TrackEntity track =
         trackRepository.findByIdWithFeatures(trackId).orElseThrow(TrackQueryService::notFound);
     // Until it is READY a track answers exactly like a missing one for everyone but its owner.

@@ -9,7 +9,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.S3StorageService;
 import org.hib6498.audio_streaming.store.StorageService;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,9 +46,13 @@ class TrackServiceNotFoundCodesTest {
 
   @Test
   void changing_a_missing_track() {
-    UserInfoEntity caller = new UserInfoEntity().setUserId(1L);
+    PatchTrackRequest patch = new PatchTrackRequest();
+    patch.setTitle("x");
 
-    assertThat(codeOf(() -> service.deleteTrack(99L, caller))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    assertThat(codeOf(() -> service.requireOwned(99L, 1L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    assertThat(codeOf(() -> service.updateTrack(99L, 1L, patch)))
+        .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    assertThat(codeOf(() -> service.deleteTrack(99L, 1L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.markCompleteTrackUpload(99L, "tracks/99/audio.ogg")))
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.markTrackFailed(99L, "boom")))

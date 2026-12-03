@@ -54,7 +54,7 @@ public class TrackInfo {
 
   private static String craftArtworkUrl(Long trackId) {
     return ServletUriComponentsBuilder.fromCurrentContextPath()
-        .path("/track/{id}/artwork")
+        .path("/tracks/{id}/artwork")
         .buildAndExpand(trackId)
         .toUriString();
   }

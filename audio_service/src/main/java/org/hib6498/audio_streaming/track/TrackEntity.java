@@ -31,6 +31,9 @@ public class TrackEntity {
   @Column(name = "cover_art")
   private String coverArt;
 
+  @Column(name = "cover_art_content_type", length = 100)
+  private String coverArtContentType;
+
   @CreationTimestamp
   @Column(name = "created_at", updatable = false, nullable = false)
   private Timestamp createdAt;
