@@ -19,6 +19,10 @@ public class ApiPaths {
     return contextPath + "/tracks/" + trackId + "/artwork";
   }
 
+  public String playlistArtwork(Long playlistId) {
+    return contextPath + "/playlists/" + playlistId + "/artwork";
+  }
+
   public String avatar(Long userId) {
     return AUTH_SERVICE_PREFIX + "/users/" + userId + "/avatar";
   }

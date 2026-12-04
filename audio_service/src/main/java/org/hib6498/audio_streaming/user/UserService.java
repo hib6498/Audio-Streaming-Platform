@@ -14,10 +14,6 @@ public class UserService {
   @Autowired private UserInfoRepository userInfoRepository;
   @Autowired private TrackUserRepository trackUserRepository;
 
-  public List<UserInfoDTO> getArtists() {
-    return userInfoRepository.getAllArtists();
-  }
-
   public ManyUsersResponseDTO getManyUserInfoFromAuthService(List<Long> userIds) {
     return authWebClient
         .post()

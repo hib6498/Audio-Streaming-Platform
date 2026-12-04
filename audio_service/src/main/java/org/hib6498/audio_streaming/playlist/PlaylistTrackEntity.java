@@ -1,6 +1,7 @@
 package org.hib6498.audio_streaming.playlist;
 
 import jakarta.persistence.*;
+import java.sql.Timestamp;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import org.hib6498.audio_streaming.track.TrackEntity;
@@ -21,4 +22,8 @@ public class PlaylistTrackEntity {
   @MapsId(value = "playlistId")
   @JoinColumn(name = "playlist_id")
   private PlaylistEntity playlist;
+
+  /** Sets the order of a playlist. Written by {@link PlaylistTrackRepository#addIfAbsent}. */
+  @Column(name = "added_at", nullable = false, updatable = false)
+  private Timestamp addedAt;
 }

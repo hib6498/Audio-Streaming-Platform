@@ -2,12 +2,15 @@ package org.hib6498.audio_streaming.playlist;
 
 import jakarta.persistence.*;
 import java.sql.Timestamp;
-import java.util.List;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hibernate.annotations.CreationTimestamp;
 
+/**
+ * A playlist's tracks are deliberately not mapped here: they are read a page at a time through
+ * {@link PlaylistTrackRepository}, so loading a playlist can never pull in all of its entries.
+ */
 @Table(name = "playlist")
 @Entity
 @Data
@@ -32,13 +35,6 @@ public class PlaylistEntity {
   @ManyToOne(fetch = FetchType.EAGER)
   @JoinColumn(name = "user_id")
   private UserInfoEntity userInfo;
-
-  @OneToMany(
-      fetch = FetchType.LAZY,
-      cascade = CascadeType.ALL,
-      orphanRemoval = true,
-      mappedBy = "playlist")
-  private List<PlaylistTrackEntity> tracks;
 
   @Column(name = "description")
   private String description;

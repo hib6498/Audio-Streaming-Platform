@@ -1,8 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
-import java.util.List;
 import java.util.Optional;
-import org.hib6498.audio_streaming.user.UserInfoDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,20 +8,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TrackRepository extends JpaRepository<TrackEntity, Long> {
-  @Query(
-      """
-          SELECT DISTINCT new org.hib6498.audio_streaming.user.UserInfoDTO(
-              u.userId,
-              u.username,
-              u.displayName,
-              u.profilePic
-          )
-          FROM TrackUserEntity tu
-          JOIN tu.userInfo u
-          JOIN FETCH TrackEntity t
-      """)
-  List<UserInfoDTO> getAllSongsForUser();
-
   Page<TrackEntity> findByTrackStatus(TrackStatus status, Pageable pageable);
 
   @Query(
@@ -57,6 +41,23 @@ public interface TrackRepository extends JpaRepository<TrackEntity, Long> {
             AND t.trackStatus = :status
           """)
   Page<TrackEntity> findOwnedByWithStatus(
+      @Param("userId") Long userId, @Param("status") TrackStatus status, Pageable pageable);
+
+  /** Tracks with the given status where the user is the owner or a featured artist. */
+  @Query(
+      value =
+          """
+          SELECT t FROM TrackEntity t JOIN t.features f
+          WHERE f.userInfo.userId = :userId
+            AND t.trackStatus = :status
+          """,
+      countQuery =
+          """
+          SELECT COUNT(t) FROM TrackEntity t JOIN t.features f
+          WHERE f.userInfo.userId = :userId
+            AND t.trackStatus = :status
+          """)
+  Page<TrackEntity> findByArtistWithStatus(
       @Param("userId") Long userId, @Param("status") TrackStatus status, Pageable pageable);
 
   @Query("SELECT t FROM TrackEntity t JOIN FETCH t.store WHERE t.trackId = :trackId")

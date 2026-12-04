@@ -1,15 +1,16 @@
 package org.hib6498.audio_streaming.playlist;
 
-import java.util.List;
-import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 public interface PlaylistRepository extends JpaRepository<PlaylistEntity, Long> {
-  List<PlaylistEntity> findAllByUserInfo_UserId(Long UserId);
+  // The owner is fetched with the page, instead of with one extra query per playlist.
+  @Override
+  @EntityGraph(attributePaths = "userInfo")
+  Page<PlaylistEntity> findAll(Pageable pageable);
 
-  @Query(
-      "SELECT p FROM PlaylistEntity p LEFT JOIN FETCH p.tracks pt LEFT JOIN FETCH pt.track WHERE p.playlistId = :id")
-  Optional<PlaylistEntity> findByIdWithTracks(@Param("id") Long id);
+  @EntityGraph(attributePaths = "userInfo")
+  Page<PlaylistEntity> findByUserInfo_UserId(Long userId, Pageable pageable);
 }

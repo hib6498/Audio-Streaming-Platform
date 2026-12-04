@@ -45,7 +45,15 @@ public class TrackQueryService {
   public PageResponse<TrackResponse> listReady(PageParams params) {
     Page<TrackEntity> page =
         trackRepository.findByTrackStatus(TrackStatus.READY, params.toPageable(NEWEST_FIRST));
-    return toResponse(page, null);
+    return toPage(page, null);
+  }
+
+  /** Ready tracks the user made or is featured on, newest first. */
+  public PageResponse<TrackResponse> listByArtist(Long userId, PageParams params) {
+    Page<TrackEntity> page =
+        trackRepository.findByArtistWithStatus(
+            userId, TrackStatus.READY, params.toPageable(NEWEST_FIRST));
+    return toPage(page, null);
   }
 
   /** The caller's own tracks in every status, optionally narrowed to one. */
@@ -55,7 +63,7 @@ public class TrackQueryService {
         status == null
             ? trackRepository.findOwnedBy(callerId, pageable)
             : trackRepository.findOwnedByWithStatus(callerId, status, pageable);
-    return toResponse(page, callerId);
+    return toPage(page, callerId);
   }
 
   /** {@code callerId} is null for an anonymous caller. */
@@ -84,7 +92,8 @@ public class TrackQueryService {
     return track;
   }
 
-  private PageResponse<TrackResponse> toResponse(Page<TrackEntity> page, Long callerId) {
+  /** Turns a page of tracks into responses, loading the page's artists in one query. */
+  public PageResponse<TrackResponse> toPage(Page<TrackEntity> page, Long callerId) {
     Map<Long, List<TrackUserEntity>> featuresByTrack = featuresOf(page.getContent());
     return PageResponse.from(
         page,

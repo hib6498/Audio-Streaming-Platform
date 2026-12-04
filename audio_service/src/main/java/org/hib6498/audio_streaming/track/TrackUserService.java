@@ -1,11 +1,7 @@
 package org.hib6498.audio_streaming.track;
 
-import static org.hib6498.audio_streaming.track.daos.TrackArtistQueryConverter.convertTAQueryResultToTFADTO;
-
 import java.util.List;
 import java.util.Objects;
-import org.hib6498.audio_streaming.track.daos.TrackArtistQueryResult;
-import org.hib6498.audio_streaming.track.dtos.TracksForArtist;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,11 +9,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class TrackUserService {
   @Autowired private TrackUserRepository trackUserRepository;
-
-  public List<TracksForArtist> findTracksForUser(Long userId) {
-    List<TrackArtistQueryResult> results = trackUserRepository.findTracksWithArtists(userId);
-    return convertTAQueryResultToTFADTO(results);
-  }
 
   public boolean isOwner(Long trackId, Long userId) {
     return trackUserRepository.existsByTrack_TrackIdAndUserInfo_UserIdAndRole(

@@ -32,7 +32,7 @@ public class TrackResponseMapper {
             .filter(feature -> feature.getRole() != TrackRole.OWNER)
             .map(TrackUserEntity::getUserInfo)
             .sorted(Comparator.comparing(UserInfoEntity::getUserId))
-            .map(this::userRef)
+            .map(user -> UserRef.from(user, paths))
             .toList();
 
     return new TrackResponse(
@@ -40,7 +40,7 @@ public class TrackResponseMapper {
         track.getTitle(),
         track.getTrackStatus(),
         track.getCreatedAt().toInstant(),
-        userRef(owner),
+        UserRef.from(owner, paths),
         featured,
         paths.trackArtwork(track.getTrackId()),
         failureReasonFor(track, TrackOwners.isOwner(features, callerId)));
@@ -52,9 +52,5 @@ public class TrackResponseMapper {
     String reason = track.getFailureReason();
     if (reason == null || reason.length() <= MAX_FAILURE_REASON_LENGTH) return reason;
     return reason.substring(0, MAX_FAILURE_REASON_LENGTH);
-  }
-
-  private UserRef userRef(UserInfoEntity user) {
-    return new UserRef(user.getUserId(), user.getDisplayName(), paths.avatar(user.getUserId()));
   }
 }
