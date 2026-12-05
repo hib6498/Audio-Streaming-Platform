@@ -1,0 +1,161 @@
+package com.akash.auth_microservice.user;
+
+import com.akash.auth_microservice.exceptions.ApiException;
+import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
+import com.akash.auth_microservice.exceptions.ErrorCode;
+import com.akash.auth_microservice.exceptions.StorageException;
+import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import com.akash.auth_microservice.utils.AfterCommit;
+import com.akash.auth_microservice.utils.ImageSignature;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+/** The editable part of a user (description, avatar). Names and emails are not editable in v1. */
+@Slf4j
+@Service
+public class ProfileService {
+  static final int MAX_DESCRIPTION_LENGTH = 500;
+  private static final Resource DEFAULT_AVATAR = new ClassPathResource("static/default-avatar.png");
+  private static final List<String> ALLOWED_TYPES =
+      List.of("image/jpeg", "image/png", "image/webp");
+
+  /** The image to send and what kind it is. */
+  public record Avatar(Resource resource, MediaType contentType) {}
+
+  private final ProfileRepository profileRepository;
+  private final UserService userService;
+  private final AvatarStorage storage;
+  private final long maxAvatarBytes;
+
+  public ProfileService(
+      ProfileRepository profileRepository,
+      UserService userService,
+      AvatarStorage storage,
+      @Value("${uploads.avatar.max-size-bytes:5242880}") long maxAvatarBytes) {
+    this.profileRepository = profileRepository;
+    this.userService = userService;
+    this.storage = storage;
+    this.maxAvatarBytes = maxAvatarBytes;
+  }
+
+  @Transactional(readOnly = true)
+  public String descriptionOf(Long userId) {
+    return profileRepository.findById(userId).map(Profile::getDescription).orElse(null);
+  }
+
+  /** Null clears the description; a blank one is stored as none. */
+  @Transactional
+  public String updateDescription(User user, String description) {
+    String value = description == null ? null : description.strip();
+    if (value != null && value.length() > MAX_DESCRIPTION_LENGTH) {
+      throw new ValidationFailedException(
+          List.of(
+              new FieldIssue(
+                  "description", "must be at most " + MAX_DESCRIPTION_LENGTH + " characters")));
+    }
+    if (value != null && value.isEmpty()) value = null;
+
+    profileOf(user).setDescription(value);
+    return value;
+  }
+
+  @Transactional
+  public void replaceAvatar(User user, MultipartFile file) {
+    String contentType = validate(file);
+    Profile profile = profileOf(user);
+
+    String previous = profile.getProfilePic();
+    try (InputStream content = file.getInputStream()) {
+      profile.setProfilePic(storage.save(content, ImageSignature.extensionOf(contentType)));
+    } catch (IOException e) {
+      throw new StorageException("Could not read the uploaded avatar", e);
+    }
+    profileRepository.save(profile);
+
+    if (previous != null) AfterCommit.run(() -> deleteQuietly(previous));
+  }
+
+  /** The user's avatar, or the default one; unknown user is USER_NOT_FOUND. */
+  @Transactional(readOnly = true)
+  public Avatar avatarOf(Long userId) {
+    userService.loadUserById(userId);
+    Optional<String> stored =
+        profileRepository.findById(userId).map(Profile::getProfilePic).filter(n -> !n.isBlank());
+    if (stored.isPresent()) {
+      Optional<Resource> file = storage.find(stored.get());
+      if (file.isPresent()) return new Avatar(file.get(), mediaTypeOf(stored.get()));
+      log.warn("Avatar file {} of user {} is missing; serving the default", stored.get(), userId);
+    }
+    return new Avatar(DEFAULT_AVATAR, MediaType.IMAGE_PNG);
+  }
+
+  private Profile profileOf(User user) {
+    return profileRepository
+        .findById(user.getUserId())
+        .orElseGet(() -> profileRepository.save(new Profile().setUser(user)));
+  }
+
+  /** Returns the real content type: the one that gets stored and served. */
+  private String validate(MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      throw new ValidationFailedException(List.of(new FieldIssue("file", "is required")));
+    }
+    if (file.getSize() > maxAvatarBytes) {
+      throw new ApiException(
+          ErrorCode.PAYLOAD_TOO_LARGE, "The avatar must not exceed " + maxAvatarBytes + " bytes.");
+    }
+    byte[] header;
+    try (InputStream content = file.getInputStream()) {
+      header = content.readNBytes(ImageSignature.HEADER_LENGTH);
+    } catch (IOException e) {
+      throw new StorageException("Could not read the uploaded avatar", e);
+    }
+    String detected =
+        ImageSignature.detect(header)
+            .filter(ALLOWED_TYPES::contains)
+            .orElseThrow(this::unsupported);
+    // The bytes and the declared type must agree: a mismatch means one of them is not telling the
+    // truth.
+    if (!detected.equals(declaredTypeOf(file))) throw unsupported();
+    return detected;
+  }
+
+  private static String declaredTypeOf(MultipartFile file) {
+    String declared = file.getContentType();
+    return declared == null ? null : declared.split(";")[0].strip().toLowerCase(Locale.ROOT);
+  }
+
+  private ApiException unsupported() {
+    return new ApiException(
+        ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+        "The avatar must be one of "
+            + String.join(", ", ALLOWED_TYPES)
+            + ", and its content must match its declared type.");
+  }
+
+  private static MediaType mediaTypeOf(String fileName) {
+    String lower = fileName.toLowerCase(Locale.ROOT);
+    if (lower.endsWith(".png")) return MediaType.IMAGE_PNG;
+    if (lower.endsWith(".webp")) return MediaType.parseMediaType("image/webp");
+    return MediaType.IMAGE_JPEG;
+  }
+
+  private void deleteQuietly(String name) {
+    try {
+      storage.delete(name);
+    } catch (RuntimeException e) {
+      log.warn("Could not delete replaced avatar {}", name, e);
+    }
+  }
+}

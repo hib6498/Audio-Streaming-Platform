@@ -1,16 +1,25 @@
 package com.akash.auth_microservice.refreshToken;
 
-import java.time.Instant;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.sql.Timestamp;
+import java.time.Clock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class ExpiredTokenCleanupSchedule {
-  @Autowired private RefreshTokenRepository refreshTokenRepository;
+  private final RefreshTokenRepository refreshTokenRepository;
+  private final Clock clock;
 
-  @Scheduled(cron = "@weekly")
+  public ExpiredTokenCleanupSchedule(RefreshTokenRepository repository, Clock clock) {
+    this.refreshTokenRepository = repository;
+    this.clock = clock;
+  }
+
+  /** Expired and used-up tokens are of no use to anyone. */
+  @Scheduled(cron = "@daily")
+  @Transactional
   public void deleteExpiredTokens() {
-    refreshTokenRepository.deleteByExpiresAtBefore(Instant.now());
+    refreshTokenRepository.deleteUnusable(Timestamp.from(clock.instant()));
   }
 }

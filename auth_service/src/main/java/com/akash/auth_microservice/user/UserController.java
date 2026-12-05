@@ -1,81 +1,111 @@
 package com.akash.auth_microservice.user;
 
-import java.nio.file.FileAlreadyExistsException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
+import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import java.util.List;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
-@RequestMapping("/user")
+@RequestMapping("/users")
 public class UserController {
-  @Autowired private UserService userService;
-  @Autowired private StorageService storageService;
+  private final UserService userService;
+  private final ProfileService profileService;
+  private final UserPaths paths;
+
+  public UserController(UserService userService, ProfileService profileService, UserPaths paths) {
+    this.userService = userService;
+    this.profileService = profileService;
+    this.paths = paths;
+  }
 
   @GetMapping("/me")
-  public ResponseEntity<UserDTO> getUserForToken(@AuthenticationPrincipal User user) {
-    UserDTO response =
-        new UserDTO(user.getUserId(), user.getUsername(), user.getEmail(), user.getDisplayName());
+  public MeResponse me(@AuthenticationPrincipal User user) {
+    return meOf(user, profileService.descriptionOf(user.getUserId()));
+  }
 
-    return ResponseEntity.ok(response);
+  @PatchMapping("/me")
+  public MeResponse updateMe(
+      @RequestBody PatchProfileRequest patch, @AuthenticationPrincipal User user) {
+    if (!patch.hasDescription()) {
+      throw new ValidationFailedException(
+          List.of(new FieldIssue("body", "at least one of description is required")));
+    }
+    return meOf(user, profileService.updateDescription(user, patch.description()));
+  }
+
+  @PutMapping(path = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public ResponseEntity<Void> replaceAvatar(
+      @RequestPart(value = "file", required = false) MultipartFile file,
+      @AuthenticationPrincipal User user) {
+    profileService.replaceAvatar(user, file);
+    return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{userId}")
-  public ResponseEntity<UserInfoDTO> getUser(@PathVariable Long userId) {
+  public PublicUserResponse user(@PathVariable Long userId) {
     User user = userService.loadUserById(userId);
-
-    if (Objects.isNull(user)) return ResponseEntity.notFound().build();
-
-    UserInfoDTO response =
-        new UserInfoDTO(
-            user.getUserId(),
-            user.getDisplayName(),
-            user.getUsername(),
-            user.getProfile().getProfilePic());
-
-    return ResponseEntity.ok(response);
+    return new PublicUserResponse(
+        user.getUserId(),
+        user.getDisplayName(),
+        profileService.descriptionOf(userId),
+        paths.avatar(userId));
   }
 
-  @GetMapping("/{userId}/profile-pic")
-  public ResponseEntity<Resource> getUserProfilePic(@PathVariable Long userId) {
-    Optional<Resource> pic = userService.getProfilePic(userId);
-
-    return pic.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+  @GetMapping("/{userId}/avatar")
+  public ResponseEntity<Resource> avatar(@PathVariable Long userId) {
+    ProfileService.Avatar avatar = profileService.avatarOf(userId);
+    return ResponseEntity.ok().contentType(avatar.contentType()).body(avatar.resource());
   }
 
-  @PostMapping("/update/description")
-  public ResponseEntity<DescriptionDTO> updateDescription(
-      @RequestBody DescriptionDTO desc, @AuthenticationPrincipal User user) {
-    userService.updateDescription(desc.desc(), user);
-    return ResponseEntity.ok(desc);
+  private MeResponse meOf(User user, String description) {
+    return new MeResponse(
+        user.getUserId(),
+        user.getUsername(),
+        user.getEmail(),
+        user.getDisplayName(),
+        description,
+        paths.avatar(user.getUserId()));
   }
 
-  @PostMapping(value = "/update/profile-pic", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public Profile updateProfilePic(
-      @AuthenticationPrincipal User user, @RequestPart MultipartFile file) {
+  public record MeResponse(
+      Long userId,
+      String username,
+      String email,
+      String displayName,
+      String description,
+      String avatarUrl) {}
 
-    String saveLoc;
-    while (true) {
-      try {
-        UUID uuid = UUID.randomUUID();
-        saveLoc = storageService.saveProfilePic(file, uuid.toString());
-      } catch (FileAlreadyExistsException e) {
-        continue;
-      }
+  public record PublicUserResponse(
+      Long userId, String displayName, String description, String avatarUrl) {}
 
-      break;
+  /** Absent means "leave alone"; present as null means "clear". */
+  public static class PatchProfileRequest {
+    private boolean descriptionSet;
+    private String description;
+
+    public void setDescription(String description) {
+      this.description = description;
+      this.descriptionSet = true;
     }
 
-    return userService.updateProfilePic(saveLoc, user);
+    public boolean hasDescription() {
+      return descriptionSet;
+    }
+
+    public String description() {
+      return description;
+    }
   }
-
-  public record UserDTO(Long userId, String username, String email, String displayName) {}
-
-  public record DescriptionDTO(String desc) {}
 }

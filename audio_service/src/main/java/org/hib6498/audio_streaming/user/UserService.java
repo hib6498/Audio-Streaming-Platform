@@ -17,7 +17,7 @@ public class UserService {
   public ManyUsersResponseDTO getManyUserInfoFromAuthService(List<Long> userIds) {
     return authWebClient
         .post()
-        .uri("/service/users")
+        .uri("/internal/users/lookup")
         .bodyValue(Map.of("ids", userIds))
         .retrieve()
         .bodyToMono(ManyUsersResponseDTO.class)
@@ -63,7 +63,7 @@ public class UserService {
 
     return authWebClient
         .get()
-        .uri("/service/user/{id}", pathParam)
+        .uri("/internal/users/{id}", pathParam)
         .retrieve()
         .bodyToMono(UserInfoEntity.class)
         .block();

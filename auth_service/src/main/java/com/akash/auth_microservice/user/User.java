@@ -1,6 +1,5 @@
 package com.akash.auth_microservice.user;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import java.util.Collection;
@@ -20,20 +19,21 @@ import org.springframework.security.core.userdetails.UserDetails;
 @Accessors(chain = true)
 public class User implements UserDetails {
   @Id
-  @GeneratedValue(strategy = GenerationType.SEQUENCE)
+  @SequenceGenerator(name = "users_seq", sequenceName = "users_user_id_seq", allocationSize = 50)
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "users_seq")
   @Column(name = "user_id")
   private Long userId;
 
-  @Column(name = "username", unique = true, updatable = false)
+  @Column(name = "username", nullable = false, unique = true, updatable = false)
   private String username;
 
+  /** Stored trimmed and lower-cased. */
   @Column(name = "email", nullable = false, unique = true, updatable = false)
   private String email;
 
   @Column(name = "display_name", nullable = false)
   private String displayName;
 
-  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
   @Column(name = "password", nullable = false)
   private String password;
 
@@ -44,10 +44,6 @@ public class User implements UserDetails {
   @UpdateTimestamp
   @Column(name = "updated_at", nullable = false)
   private Timestamp updatedAt;
-
-  @OneToOne
-  @JoinColumn(name = "user_id")
-  private Profile profile;
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {

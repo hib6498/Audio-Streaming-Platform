@@ -1,50 +1,188 @@
 package com.akash.auth_microservice.user;
 
-import com.akash.auth_microservice.exceptions.UserAlreadyExistsException;
-import com.akash.auth_microservice.refreshToken.RefreshToken;
+import com.akash.auth_microservice.exceptions.ApiException;
+import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
+import com.akash.auth_microservice.exceptions.ErrorCode;
+import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService;
+import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
+import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
+import com.akash.auth_microservice.utils.AfterCommit;
 import com.akash.auth_microservice.utils.JWTUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.util.Pair;
+import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 public class AuthService {
-  @Autowired PasswordEncoder passwordEncoder;
-  @Autowired AuthenticationManager authenticationManager;
-  @Autowired private UserRepository userRepository;
-  @Autowired private JWTUtils jwtUtils;
-  @Autowired private RefreshTokenService refreshTokenService;
-  @Autowired private UserEventProducer producer;
+  static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_.-]{3,30}");
+  static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+  static final int MAX_EMAIL_LENGTH = 255;
+  static final int MIN_PASSWORD_LENGTH = 8;
+  static final int MAX_PASSWORD_LENGTH = 128;
+  static final int MAX_DISPLAY_NAME_LENGTH = 50;
 
-  public User registerUser(String username, String email, String displayName, String password) {
-    if (userRepository.existsByUsernameOrEmail(username, email)) {
-      throw new UserAlreadyExistsException("username or email already exists");
-    }
+  /** An access token, and the refresh token that goes with it (as a cookie). */
+  public record Session(String accessToken, Instant expiresAt, IssuedRefreshToken refreshToken) {}
 
-    User user =
-        new User()
-            .setUsername(username)
-            .setEmail(email)
-            .setDisplayName(displayName)
-            .setPassword(passwordEncoder.encode(password));
+  private final UserRepository userRepository;
+  private final ProfileRepository profileRepository;
+  private final PasswordEncoder passwordEncoder;
+  private final AuthenticationManager authenticationManager;
+  private final JWTUtils jwtUtils;
+  private final RefreshTokenService refreshTokenService;
+  private final UserEventProducer producer;
 
-    return userRepository.save(user);
+  public AuthService(
+      UserRepository userRepository,
+      ProfileRepository profileRepository,
+      PasswordEncoder passwordEncoder,
+      @Qualifier("userAuthManager") AuthenticationManager authenticationManager,
+      JWTUtils jwtUtils,
+      RefreshTokenService refreshTokenService,
+      UserEventProducer producer) {
+    this.userRepository = userRepository;
+    this.profileRepository = profileRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.authenticationManager = authenticationManager;
+    this.jwtUtils = jwtUtils;
+    this.refreshTokenService = refreshTokenService;
+    this.producer = producer;
   }
 
-  public Pair<String, RefreshToken> loginAndGenerateTokens(String username, String password) {
+  /**
+   * Creates the user and its profile together, or neither. The event for audio_service goes out
+   * after the commit; if it is lost, audio_service fetches the user from here the first time it
+   * needs them (a transactional outbox is Phase 7).
+   */
+  @Transactional
+  public User register(String username, String email, String password, String displayName) {
+    List<FieldIssue> issues = new ArrayList<>();
+    String name = username == null ? null : username.strip();
+    String mail = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+    String shown = displayName == null ? null : displayName.strip();
+    validate(name, mail, password, shown, issues);
+    if (!issues.isEmpty()) throw new ValidationFailedException(issues);
+
+    if (userRepository.existsByUsername(name)) throw taken(ErrorCode.USERNAME_TAKEN);
+    if (userRepository.existsByEmail(mail)) throw taken(ErrorCode.EMAIL_TAKEN);
+
+    User saved;
+    try {
+      saved =
+          userRepository.saveAndFlush(
+              new User()
+                  .setUsername(name)
+                  .setEmail(mail)
+                  .setDisplayName(shown)
+                  .setPassword(passwordEncoder.encode(password)));
+    } catch (DataIntegrityViolationException e) {
+      // Someone registered the same name between our check and our insert.
+      throw conflictOf(e);
+    }
+    profileRepository.save(new Profile().setUser(saved));
+
+    UserInfoDTO message = new UserInfoDTO(saved.getUserId(), shown, name, "");
+    AfterCommit.run(() -> publishQuietly(message));
+    return saved;
+  }
+
+  /** A wrong password and an unknown user are the same answer: INVALID_CREDENTIALS. */
+  public Session login(String username, String password) {
+    List<FieldIssue> issues = new ArrayList<>();
+    if (username == null || username.isBlank())
+      issues.add(new FieldIssue("username", "is required"));
+    if (password == null || password.isEmpty())
+      issues.add(new FieldIssue("password", "is required"));
+    if (!issues.isEmpty()) throw new ValidationFailedException(issues);
+
     Authentication auth =
         authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(username, password));
+            new UsernamePasswordAuthenticationToken(username.strip(), password));
+    User user = (User) auth.getPrincipal();
+    return sessionFor(user, refreshTokenService.issue(user));
+  }
 
-    User authenticatedUser = (User) auth.getPrincipal();
-    String accessToken = jwtUtils.generateAccessToken(authenticatedUser.getUserId());
-    RefreshToken refreshToken = refreshTokenService.generateRefreshToken(authenticatedUser);
+  /** Uses the refresh token up and starts the next session. */
+  public Session refresh(String refreshToken) {
+    Rotation rotation = refreshTokenService.rotate(refreshToken);
+    return sessionFor(rotation.user(), rotation.token());
+  }
 
-    return Pair.of(accessToken, refreshToken);
+  /** Never fails: a token that is not there is already logged out. */
+  public void logout(String refreshToken) {
+    refreshTokenService.revoke(refreshToken);
+  }
+
+  private Session sessionFor(User user, IssuedRefreshToken refreshToken) {
+    AccessToken access = jwtUtils.generateAccessToken(user.getUserId());
+    return new Session(access.token(), access.expiresAt(), refreshToken);
+  }
+
+  private static void validate(
+      String username, String email, String password, String displayName, List<FieldIssue> issues) {
+    if (username == null) {
+      issues.add(new FieldIssue("username", "is required"));
+    } else if (!USERNAME.matcher(username).matches()) {
+      issues.add(
+          new FieldIssue(
+              "username", "must be 3 to 30 characters: letters, digits, '_', '.' or '-'"));
+    }
+    if (email == null) {
+      issues.add(new FieldIssue("email", "is required"));
+    } else if (email.length() > MAX_EMAIL_LENGTH || !EMAIL.matcher(email).matches()) {
+      issues.add(
+          new FieldIssue(
+              "email", "must be a valid address of at most " + MAX_EMAIL_LENGTH + " characters"));
+    }
+    if (password == null) {
+      issues.add(new FieldIssue("password", "is required"));
+    } else if (password.length() < MIN_PASSWORD_LENGTH || password.length() > MAX_PASSWORD_LENGTH) {
+      issues.add(
+          new FieldIssue(
+              "password",
+              "must be " + MIN_PASSWORD_LENGTH + " to " + MAX_PASSWORD_LENGTH + " characters"));
+    }
+    if (displayName == null) {
+      issues.add(new FieldIssue("displayName", "is required"));
+    } else if (displayName.isEmpty() || displayName.length() > MAX_DISPLAY_NAME_LENGTH) {
+      issues.add(
+          new FieldIssue("displayName", "must be 1 to " + MAX_DISPLAY_NAME_LENGTH + " characters"));
+    }
+  }
+
+  private static ApiException taken(ErrorCode code) {
+    return new ApiException(code, code.defaultDetail());
+  }
+
+  private static ApiException conflictOf(DataIntegrityViolationException e) {
+    String text = String.valueOf(e.getMostSpecificCause().getMessage());
+    if (text.contains("uq_users_email")) return taken(ErrorCode.EMAIL_TAKEN);
+    if (text.contains("uq_users_username")) return taken(ErrorCode.USERNAME_TAKEN);
+    throw e;
+  }
+
+  private void publishQuietly(UserInfoDTO message) {
+    try {
+      producer.sendUserInfo(message);
+    } catch (RuntimeException e) {
+      log.warn(
+          "Could not publish the new user {}; audio_service will fetch it on demand",
+          message.userId(),
+          e);
+    }
   }
 }

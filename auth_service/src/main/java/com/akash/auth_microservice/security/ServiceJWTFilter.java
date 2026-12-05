@@ -9,26 +9,22 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.servlet.HandlerExceptionResolver;
 
+/** Authenticates calls from other services, on /internal only. */
 @Component
 public class ServiceJWTFilter extends OncePerRequestFilter {
-  @Autowired
-  @Qualifier("handlerExceptionResolver")
-  HandlerExceptionResolver exceptionResolver;
-
+  @Autowired private ApiSecurityErrorHandler errorHandler;
   @Autowired private ServiceDetailsService serviceDetailsService;
   @Autowired private JWTUtils jwtUtils;
 
   @Override
-  protected boolean shouldNotFilter(HttpServletRequest request) {
-    return request.getServletPath().startsWith("/user/");
+  protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+    return !UserJWTFilter.pathWithinContext(request).startsWith("/internal/");
   }
 
   @Override
@@ -39,27 +35,25 @@ public class ServiceJWTFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
 
     String jwt = jwtUtils.extractAccessTokenFromRequest(request);
-
-    // move onto next filters if no jwt is found
     if (jwt == null || jwt.isBlank()) {
       filterChain.doFilter(request, response);
       return;
     }
 
+    UserDetails client;
     try {
-      String clientId = jwtUtils.validateTokenAndRetrieveId(jwt, "service");
-      UserDetails userDetails = serviceDetailsService.loadUserByUsername(clientId);
-
-      if (SecurityContextHolder.getContext().getAuthentication() == null) {
-        UsernamePasswordAuthenticationToken authToken =
-            new UsernamePasswordAuthenticationToken(
-                userDetails, userDetails.getPassword(), userDetails.getAuthorities());
-        SecurityContextHolder.getContext().setAuthentication(authToken);
-      }
-
-      filterChain.doFilter(request, response);
+      String clientId = jwtUtils.validateTokenAndRetrieveId(jwt, JWTUtils.SERVICE_SUBJECT);
+      client = serviceDetailsService.loadUserByUsername(clientId);
     } catch (Exception e) {
-      exceptionResolver.resolveException(request, response, null, e);
+      SecurityContextHolder.clearContext();
+      errorHandler.resolve(request, response, e, HttpServletResponse.SC_UNAUTHORIZED);
+      return;
     }
+
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                client, client.getPassword(), client.getAuthorities()));
+    filterChain.doFilter(request, response);
   }
 }

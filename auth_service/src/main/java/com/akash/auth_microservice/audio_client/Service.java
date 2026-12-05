@@ -1,6 +1,5 @@
 package com.akash.auth_microservice.audio_client;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -21,7 +20,6 @@ public class Service implements UserDetails {
   @Column(name = "client_id")
   private String clientId;
 
-  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
   @Column(name = "secret", nullable = false)
   private String secret;
 

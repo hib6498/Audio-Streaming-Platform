@@ -3,11 +3,11 @@ package com.akash.auth_microservice.security;
 import com.akash.auth_microservice.audio_client.ServiceDetailsService;
 import com.akash.auth_microservice.user.UserService;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
@@ -23,6 +23,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+/**
+ * Two chains. {@code /internal} is for other services and needs a service token. Everything else is
+ * for people and is denied unless it is on the public list (API contract, section 2).
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -31,16 +35,19 @@ public class SecurityConfig {
   private final ServiceDetailsService sds;
   private final UserJWTFilter userJWTFilter;
   private final ServiceJWTFilter serviceJWTFilter;
+  private final ApiSecurityErrorHandler errorHandler;
 
   public SecurityConfig(
       UserService uds,
       ServiceDetailsService sds,
       UserJWTFilter userJWTFilter,
-      ServiceJWTFilter serviceJWTFilter) {
+      ServiceJWTFilter serviceJWTFilter,
+      ApiSecurityErrorHandler errorHandler) {
     this.uds = uds;
     this.sds = sds;
     this.userJWTFilter = userJWTFilter;
     this.serviceJWTFilter = serviceJWTFilter;
+    this.errorHandler = errorHandler;
   }
 
   @Bean
@@ -64,7 +71,6 @@ public class SecurityConfig {
   public AuthenticationProvider userAuthProvider() {
     DaoAuthenticationProvider provider = new DaoAuthenticationProvider(uds);
     provider.setPasswordEncoder(passwordEncoder());
-
     return provider;
   }
 
@@ -72,48 +78,51 @@ public class SecurityConfig {
   public AuthenticationProvider serviceAuthProvider() {
     DaoAuthenticationProvider provider = new DaoAuthenticationProvider(sds);
     provider.setPasswordEncoder(passwordEncoder());
-
     return provider;
   }
 
   @Bean
   @Order(1)
-  public SecurityFilterChain serviceFilterChain(
-      HttpSecurity http, @Qualifier("serviceAuthManager") AuthenticationManager serviceAuthManager)
-      throws Exception {
-
-    return http.securityMatcher("/service/**")
+  public SecurityFilterChain internalFilterChain(HttpSecurity http) throws Exception {
+    return http.securityMatcher("/internal/**")
         .csrf(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
-        .authorizeHttpRequests(
-            auth -> auth.requestMatchers("/service/login").permitAll().anyRequest().authenticated())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authenticationManager(serviceAuthManager)
+        .exceptionHandling(handling ->
+            handling.authenticationEntryPoint(errorHandler).accessDeniedHandler(errorHandler))
+        .authorizeHttpRequests(auth ->
+            auth.requestMatchers(HttpMethod.POST, "/internal/service/login")
+                .permitAll()
+                .anyRequest()
+                .authenticated())
         .addFilterBefore(serviceJWTFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
   }
 
   @Bean
   @Order(2)
-  public SecurityFilterChain userFilterChain(
-      HttpSecurity http, @Qualifier("userAuthManager") AuthenticationManager userAuthManager)
-      throws Exception {
-
-    return http.securityMatcher("/user/**")
-        .csrf(AbstractHttpConfigurer::disable)
+  public SecurityFilterChain userFilterChain(HttpSecurity http) throws Exception {
+    return http.csrf(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
-        .authorizeHttpRequests(
-            auth ->
-                auth.requestMatchers("/user/me", "/user/update/**", "/user/logout")
-                    .authenticated()
-                    .anyRequest()
-                    .permitAll())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authenticationManager(userAuthManager)
+        .exceptionHandling(handling ->
+            handling.authenticationEntryPoint(errorHandler).accessDeniedHandler(errorHandler))
+        .authorizeHttpRequests(auth ->
+            auth.requestMatchers("/error")
+                .permitAll()
+                // /users/me would also match the public /users/*, so it comes first
+                .requestMatchers("/users/me", "/users/me/**")
+                .authenticated()
+                .requestMatchers(HttpMethod.POST, PublicEndpoints.postPatterns())
+                .permitAll()
+                .requestMatchers(HttpMethod.GET, PublicEndpoints.getPatterns())
+                .permitAll()
+                .anyRequest()
+                .authenticated())
         .addFilterBefore(userJWTFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
   }

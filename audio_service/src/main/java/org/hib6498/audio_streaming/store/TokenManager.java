@@ -46,7 +46,7 @@ public class TokenManager {
     TokenResponse response =
         loginClient
             .post()
-            .uri("/service/login")
+            .uri("/internal/service/login")
             .bodyValue(
                 Map.of(
                     "id", clientId,

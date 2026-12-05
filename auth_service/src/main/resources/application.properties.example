@@ -1,8 +1,8 @@
 spring.application.name=<your-application-name>
 server.servlet.context-path=/api/v1
 
-spring.jpa.generate-ddl=true
-spring.jpa.hibernate.ddl-auto=<none|update|create|create-drop>
+# The schema belongs to Flyway (src/main/resources/db/migration); Hibernate only checks it.
+spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=<true|false>
 
 spring.datasource.url=jdbc:postgresql://<db-host>:<db-port>/<db-name>
@@ -10,12 +10,15 @@ spring.datasource.username=<db-username>
 spring.datasource.password=<db-password>
 spring.datasource.driver-class-name=org.postgresql.Driver
 
-#optional
-spring.datasource.host=<db-host>
-spring.datasource.port=<db-port>
+# Avatars are uploaded as multipart: the default limit (1MB) is below the 5MB the API allows.
+spring.servlet.multipart.max-file-size=5MB
+spring.servlet.multipart.max-request-size=6MB
 
 logging.level.org.springframework.security=<DEBUG|INFO|WARN|ERROR>
 
-REFRESH_KEY=<random-secret-or-key>
+STORAGE_LOCATION=<directory for avatar files>
 ACCESS_TOKEN_EXPIRATION=<minutes>
 REFRESH_TOKEN_EXPIRATION=<days>
+# Secure flag of the refresh cookie: true in production, false for plain-HTTP development.
+REFRESH_COOKIE_SECURE=<true|false>
+# REFRESH_KEY is no longer used: refresh tokens are random values, not signed JWTs.

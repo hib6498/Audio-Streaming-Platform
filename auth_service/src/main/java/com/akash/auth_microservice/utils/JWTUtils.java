@@ -1,107 +1,75 @@
 package com.akash.auth_microservice.utils;
 
-import com.akash.auth_microservice.refreshToken.RefreshToken;
-import com.akash.auth_microservice.user.User;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
-import com.auth0.jwt.exceptions.JWTCreationException;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
-import java.sql.Timestamp;
-import java.util.Calendar;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Component;
 
+/**
+ * Signs and checks access tokens (users) and service tokens (other services). Refresh tokens are
+ * not JWTs: see RefreshTokenService.
+ */
 @Component
 public class JWTUtils {
+  public static final String USER_SUBJECT = "User";
+  public static final String SERVICE_SUBJECT = "service";
+  private static final String ISSUER = "a-ms";
+
+  /** A signed token and the moment it stops working. */
+  public record AccessToken(String token, Instant expiresAt) {}
+
   private final RSAPrivateKey privateKey;
   private final RSAPublicKey publicKey;
+  private final Clock clock;
+  private final Duration accessTokenLifetime;
 
-  @Value("${REFRESH_KEY}")
-  private String refreshKey;
-
-  @Value("${ACCESS_TOKEN_EXPIRATION}")
-  private int accessTokenExpirationInMinutes;
-
-  @Value("${REFRESH_TOKEN_EXPIRATION}")
-  private int refreshTokenExpirationInDays;
-
-  public JWTUtils(AuthRSAKeyPairs keyPairs) {
+  public JWTUtils(
+      AuthRSAKeyPairs keyPairs,
+      Clock clock,
+      @Value("${ACCESS_TOKEN_EXPIRATION}") int accessTokenExpirationInMinutes) {
     this.privateKey = keyPairs.privateKey();
     this.publicKey = keyPairs.publicKey();
+    this.clock = clock;
+    this.accessTokenLifetime = Duration.ofMinutes(accessTokenExpirationInMinutes);
   }
 
-  public String generateAccessToken(Long userId)
-      throws JWTCreationException, IllegalArgumentException {
-    return generateAccessToken(userId.toString(), "User").getFirst();
+  public AccessToken generateAccessToken(Long userId) {
+    return issue(userId.toString(), USER_SUBJECT);
   }
 
-  public Pair<String, Date> generateAccessToken(String username, String subject) {
-    Calendar calendar = Calendar.getInstance();
-    Date creationDate = calendar.getTime();
-    calendar.add(Calendar.MINUTE, accessTokenExpirationInMinutes);
-    Date expirationDate = calendar.getTime();
-
-    return Pair.of(
-        JWT.create()
-            .withSubject(subject)
-            .withClaim("id", username)
-            .withIssuedAt(creationDate)
-            .withIssuer("a-ms")
-            .withExpiresAt(expirationDate)
-            .sign(Algorithm.RSA256(privateKey)),
-        expirationDate);
+  public AccessToken generateServiceToken(String clientId) {
+    return issue(clientId, SERVICE_SUBJECT);
   }
 
-  public RefreshToken generateRefreshToken(User user, Date issuedAt, Date expiresAt) {
+  private AccessToken issue(String id, String subject) {
+    Instant issuedAt = clock.instant();
+    Instant expiresAt = issuedAt.plus(accessTokenLifetime);
     String token =
         JWT.create()
-            .withSubject("refresh")
-            .withClaim("id", user.getUserId().toString()) // keep it consistent with access token
-            .withIssuedAt(issuedAt)
-            .withIssuer("a-ms")
-            .withExpiresAt(expiresAt)
-            .sign(Algorithm.HMAC256(refreshKey));
-
-    return new RefreshToken()
-        .setToken(token)
-        .setUser(user)
-        .setExpiresAt(Timestamp.from(expiresAt.toInstant()))
-        .setRevoked(false)
-        .setUser(user);
+            .withSubject(subject)
+            .withClaim("id", id)
+            .withIssuedAt(Date.from(issuedAt))
+            .withIssuer(ISSUER)
+            .withExpiresAt(Date.from(expiresAt))
+            .sign(Algorithm.RSA256(privateKey));
+    return new AccessToken(token, expiresAt);
   }
 
-  public RefreshToken generateRefreshToken(User user) {
-    Calendar calendar = Calendar.getInstance();
-    Date creationDate = calendar.getTime();
-    calendar.add(Calendar.DATE, accessTokenExpirationInMinutes);
-    Date expirationDate = calendar.getTime();
-
-    return generateRefreshToken(user, creationDate, expirationDate);
-  }
-
-  public RefreshToken verifyAndRotateRefreshToken(RefreshToken token) {
-    JWTVerifier verifier =
-        JWT.require(Algorithm.HMAC256(refreshKey))
-            .withIssuer("a-ms")
-            .withClaim("id", token.getUser().getUserId().toString())
-            .withSubject("refresh")
-            .build();
-    DecodedJWT jwt = verifier.verify(token.getToken());
-
-    return generateRefreshToken(token.getUser(), jwt.getIssuedAt(), jwt.getExpiresAt());
-  }
-
+  /** The id inside a token of the given subject; throws if it is not valid. */
   public String validateTokenAndRetrieveId(String token, String subject)
       throws JWTVerificationException {
     JWTVerifier verifier =
-        JWT.require(Algorithm.RSA256(publicKey)).withSubject(subject).withIssuer("a-ms").build();
+        JWT.require(Algorithm.RSA256(publicKey)).withSubject(subject).withIssuer(ISSUER).build();
     DecodedJWT jwt = verifier.verify(token);
     return jwt.getClaim("id").asString();
   }
@@ -109,9 +77,8 @@ public class JWTUtils {
   public String extractAccessTokenFromRequest(HttpServletRequest request) {
     String authHeader = request.getHeader("Authorization");
     if (authHeader != null && authHeader.startsWith("Bearer ")) {
-      return authHeader.substring(7); // Remove "Bearer "
+      return authHeader.substring(7);
     }
-
     return null;
   }
 }

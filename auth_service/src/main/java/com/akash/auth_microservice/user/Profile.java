@@ -17,21 +17,19 @@ public class Profile {
   @Column(name = "user_id")
   private Long userId;
 
-  @OneToOne
+  @OneToOne(fetch = FetchType.LAZY)
   @MapsId
   @JoinColumn(name = "user_id")
   private User user;
 
-  @Column(name = "fullname")
-  private String fullname;
-
   @Column(name = "description")
   private String description;
 
+  /** The file's name inside the avatar store, or null for the default avatar. */
   @Column(name = "profile_pic")
   private String profilePic;
 
   @UpdateTimestamp
-  @Column(name = "updated_at")
+  @Column(name = "updated_at", nullable = false)
   private Timestamp updatedAt;
 }
