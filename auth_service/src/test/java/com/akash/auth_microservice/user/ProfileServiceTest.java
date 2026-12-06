@@ -9,15 +9,15 @@ import static org.mockito.Mockito.when;
 
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
+import com.akash.auth_microservice.exceptions.StorageException;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import com.akash.auth_microservice.store.InMemoryObjectStorage;
+import com.akash.auth_microservice.store.StorageKey;
 import java.io.ByteArrayInputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -33,17 +33,16 @@ class ProfileServiceTest {
     (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 1
   };
 
-  @TempDir Path dir;
   @Mock ProfileRepository profileRepository;
   @Mock UserService userService;
 
-  AvatarStorage storage;
+  InMemoryObjectStorage storage;
   ProfileService service;
   final User user = new User().setUserId(7L);
 
   @BeforeEach
   void setUp() {
-    storage = new AvatarStorage(dir.toString());
+    storage = new InMemoryObjectStorage();
     service = new ProfileService(profileRepository, userService, storage, 100);
   }
 
@@ -111,27 +110,63 @@ class ProfileServiceTest {
   // ---------------------------------------------------------------- avatar upload
 
   @Test
-  void a_valid_avatar_is_stored_under_a_name_that_matches_its_real_type() {
+  void a_valid_avatar_is_stored_under_a_key_that_matches_its_real_type() {
     Profile profile = new Profile();
     when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
 
     service.replaceAvatar(user, file("image/png", PNG));
 
-    assertThat(profile.getProfilePic()).endsWith(".png");
-    assertThat(Files.exists(dir.resolve(profile.getProfilePic()))).isTrue();
+    assertThat(profile.getProfilePic()).matches("avatars/users/7/[0-9a-f-]{36}\\.png");
+    StorageKey key = new StorageKey(profile.getProfilePic());
+    assertThat(storage.contains(key)).isTrue();
+    assertThat(storage.contentTypeOf(key)).isEqualTo("image/png");
     verify(profileRepository).save(profile);
   }
 
   @Test
-  void replacing_an_avatar_deletes_the_previous_file() throws Exception {
-    String previous = storage.save(new ByteArrayInputStream(new byte[] {9}), "jpg");
-    Profile profile = new Profile().setProfilePic(previous);
+  void replacing_an_avatar_deletes_the_previous_object() {
+    StorageKey previous = new StorageKey("avatars/users/7/old.jpg");
+    storage.put(previous, new ByteArrayInputStream(new byte[] {9}), 1, "image/jpeg");
+    Profile profile = new Profile().setProfilePic(previous.path());
     when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
 
     service.replaceAvatar(user, file("image/jpeg", JPEG));
 
-    assertThat(profile.getProfilePic()).endsWith(".jpg").isNotEqualTo(previous);
-    assertThat(Files.exists(dir.resolve(previous))).isFalse();
+    assertThat(profile.getProfilePic()).endsWith(".jpg").isNotEqualTo(previous.path());
+    assertThat(storage.contains(previous)).isFalse();
+    assertThat(storage.contains(new StorageKey(profile.getProfilePic()))).isTrue();
+  }
+
+  @Test
+  void a_failure_deleting_the_previous_object_does_not_fail_the_replacement() {
+    Profile profile = new Profile().setProfilePic("avatars/users/7/old.jpg");
+    when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
+    // the new avatar is stored while the store still works, then it breaks for the cleanup
+    InMemoryObjectStorage flaky =
+        new InMemoryObjectStorage() {
+          @Override
+          public void delete(StorageKey key) {
+            throw new StorageException("store down", null);
+          }
+        };
+    ProfileService withFlakyStore = new ProfileService(profileRepository, userService, flaky, 100);
+
+    withFlakyStore.replaceAvatar(user, file("image/png", PNG));
+
+    assertThat(profile.getProfilePic()).startsWith("avatars/users/7/").endsWith(".png");
+  }
+
+  @Test
+  void when_storing_fails_the_profile_keeps_its_current_avatar() {
+    Profile profile = new Profile().setProfilePic("avatars/users/7/old.jpg");
+    when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
+    storage.failAllCalls(new StorageException("store down", null));
+
+    assertThatThrownBy(() -> service.replaceAvatar(user, file("image/png", PNG)))
+        .isInstanceOf(StorageException.class);
+
+    assertThat(profile.getProfilePic()).isEqualTo("avatars/users/7/old.jpg");
+    verify(profileRepository, never()).save(any());
   }
 
   @Test
@@ -196,19 +231,32 @@ class ProfileServiceTest {
   }
 
   @Test
-  void a_stored_avatar_is_served_with_the_type_its_name_says() {
-    String name = storage.save(new ByteArrayInputStream(JPEG), "jpg");
-    when(profileRepository.findById(7L)).thenReturn(Optional.of(new Profile().setProfilePic(name)));
+  void a_stored_avatar_is_served_with_the_type_its_key_says() throws Exception {
+    StorageKey key = new StorageKey("avatars/users/7/a.jpg");
+    storage.put(key, new ByteArrayInputStream(JPEG), JPEG.length, "image/jpeg");
+    when(profileRepository.findById(7L))
+        .thenReturn(Optional.of(new Profile().setProfilePic(key.path())));
 
-    assertThat(service.avatarOf(7L).contentType()).isEqualTo(MediaType.IMAGE_JPEG);
+    ProfileService.Avatar avatar = service.avatarOf(7L);
+
+    assertThat(avatar.contentType()).isEqualTo(MediaType.IMAGE_JPEG);
+    assertThat(avatar.resource().getInputStream().readAllBytes()).isEqualTo(JPEG);
   }
 
   @Test
-  void a_stored_avatar_whose_file_has_gone_falls_back_to_the_default() {
+  void a_stored_avatar_whose_object_has_gone_falls_back_to_the_default() {
     when(profileRepository.findById(7L))
-        .thenReturn(Optional.of(new Profile().setProfilePic("gone.png")));
+        .thenReturn(Optional.of(new Profile().setProfilePic("avatars/users/7/gone.png")));
 
     assertThat(service.avatarOf(7L).resource().exists()).isTrue();
+    assertThat(service.avatarOf(7L).contentType()).isEqualTo(MediaType.IMAGE_PNG);
+  }
+
+  @Test
+  void a_stored_value_that_is_not_a_valid_key_falls_back_to_the_default() {
+    when(profileRepository.findById(7L))
+        .thenReturn(Optional.of(new Profile().setProfilePic("../etc/passwd")));
+
     assertThat(service.avatarOf(7L).contentType()).isEqualTo(MediaType.IMAGE_PNG);
   }
 

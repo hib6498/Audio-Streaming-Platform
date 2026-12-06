@@ -4,15 +4,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
-import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.store.StorageKeys;
+import org.hib6498.audio_streaming.store.StoredObject;
 import org.hib6498.audio_streaming.utils.AfterCommit;
 import org.hib6498.audio_streaming.utils.ImageSignature;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -30,17 +36,17 @@ public class TrackArtworkService {
 
   private final TrackService trackService;
   private final TrackQueryService trackQueryService;
-  private final StorageService storageService;
+  private final ObjectStorage objectStorage;
   private final ArtworkLimits limits;
 
   public TrackArtworkService(
       TrackService trackService,
       TrackQueryService trackQueryService,
-      StorageService storageService,
+      ObjectStorage objectStorage,
       ArtworkLimits limits) {
     this.trackService = trackService;
     this.trackQueryService = trackQueryService;
-    this.storageService = storageService;
+    this.objectStorage = objectStorage;
     this.limits = limits;
   }
 
@@ -48,11 +54,19 @@ public class TrackArtworkService {
   @Transactional(readOnly = true)
   public Artwork get(Long trackId, Long callerId) {
     TrackEntity track = trackQueryService.findVisible(trackId, callerId);
-    if (track.getCoverArt() == null) {
+    if (track.getCoverArtKey() == null) {
+      return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
+    }
+    Optional<byte[]> stored = read(StorageKey.assets(track.getCoverArtKey()));
+    if (stored.isEmpty()) {
+      log.warn(
+          "Artwork {} of track {} is missing from storage; serving the default",
+          track.getCoverArtKey(),
+          trackId);
       return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
     }
     return new Artwork(
-        storageService.loadAsResource(track.getCoverArt()),
+        new ByteArrayResource(stored.get()),
         MediaType.parseMediaType(track.getCoverArtContentType()));
   }
 
@@ -61,8 +75,12 @@ public class TrackArtworkService {
     TrackEntity track = trackService.requireOwned(trackId, callerId);
     String contentType = validate(file);
 
-    String previous = track.getCoverArt();
-    track.setCoverArt(save(file, contentType)).setCoverArtContentType(contentType);
+    String previous = track.getCoverArtKey();
+    StorageKey key =
+        StorageKeys.trackArtwork(
+            trackId, UUID.randomUUID(), ImageSignature.extensionOf(contentType));
+    store(file, key, contentType);
+    track.setCoverArtKey(key.path()).setCoverArtContentType(contentType);
 
     if (previous != null) AfterCommit.run(() -> deleteQuietly(previous));
   }
@@ -87,11 +105,22 @@ public class TrackArtworkService {
     return detected;
   }
 
-  private String save(MultipartFile file, String contentType) {
+  private void store(MultipartFile file, StorageKey key, String contentType) {
     try (InputStream content = file.getInputStream()) {
-      return storageService.saveArtwork(content, ImageSignature.extensionOf(contentType));
+      objectStorage.put(key, content, file.getSize(), contentType);
     } catch (IOException e) {
-      throw new StorageException("Failed to read the uploaded artwork");
+      throw new StorageException("Failed to read the uploaded artwork", e);
+    }
+  }
+
+  /** Artwork is small (limited by {@link ArtworkLimits}), so it is read whole and the stream closed. */
+  private Optional<byte[]> read(StorageKey key) {
+    Optional<StoredObject> stored = objectStorage.get(key);
+    if (stored.isEmpty()) return Optional.empty();
+    try (StoredObject object = stored.get()) {
+      return Optional.of(object.content().readAllBytes());
+    } catch (IOException e) {
+      throw new StorageException("Failed to read the stored artwork", e);
     }
   }
 
@@ -99,7 +128,7 @@ public class TrackArtworkService {
     try (InputStream content = file.getInputStream()) {
       return content.readNBytes(ImageSignature.HEADER_LENGTH);
     } catch (IOException e) {
-      throw new StorageException("Failed to read the uploaded artwork");
+      throw new StorageException("Failed to read the uploaded artwork", e);
     }
   }
 
@@ -117,11 +146,11 @@ public class TrackArtworkService {
             + ", and its content must match its declared type.");
   }
 
-  private void deleteQuietly(String artworkLocation) {
+  private void deleteQuietly(String artworkKey) {
     try {
-      storageService.deleteArtwork(artworkLocation);
+      objectStorage.delete(StorageKey.assets(artworkKey));
     } catch (RuntimeException e) {
-      log.warn("Could not delete replaced artwork {}", artworkLocation, e);
+      log.warn("Could not delete replaced artwork {}", artworkKey, e);
     }
   }
 }

@@ -1,22 +1,25 @@
 package org.hib6498.audio_streaming.upload;
 
-import java.net.URL;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
-import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.ObjectInfo;
+import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.store.StorageStatusRepository;
 import org.hib6498.audio_streaming.store.UploadStatus;
+import org.hib6498.audio_streaming.store.UploadTicket;
 import org.hib6498.audio_streaming.track.TrackEntity;
 import org.hib6498.audio_streaming.track.TrackEventProducer;
 import org.hib6498.audio_streaming.track.TrackService;
@@ -24,15 +27,17 @@ import org.hib6498.audio_streaming.track.TrackStatus;
 import org.hib6498.audio_streaming.track.TrackUserService;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
-import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UploadService {
+  /** How long the client has to send the file. */
+  static final Duration UPLOAD_VALIDITY = Duration.ofMinutes(20);
+
   private final TrackService trackService;
   private final TrackUserService trackUserService;
-  private final S3StorageService s3StorageService;
+  private final ObjectStorage objectStorage;
   private final StorageStatusRepository storageStatusRepository;
   private final TrackEventProducer trackEventProducer;
   private final AudioUploadLimits limits;
@@ -41,14 +46,14 @@ public class UploadService {
   public UploadService(
       TrackService trackService,
       TrackUserService trackUserService,
-      S3StorageService s3StorageService,
+      ObjectStorage objectStorage,
       StorageStatusRepository storageStatusRepository,
       TrackEventProducer trackEventProducer,
       AudioUploadLimits limits,
       Clock clock) {
     this.trackService = trackService;
     this.trackUserService = trackUserService;
-    this.s3StorageService = s3StorageService;
+    this.objectStorage = objectStorage;
     this.storageStatusRepository = storageStatusRepository;
     this.trackEventProducer = trackEventProducer;
     this.limits = limits;
@@ -62,18 +67,29 @@ public class UploadService {
 
     TrackEntity track = trackService.initializeTrackInfo(request.title());
     trackUserService.saveFeaturesForTrack(track, List.of(owner), owner.getUserId());
-    Pair<StorageStatusEntity, URL> signed =
-        s3StorageService.generatePresignedUrlForTrackUpload(
-            track, request.contentType(), request.sizeBytes());
 
-    StorageStatusEntity upload = signed.getFirst();
+    StorageKey key = StorageKeys.uploadObject(track.getTrackId());
+    UploadTicket ticket =
+        objectStorage.createUploadTicket(
+            key, request.contentType(), request.sizeBytes(), UPLOAD_VALIDITY);
+    StorageStatusEntity upload =
+        storageStatusRepository.save(
+            new StorageStatusEntity()
+                .setStatus(UploadStatus.PENDING)
+                .setTrack(track)
+                .setS3Key(key.path())
+                .setContentType(request.contentType())
+                .setSizeBytes(request.sizeBytes())
+                .setExpiresAt(Timestamp.from(ticket.expiresAt())));
+    track.setStore(upload);
+
     return new CreateUploadResponse(
         upload.getId(),
         track.getTrackId(),
-        signed.getSecond().toString(),
+        ticket.url().toString(),
         "PUT",
-        Map.of("Content-Type", request.contentType()),
-        upload.getExpiresAt().toInstant());
+        ticket.headers(),
+        ticket.expiresAt());
   }
 
   @Transactional(readOnly = true)
@@ -111,6 +127,8 @@ public class UploadService {
                 + track.getTrackStatus());
       }
 
+      requireUploadedObject(upload);
+
       upload.setStatus(UploadStatus.COMPLETED);
       track.setTrackStatus(TrackStatus.ENCODING);
       // A broker failure here rolls the change back, so the client can safely call again.
@@ -120,6 +138,18 @@ public class UploadService {
     }
 
     return new CompleteUploadResponse(track.getTrackId(), track.getTrackStatus());
+  }
+
+  /**
+   * The client says it is done; storage is asked whether it really is. Nothing is changed when the
+   * file is missing or is not the declared size, so the client can finish the upload and try again.
+   */
+  private void requireUploadedObject(StorageStatusEntity upload) {
+    Optional<ObjectInfo> stored = objectStorage.stat(StorageKey.tracks(upload.getS3Key()));
+    if (stored.isEmpty() || stored.get().sizeBytes() != upload.getSizeBytes()) {
+      throw new ApiException(
+          ErrorCode.UPLOAD_OBJECT_MISSING, ErrorCode.UPLOAD_OBJECT_MISSING.defaultDetail());
+    }
   }
 
   private void enforceLimits(CreateUploadRequest request) {

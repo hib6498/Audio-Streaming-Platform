@@ -6,9 +6,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.*;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
-import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
-import org.hib6498.audio_streaming.store.StorageService;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
@@ -24,21 +24,18 @@ public class TrackService {
   static final int MAX_FEATURED_ARTISTS = 10;
 
   private final TrackRepository trackRepository;
-  private final StorageService storageService;
+  private final ObjectStorage objectStorage;
   private final UserService userService;
-  private final S3StorageService s3StorageService;
   private final PlaylistService playlistService;
 
   public TrackService(
       TrackRepository repo,
-      StorageService storageService,
+      ObjectStorage objectStorage,
       UserService userService,
-      S3StorageService s3StorageService,
       PlaylistService playlistService) {
     this.trackRepository = repo;
-    this.storageService = storageService;
+    this.objectStorage = objectStorage;
     this.userService = userService;
-    this.s3StorageService = s3StorageService;
     this.playlistService = playlistService;
   }
 
@@ -132,7 +129,7 @@ public class TrackService {
   @Transactional
   public void deleteTrack(Long trackId, Long callerId) {
     TrackEntity track = requireOwned(trackId, callerId);
-    String artwork = track.getCoverArt();
+    String artwork = track.getCoverArtKey();
 
     playlistService.deleteTrackInstances(track);
     trackRepository.delete(track);
@@ -144,9 +141,11 @@ public class TrackService {
 
   /** Both audio keys are removed because which of them exists depends on how far it got. */
   private void removeStoredFiles(Long trackId, String artwork) {
-    deleteQuietly(trackId, () -> s3StorageService.deleteObject(StorageKeys.uploadKey(trackId)));
-    deleteQuietly(trackId, () -> s3StorageService.deleteObject(StorageKeys.streamKey(trackId)));
-    if (artwork != null) deleteQuietly(trackId, () -> storageService.deleteArtwork(artwork));
+    deleteQuietly(trackId, () -> objectStorage.delete(StorageKeys.uploadObject(trackId)));
+    deleteQuietly(trackId, () -> objectStorage.delete(StorageKeys.streamObject(trackId)));
+    if (artwork != null) {
+      deleteQuietly(trackId, () -> objectStorage.delete(StorageKey.assets(artwork)));
+    }
   }
 
   private static void deleteQuietly(Long trackId, Runnable deletion) {

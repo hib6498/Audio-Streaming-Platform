@@ -12,8 +12,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,7 +35,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.RabbitMQContainer;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
  * The whole audio service, started for real against PostgreSQL, RabbitMQ and an S3-compatible
@@ -59,18 +59,10 @@ public abstract class AbstractIntegrationTest {
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static final TestKeys KEYS = TestKeys.generate();
-  static final Path ARTWORK_DIR;
 
   static {
-    // Garage (like most S3-compatible stores) rejects the SDK's default trailing checksums.
     System.setProperty("aws.requestChecksumCalculation", "when_required");
     System.setProperty("aws.responseChecksumValidation", "when_required");
-
-    try {
-      ARTWORK_DIR = Files.createTempDirectory("audio-it-artwork");
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
     POSTGRES.start();
     RABBIT.start();
     GARAGE.start();
@@ -99,7 +91,6 @@ public abstract class AbstractIntegrationTest {
     registry.add("s3.assets-bucket", () -> ASSET_BUCKET);
 
     registry.add("rsa.public-key", KEYS::publicKeyLocation);
-    registry.add("ARTWORK_STORAGE_LOCATION", ARTWORK_DIR::toString);
     registry.add("server.servlet.context-path", () -> "/api/v1");
     // The auth service is not part of these tests: any call to it must fail loudly.
     registry.add("AUTH_SERVICE_BASE_URL", () -> "http://localhost:1");
@@ -189,6 +180,17 @@ public abstract class AbstractIntegrationTest {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  // ---------------------------------------------------------------- storage
+
+  /** The keys of the objects under a prefix in a bucket. */
+  protected List<String> storedKeys(String bucket, String prefix) {
+    return s3.listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(prefix).build())
+        .contents()
+        .stream()
+        .map(S3Object::key)
+        .toList();
   }
 
   // ---------------------------------------------------------------- uploads

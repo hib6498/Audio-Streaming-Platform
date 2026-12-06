@@ -15,10 +15,6 @@ services:
 #  audio-service:
 #    build:
 #      context: "./audio_service"
-#    environment:
-#      ARTWORK_STORAGE_LOCATION: "/app/images"
-#    volumes:
-#      - artwork-data:/app/images
 #    ports:
 #      - "8090:8090"
 #    depends_on:
@@ -34,10 +30,6 @@ services:
 #  auth-service:
 #    build:
 #      context: "./auth_service"
-#    environment:
-#      STORAGE_LOCATION: "/app/images"
-#    volumes:
-#      - profile-pic-data:/app/images
 #    ports:
 #      - "8080:8080"
 #    depends_on:
@@ -97,8 +89,6 @@ services:
       POSTGRES_USER: "${POSTGRES_USER:-guest}"
 
 volumes:
-  artwork-data:
-  profile-pic-data:
   garage-meta:
   garage-data:
   rabbitmq-data:

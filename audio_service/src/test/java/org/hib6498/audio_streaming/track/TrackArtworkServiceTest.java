@@ -4,27 +4,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
-import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.store.StoredObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -50,13 +56,13 @@ class TrackArtworkServiceTest {
 
   @Mock TrackService trackService;
   @Mock TrackQueryService trackQueryService;
-  @Mock StorageService storageService;
+  @Mock ObjectStorage objectStorage;
 
   TrackArtworkService service;
 
   @BeforeEach
   void setUp() {
-    service = new TrackArtworkService(trackService, trackQueryService, storageService, LIMITS);
+    service = new TrackArtworkService(trackService, trackQueryService, objectStorage, LIMITS);
   }
 
   // ---------------------------------------------------------------- reading
@@ -69,20 +75,35 @@ class TrackArtworkServiceTest {
 
     assertThat(artwork.contentType()).isEqualTo(MediaType.IMAGE_PNG);
     assertThat(artwork.resource().exists()).isTrue();
-    verifyNoInteractions(storageService);
+    verifyNoInteractions(objectStorage);
   }
 
   @Test
-  void a_track_with_artwork_gets_that_file_with_its_stored_content_type() {
+  void a_track_with_artwork_gets_that_file_with_its_stored_content_type() throws Exception {
     when(trackQueryService.findVisible(TRACK_ID, null))
-        .thenReturn(track("/art/cover.webp", "image/webp"));
-    ByteArrayResource file = new ByteArrayResource(new byte[] {1});
-    when(storageService.loadAsResource("/art/cover.webp")).thenReturn(file);
+        .thenReturn(track("artwork/tracks/10/old.webp", "image/webp"));
+    when(objectStorage.get(StorageKey.assets("artwork/tracks/10/old.webp")))
+        .thenReturn(
+            Optional.of(
+                new StoredObject(new ByteArrayInputStream(new byte[] {1, 2, 3}), 3, "image/webp")));
 
     TrackArtworkService.Artwork artwork = service.get(TRACK_ID, null);
 
-    assertThat(artwork.resource()).isSameAs(file);
+    assertThat(artwork.resource().getInputStream().readAllBytes()).containsExactly(1, 2, 3);
     assertThat(artwork.contentType()).isEqualTo(MediaType.parseMediaType("image/webp"));
+  }
+
+  @Test
+  void artwork_that_has_gone_missing_from_storage_falls_back_to_the_default_image() {
+    when(trackQueryService.findVisible(TRACK_ID, null))
+        .thenReturn(track("artwork/tracks/10/gone.png", "image/png"));
+    when(objectStorage.get(StorageKey.assets("artwork/tracks/10/gone.png")))
+        .thenReturn(Optional.empty());
+
+    TrackArtworkService.Artwork artwork = service.get(TRACK_ID, null);
+
+    assertThat(artwork.contentType()).isEqualTo(MediaType.IMAGE_PNG);
+    assertThat(artwork.resource().exists()).isTrue();
   }
 
   @Test
@@ -92,55 +113,84 @@ class TrackArtworkServiceTest {
 
     assertThatThrownBy(() -> service.get(TRACK_ID, 2L)).isInstanceOf(NotFoundException.class);
 
-    verifyNoInteractions(storageService);
+    verifyNoInteractions(objectStorage);
   }
 
   // ---------------------------------------------------------------- replacing
 
   @Test
-  void a_png_is_stored_with_a_server_chosen_extension_and_its_real_type() {
+  void a_png_is_stored_under_a_server_chosen_key_with_its_real_type() {
     TrackEntity track = track(null, null);
     when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
-    when(storageService.saveArtwork(any(), eq("png"))).thenReturn("/art/new.png");
 
     service.replace(TRACK_ID, OWNER_ID, file("my cover.exe", "image/png", PNG));
 
-    assertThat(track.getCoverArt()).isEqualTo("/art/new.png");
+    ArgumentCaptor<StorageKey> key = ArgumentCaptor.forClass(StorageKey.class);
+    verify(objectStorage)
+        .put(key.capture(), any(InputStream.class), eq((long) PNG.length), eq("image/png"));
+    assertThat(key.getValue().area()).isEqualTo(StorageKey.Area.ASSETS);
+    assertThat(key.getValue().path()).matches("artwork/tracks/10/[0-9a-f-]{36}\\.png");
+    assertThat(track.getCoverArtKey()).isEqualTo(key.getValue().path());
     assertThat(track.getCoverArtContentType()).isEqualTo("image/png");
   }
 
   @Test
-  void replacing_removes_the_previous_file() {
-    TrackEntity track = track("/art/old.jpg", "image/jpeg");
+  void every_replacement_gets_a_new_key() {
+    TrackEntity track = track(null, null);
     when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
-    when(storageService.saveArtwork(any(), eq("png"))).thenReturn("/art/new.png");
+
+    service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG));
+    String first = track.getCoverArtKey();
+    service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG));
+
+    assertThat(track.getCoverArtKey()).isNotEqualTo(first);
+  }
+
+  @Test
+  void replacing_removes_the_previous_file() {
+    TrackEntity track = track("artwork/tracks/10/old.jpg", "image/jpeg");
+    when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
 
     service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG));
 
-    verify(storageService).deleteArtwork("/art/old.jpg");
+    verify(objectStorage).delete(StorageKey.assets("artwork/tracks/10/old.jpg"));
   }
 
   @Test
   void a_failure_deleting_the_previous_file_does_not_fail_the_replacement() {
-    TrackEntity track = track("/art/old.jpg", "image/jpeg");
+    TrackEntity track = track("artwork/tracks/10/old.jpg", "image/jpeg");
     when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
-    when(storageService.saveArtwork(any(), eq("png"))).thenReturn("/art/new.png");
-    doThrow(new StorageException("disk")).when(storageService).deleteArtwork("/art/old.jpg");
+    doThrow(new StorageException("storage down")).when(objectStorage).delete(any());
 
     service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG));
 
-    assertThat(track.getCoverArt()).isEqualTo("/art/new.png");
+    assertThat(track.getCoverArtKey()).startsWith("artwork/tracks/10/").endsWith(".png");
+  }
+
+  @Test
+  void when_storing_fails_the_track_keeps_its_current_artwork() {
+    TrackEntity track = track("artwork/tracks/10/old.jpg", "image/jpeg");
+    when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
+    doThrow(new StorageException("storage down"))
+        .when(objectStorage)
+        .put(any(), any(InputStream.class), eq((long) PNG.length), any());
+
+    assertThatThrownBy(() -> service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG)))
+        .isInstanceOf(StorageException.class);
+
+    assertThat(track.getCoverArtKey()).isEqualTo("artwork/tracks/10/old.jpg");
+    verify(objectStorage, never()).delete(any());
   }
 
   @Test
   void a_content_type_with_parameters_is_still_the_same_type() {
     TrackEntity track = track(null, null);
     when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
-    when(storageService.saveArtwork(any(), eq("jpg"))).thenReturn("/art/new.jpg");
 
     service.replace(TRACK_ID, OWNER_ID, file("c.jpg", "Image/JPEG; charset=binary", JPEG));
 
     assertThat(track.getCoverArtContentType()).isEqualTo("image/jpeg");
+    assertThat(track.getCoverArtKey()).endsWith(".jpg");
   }
 
   @Test
@@ -151,8 +201,8 @@ class TrackArtworkServiceTest {
     assertThat(codeOf(() -> service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", JPEG))))
         .isEqualTo(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
 
-    verifyNoInteractions(storageService);
-    assertThat(track.getCoverArt()).isNull();
+    verifyNoInteractions(objectStorage);
+    assertThat(track.getCoverArtKey()).isNull();
   }
 
   @Test
@@ -189,7 +239,7 @@ class TrackArtworkServiceTest {
     assertThat(codeOf(() -> service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", big))))
         .isEqualTo(ErrorCode.PAYLOAD_TOO_LARGE);
 
-    verifyNoInteractions(storageService);
+    verifyNoInteractions(objectStorage);
   }
 
   @Test
@@ -203,7 +253,7 @@ class TrackArtworkServiceTest {
               ValidationFailedException.class,
               e -> assertThat(e.getErrors()).extracting(FieldIssue::field).containsExactly("file"));
     }
-    verifyNoInteractions(storageService);
+    verifyNoInteractions(objectStorage);
   }
 
   @Test
@@ -213,7 +263,7 @@ class TrackArtworkServiceTest {
     assertThatThrownBy(() -> service.replace(TRACK_ID, 2L, file("c.png", "image/png", PNG)))
         .isInstanceOf(ForbiddenException.class);
 
-    verifyNoInteractions(storageService);
+    verifyNoInteractions(objectStorage);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -236,7 +286,7 @@ class TrackArtworkServiceTest {
         .setTrackId(TRACK_ID)
         .setTitle("t")
         .setTrackStatus(TrackStatus.READY)
-        .setCoverArt(coverArt)
+        .setCoverArtKey(coverArt)
         .setCoverArtContentType(coverArtContentType);
   }
 }

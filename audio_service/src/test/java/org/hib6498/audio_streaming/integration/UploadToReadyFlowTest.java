@@ -94,6 +94,25 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
   }
 
   @Test
+  void completing_before_the_file_arrived_is_refused_and_can_be_retried() {
+    byte[] original = randomBytes(1024);
+    JsonNode upload = startUpload(ada, "Late file", original.length).json();
+    long uploadId = upload.get("uploadId").asLong();
+    long trackId = upload.get("trackId").asLong();
+
+    // the client says it is done, but nothing was uploaded
+    assertProblem(api.postEmpty("/uploads/" + uploadId + "/complete", ada), 409, "UPLOAD_OBJECT_MISSING");
+    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asText()).isEqualTo("PENDING");
+    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText()).isEqualTo("DRAFT");
+
+    // it finishes the upload and tries again
+    assertThat(sendToStorage(upload, original)).isEqualTo(200);
+    Reply completed = api.postEmpty("/uploads/" + uploadId + "/complete", ada);
+    assertThat(completed.status()).as(completed.text()).isEqualTo(202);
+    assertThat(jobsFor(trackId)).hasSize(1);
+  }
+
+  @Test
   void a_failed_transcode_is_reported_to_the_owner_only() {
     byte[] original = randomBytes(1024);
     JsonNode upload = startUpload(ada, "Broken file", original.length).json();

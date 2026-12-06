@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -9,8 +10,9 @@ import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.SignedUrl;
+import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.springframework.data.domain.Page;
@@ -23,22 +25,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class TrackQueryService {
+  /** How long a stream link works. */
+  static final Duration STREAM_URL_VALIDITY = Duration.ofMinutes(20);
+
   private static final Sort NEWEST_FIRST =
       Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("trackId"));
 
   private final TrackRepository trackRepository;
   private final TrackUserRepository trackUserRepository;
-  private final S3StorageService s3StorageService;
+  private final ObjectStorage objectStorage;
   private final TrackResponseMapper mapper;
 
   public TrackQueryService(
       TrackRepository trackRepository,
       TrackUserRepository trackUserRepository,
-      S3StorageService s3StorageService,
+      ObjectStorage objectStorage,
       TrackResponseMapper mapper) {
     this.trackRepository = trackRepository;
     this.trackUserRepository = trackUserRepository;
-    this.s3StorageService = s3StorageService;
+    this.objectStorage = objectStorage;
     this.mapper = mapper;
   }
 
@@ -77,7 +82,9 @@ public class TrackQueryService {
     if (track.getTrackStatus() != TrackStatus.READY) {
       throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
     }
-    SignedUrl signed = s3StorageService.generatePresignedGetUrlForTrack(track);
+    SignedUrl signed =
+        objectStorage.createDownloadUrl(
+            StorageKey.tracks(track.getStore().getS3Key()), STREAM_URL_VALIDITY);
     return new StreamUrlResponse(signed.url().toString(), signed.expiresAt());
   }
 

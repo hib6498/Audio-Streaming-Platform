@@ -32,30 +32,36 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.RabbitMQContainer;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
- * The whole auth service, started for real against PostgreSQL and RabbitMQ in containers, and
- * driven over HTTP: sign up, sign in, the refresh-token cookie, and the user event that
- * audio_service lives on. Needs Docker.
+ * The whole auth service, started for real against PostgreSQL, RabbitMQ and an S3-compatible store
+ * (Garage) in containers, and driven over HTTP: sign up, sign in, the refresh-token cookie, the
+ * user event that audio_service lives on, and avatars in object storage. Needs Docker.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthFlowTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final String EVENTS_QUEUE = "it-user-events";
+  private static final String ASSETS_BUCKET = "music-store-assets";
 
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
+  static final GarageContainer GARAGE = new GarageContainer();
   static Path keysDir;
-  static Path storageDir;
 
   static {
     try {
       keysDir = Files.createTempDirectory("auth-it-keys");
-      storageDir = Files.createTempDirectory("auth-it-avatars");
       KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
       generator.initialize(2048);
       KeyPair pair = generator.generateKeyPair();
@@ -68,6 +74,8 @@ class AuthFlowTest {
     }
     POSTGRES.start();
     RABBIT.start();
+    GARAGE.start();
+    GARAGE.createBucket(ASSETS_BUCKET);
   }
 
   @DynamicPropertySource
@@ -82,7 +90,12 @@ class AuthFlowTest {
     registry.add("spring.rabbitmq.password", () -> "guest");
     registry.add("rsa.public-key", () -> keysDir.resolve("public.pem").toUri().toString());
     registry.add("rsa.private-key", () -> keysDir.resolve("private.pem").toUri().toString());
-    registry.add("STORAGE_LOCATION", storageDir::toString);
+    registry.add("spring.cloud.aws.credentials.access-key", () -> GarageContainer.ACCESS_KEY);
+    registry.add("spring.cloud.aws.credentials.secret-key", () -> GarageContainer.SECRET_KEY);
+    registry.add("spring.cloud.aws.region.static", () -> GarageContainer.REGION);
+    registry.add("spring.cloud.aws.s3.endpoint", GARAGE::s3Endpoint);
+    registry.add("spring.cloud.aws.s3.path-style-access-enabled", () -> "true");
+    registry.add("s3.assets-bucket", () -> ASSETS_BUCKET);
     registry.add("ACCESS_TOKEN_EXPIRATION", () -> "15");
     registry.add("REFRESH_TOKEN_EXPIRATION", () -> "7");
     registry.add("REFRESH_COOKIE_SECURE", () -> "false");
@@ -92,6 +105,7 @@ class AuthFlowTest {
   @LocalServerPort int port;
   @Autowired RabbitTemplate rabbit;
   @Autowired AmqpAdmin amqpAdmin;
+  @Autowired S3Client s3;
 
   private final TestRestTemplate rest =
       new TestRestTemplate(new RestTemplateBuilder().requestFactory(JdkClientHttpRequestFactory::new));
@@ -191,7 +205,101 @@ class AuthFlowTest {
         .isEqualTo(204);
   }
 
+  @Test
+  void an_avatar_lives_in_object_storage_and_replacing_it_removes_the_old_one() {
+    long userId = newUser();
+    String token = login(lastUsername, "correct horse");
+    String prefix = "avatars/users/" + userId + "/";
+
+    // nothing yet: the default image
+    assertThat(storedKeys(prefix)).isEmpty();
+    assertThat(get("/users/" + userId + "/avatar", null).contentType()).startsWith("image/png");
+
+    // upload
+    byte[] first = png(2);
+    Reply put = putAvatar(token, first, "image/png");
+    assertThat(put.status()).as(put.text()).isEqualTo(204);
+    assertThat(storedKeys(prefix)).hasSize(1).allMatch(k -> k.endsWith(".png"));
+    Reply served = get("/users/" + userId + "/avatar", null);
+    assertThat(served.status()).isEqualTo(200);
+    assertThat(served.contentType()).startsWith("image/png");
+    assertThat(served.body).isEqualTo(first);
+
+    // replace: a new object, and the old one is gone
+    String firstKey = storedKeys(prefix).get(0);
+    byte[] second = png(3);
+    assertThat(putAvatar(token, second, "image/png").status()).isEqualTo(204);
+    assertThat(storedKeys(prefix)).hasSize(1).doesNotContain(firstKey);
+    assertThat(get("/users/" + userId + "/avatar", null).body).isEqualTo(second);
+
+    // bad uploads change nothing
+    assertProblem(putAvatar(token, "not an image".getBytes(), "image/png"), 415, "UNSUPPORTED_MEDIA_TYPE");
+    assertProblem(putAvatar(null, second, "image/png"), 401, "UNAUTHENTICATED");
+    assertThat(get("/users/" + userId + "/avatar", null).body).isEqualTo(second);
+  }
+
   // ------------------------------------------------------------------ helpers
+
+  private String lastUsername;
+
+  /** Registers a fresh user and returns the id. The username is kept in {@code lastUsername}. */
+  private long newUser() {
+    String suffix = Long.toString(System.nanoTime(), 36);
+    lastUsername = "bo_" + suffix;
+    Reply registered =
+        post("/auth/register", null, Map.of(
+            "username", lastUsername, "email", lastUsername + "@example.com",
+            "password", "correct horse", "displayName", "Bo"));
+    assertThat(registered.status()).as(registered.text()).isEqualTo(201);
+    return registered.json().get("userId").asLong();
+  }
+
+  private String login(String username, String password) {
+    Reply login = post("/auth/login", null, Map.of("username", username, "password", password));
+    assertThat(login.status()).as(login.text()).isEqualTo(200);
+    return login.json().get("accessToken").asText();
+  }
+
+  private Reply putAvatar(String token, byte[] bytes, String contentType) {
+    ByteArrayResource resource =
+        new ByteArrayResource(bytes) {
+          @Override
+          public String getFilename() {
+            return "avatar.bin";
+          }
+        };
+    HttpHeaders partHeaders = new HttpHeaders();
+    partHeaders.setContentType(MediaType.parseMediaType(contentType));
+    MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+    form.add("file", new HttpEntity<>(resource, partHeaders));
+    HttpHeaders headers = new HttpHeaders();
+    if (token != null) headers.setBearerAuth(token);
+    headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+    ResponseEntity<byte[]> response =
+        rest.exchange(base + "/users/me/avatar", HttpMethod.PUT, new HttpEntity<>(form, headers), byte[].class);
+    byte[] body = response.getBody() == null ? new byte[0] : response.getBody();
+    return new Reply(response.getStatusCode().value(), response.getHeaders(), body);
+  }
+
+  private java.util.List<String> storedKeys(String prefix) {
+    return s3.listObjectsV2(ListObjectsV2Request.builder().bucket(ASSETS_BUCKET).prefix(prefix).build())
+        .contents()
+        .stream()
+        .map(S3Object::key)
+        .toList();
+  }
+
+  private static byte[] png(int size) {
+    try {
+      java.awt.image.BufferedImage image =
+          new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_RGB);
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      javax.imageio.ImageIO.write(image, "png", out);
+      return out.toByteArray();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
 
   private record Reply(int status, HttpHeaders headers, byte[] body) {
     JsonNode json() {

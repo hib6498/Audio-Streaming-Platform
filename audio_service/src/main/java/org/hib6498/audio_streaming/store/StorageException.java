@@ -1,7 +1,11 @@
 package org.hib6498.audio_streaming.store;
 
 public class StorageException extends RuntimeException {
-  public StorageException(String failedToUploadFile) {
-    super(failedToUploadFile);
+  public StorageException(String message) {
+    super(message);
+  }
+
+  public StorageException(String message, Throwable cause) {
+    super(message, cause);
   }
 }

@@ -25,7 +25,7 @@ public class Profile {
   @Column(name = "description")
   private String description;
 
-  /** The file's name inside the avatar store, or null for the default avatar. */
+  /** Storage key of the avatar image in the assets bucket, or null for the default avatar. */
   @Column(name = "profile_pic")
   private String profilePic;
 

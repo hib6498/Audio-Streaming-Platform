@@ -34,11 +34,13 @@ dependencies {
     implementation 'org.postgresql:postgresql:42.7.7'
     implementation 'com.auth0:java-jwt:4.5.0'
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3:3.4.2'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:postgresql'
+    testImplementation 'org.testcontainers:rabbitmq'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

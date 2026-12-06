@@ -7,9 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
-import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
-import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
@@ -30,20 +30,20 @@ class TrackServiceDeleteTest {
 
   private static final long TRACK_ID = 10L;
   private static final long OWNER_ID = 1L;
+  private static final StorageKey UPLOAD = StorageKey.tracks("uploads/10/source");
+  private static final StorageKey STREAM = StorageKey.tracks("tracks/10/audio.ogg");
+  private static final StorageKey ARTWORK = StorageKey.assets("artwork/tracks/10/c1.png");
 
   @Mock TrackRepository trackRepository;
-  @Mock StorageService storageService;
+  @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock S3StorageService s3StorageService;
   @Mock PlaylistService playlistService;
 
   TrackService service;
 
   @BeforeEach
   void setUp() {
-    service =
-        new TrackService(
-            trackRepository, storageService, userService, s3StorageService, playlistService);
+    service = new TrackService(trackRepository, objectStorage, userService, playlistService);
   }
 
   @AfterEach
@@ -55,16 +55,16 @@ class TrackServiceDeleteTest {
 
   @Test
   void the_owner_deletes_the_track_its_playlist_entries_both_audio_objects_and_the_artwork() {
-    TrackEntity track = trackWithArtwork("/art/cover.png");
+    TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
     verify(playlistService).deleteTrackInstances(track);
     verify(trackRepository).delete(track);
-    verify(s3StorageService).deleteObject("uploads/10/source");
-    verify(s3StorageService).deleteObject("tracks/10/audio.ogg");
-    verify(storageService).deleteArtwork("/art/cover.png");
+    verify(objectStorage).delete(UPLOAD);
+    verify(objectStorage).delete(STREAM);
+    verify(objectStorage).delete(ARTWORK);
   }
 
   @Test
@@ -74,44 +74,45 @@ class TrackServiceDeleteTest {
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
-    verifyNoInteractions(storageService);
+    verify(objectStorage).delete(UPLOAD);
+    verify(objectStorage).delete(STREAM);
+    verifyNoMoreInteractions(objectStorage);
   }
 
   @Test
   void the_rows_go_before_the_files() {
-    TrackEntity track = trackWithArtwork("/art/cover.png");
+    TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
-    InOrder order = inOrder(playlistService, trackRepository, s3StorageService, storageService);
+    InOrder order = inOrder(playlistService, trackRepository, objectStorage);
     order.verify(playlistService).deleteTrackInstances(track);
     order.verify(trackRepository).delete(track);
-    order.verify(s3StorageService, times(2)).deleteObject(any());
-    order.verify(storageService).deleteArtwork(any());
+    order.verify(objectStorage, times(3)).delete(any());
   }
 
   @Test
   void the_files_are_only_removed_once_the_transaction_has_committed() {
-    TrackEntity track = trackWithArtwork("/art/cover.png");
+    TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
     TransactionSynchronizationManager.initSynchronization();
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
     verify(trackRepository).delete(track);
-    verifyNoInteractions(s3StorageService, storageService);
+    verifyNoInteractions(objectStorage);
 
     TransactionSynchronizationUtils.triggerAfterCommit();
 
-    verify(s3StorageService).deleteObject("uploads/10/source");
-    verify(s3StorageService).deleteObject("tracks/10/audio.ogg");
-    verify(storageService).deleteArtwork("/art/cover.png");
+    verify(objectStorage).delete(UPLOAD);
+    verify(objectStorage).delete(STREAM);
+    verify(objectStorage).delete(ARTWORK);
   }
 
   @Test
   void a_rolled_back_delete_leaves_the_files_alone() {
-    TrackEntity track = trackWithArtwork("/art/cover.png");
+    TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
     TransactionSynchronizationManager.initSynchronization();
 
@@ -119,22 +120,22 @@ class TrackServiceDeleteTest {
     TransactionSynchronizationUtils.triggerAfterCompletion(
         org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK);
 
-    verifyNoInteractions(s3StorageService, storageService);
+    verifyNoInteractions(objectStorage);
   }
 
   @Test
   void a_storage_failure_does_not_fail_the_request_or_stop_the_other_deletions() {
-    TrackEntity track = trackWithArtwork("/art/cover.png");
+    TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
-    doThrow(new RuntimeException("storage down")).when(s3StorageService).deleteObject(any());
-    doThrow(new StorageException("disk")).when(storageService).deleteArtwork(any());
+    doThrow(new RuntimeException("storage down")).when(objectStorage).delete(UPLOAD);
+    doThrow(new StorageException("disk")).when(objectStorage).delete(ARTWORK);
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
     verify(trackRepository).delete(track);
-    verify(s3StorageService).deleteObject("uploads/10/source");
-    verify(s3StorageService).deleteObject("tracks/10/audio.ogg");
-    verify(storageService).deleteArtwork("/art/cover.png");
+    verify(objectStorage).delete(UPLOAD);
+    verify(objectStorage).delete(STREAM);
+    verify(objectStorage).delete(ARTWORK);
   }
 
   private static TrackEntity trackWithArtwork(String artwork) {
@@ -143,7 +144,7 @@ class TrackServiceDeleteTest {
             .setTrackId(TRACK_ID)
             .setTitle("t")
             .setTrackStatus(TrackStatus.ENCODING)
-            .setCoverArt(artwork);
+            .setCoverArtKey(artwork);
     TrackUserEntity ownerRow =
         new TrackUserEntity()
             .setKey(new TrackUserKey().setTrackId(TRACK_ID).setUserId(OWNER_ID))

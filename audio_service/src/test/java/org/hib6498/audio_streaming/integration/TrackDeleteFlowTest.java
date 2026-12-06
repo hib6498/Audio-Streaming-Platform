@@ -36,6 +36,7 @@ class TrackDeleteFlowTest extends AbstractIntegrationTest {
 
     assertThat(exists(TRACK_BUCKET, "uploads/" + trackId + "/source")).isTrue();
     assertThat(exists(TRACK_BUCKET, "tracks/" + trackId + "/audio.ogg")).isTrue();
+    assertThat(storedKeys(ASSET_BUCKET, "artwork/tracks/" + trackId + "/")).hasSize(1);
 
     // only the owner may delete
     assertProblem(api.delete("/tracks/" + trackId, bo), 403, "FORBIDDEN");
@@ -53,6 +54,7 @@ class TrackDeleteFlowTest extends AbstractIntegrationTest {
 
     assertThat(exists(TRACK_BUCKET, "uploads/" + trackId + "/source")).isFalse();
     assertThat(exists(TRACK_BUCKET, "tracks/" + trackId + "/audio.ogg")).isFalse();
+    assertThat(storedKeys(ASSET_BUCKET, "artwork/tracks/" + trackId + "/")).isEmpty();
 
     assertProblem(api.delete("/tracks/" + trackId, ada), 404, "TRACK_NOT_FOUND");
   }

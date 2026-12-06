@@ -14,8 +14,7 @@ import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
-import org.hib6498.audio_streaming.store.S3StorageService;
-import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
@@ -39,9 +38,8 @@ class TrackServiceUpdateTest {
   private final ObjectMapper json = new ObjectMapper();
 
   @Mock TrackRepository trackRepository;
-  @Mock StorageService storageService;
+  @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock S3StorageService s3StorageService;
   @Mock PlaylistService playlistService;
 
   TrackService service;
@@ -50,8 +48,7 @@ class TrackServiceUpdateTest {
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(
-            trackRepository, storageService, userService, s3StorageService, playlistService);
+        new TrackService(trackRepository, objectStorage, userService, playlistService);
     track = trackOwnedBy(OWNER_ID);
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
   }

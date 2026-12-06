@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.net.URL;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -18,8 +19,10 @@ import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
-import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.SignedUrl;
+import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
@@ -49,7 +52,7 @@ class TrackQueryServiceTest {
 
   @Mock TrackRepository trackRepository;
   @Mock TrackUserRepository trackUserRepository;
-  @Mock S3StorageService s3StorageService;
+  @Mock ObjectStorage objectStorage;
 
   TrackQueryService service;
 
@@ -59,7 +62,7 @@ class TrackQueryServiceTest {
         new TrackQueryService(
             trackRepository,
             trackUserRepository,
-            s3StorageService,
+            objectStorage,
             new TrackResponseMapper(new ApiPaths("/api/v1")));
   }
 
@@ -198,9 +201,11 @@ class TrackQueryServiceTest {
   @Test
   void a_ready_track_gets_a_signed_url_even_for_an_anonymous_caller() throws Exception {
     TrackEntity track = withOwner(track(TRACK_ID, TrackStatus.READY));
+    track.setStore(new StorageStatusEntity().setS3Key("tracks/42/audio.ogg"));
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
     Instant expiresAt = Instant.parse("2026-12-01T10:35:30Z");
-    when(s3StorageService.generatePresignedGetUrlForTrack(track))
+    when(objectStorage.createDownloadUrl(
+            StorageKey.tracks("tracks/42/audio.ogg"), Duration.ofMinutes(20)))
         .thenReturn(new SignedUrl(new URL("http://localhost:3900/music-store/signed"), expiresAt));
 
     StreamUrlResponse response = service.streamUrl(TRACK_ID, null);
@@ -221,7 +226,7 @@ class TrackQueryServiceTest {
               ApiException.class,
               e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_READY));
     }
-    verifyNoInteractions(s3StorageService);
+    verifyNoInteractions(objectStorage);
   }
 
   @Test
@@ -233,7 +238,7 @@ class TrackQueryServiceTest {
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.streamUrl(TRACK_ID, OTHER_ID)))
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
-    verifyNoInteractions(s3StorageService);
+    verifyNoInteractions(objectStorage);
   }
 
   @Test

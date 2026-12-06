@@ -5,6 +5,10 @@ import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.exceptions.StorageException;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import com.akash.auth_microservice.store.ObjectStorage;
+import com.akash.auth_microservice.store.StorageKey;
+import com.akash.auth_microservice.store.StorageKeys;
+import com.akash.auth_microservice.store.StoredObject;
 import com.akash.auth_microservice.utils.AfterCommit;
 import com.akash.auth_microservice.utils.ImageSignature;
 import java.io.IOException;
@@ -12,8 +16,10 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -35,13 +41,13 @@ public class ProfileService {
 
   private final ProfileRepository profileRepository;
   private final UserService userService;
-  private final AvatarStorage storage;
+  private final ObjectStorage storage;
   private final long maxAvatarBytes;
 
   public ProfileService(
       ProfileRepository profileRepository,
       UserService userService,
-      AvatarStorage storage,
+      ObjectStorage storage,
       @Value("${uploads.avatar.max-size-bytes:5242880}") long maxAvatarBytes) {
     this.profileRepository = profileRepository;
     this.userService = userService;
@@ -76,11 +82,15 @@ public class ProfileService {
     Profile profile = profileOf(user);
 
     String previous = profile.getProfilePic();
+    StorageKey key =
+        StorageKeys.avatar(
+            user.getUserId(), UUID.randomUUID(), ImageSignature.extensionOf(contentType));
     try (InputStream content = file.getInputStream()) {
-      profile.setProfilePic(storage.save(content, ImageSignature.extensionOf(contentType)));
+      storage.put(key, content, file.getSize(), contentType);
     } catch (IOException e) {
       throw new StorageException("Could not read the uploaded avatar", e);
     }
+    profile.setProfilePic(key.path());
     profileRepository.save(profile);
 
     if (previous != null) AfterCommit.run(() -> deleteQuietly(previous));
@@ -93,11 +103,30 @@ public class ProfileService {
     Optional<String> stored =
         profileRepository.findById(userId).map(Profile::getProfilePic).filter(n -> !n.isBlank());
     if (stored.isPresent()) {
-      Optional<Resource> file = storage.find(stored.get());
-      if (file.isPresent()) return new Avatar(file.get(), mediaTypeOf(stored.get()));
-      log.warn("Avatar file {} of user {} is missing; serving the default", stored.get(), userId);
+      Optional<byte[]> image = read(stored.get());
+      if (image.isPresent()) {
+        return new Avatar(new ByteArrayResource(image.get()), mediaTypeOf(stored.get()));
+      }
+      log.warn("Avatar {} of user {} is missing; serving the default", stored.get(), userId);
     }
     return new Avatar(DEFAULT_AVATAR, MediaType.IMAGE_PNG);
+  }
+
+  /** Avatars are small (limited by {@code uploads.avatar.max-size-bytes}), so they are read whole. */
+  private Optional<byte[]> read(String path) {
+    StorageKey key;
+    try {
+      key = new StorageKey(path);
+    } catch (IllegalArgumentException e) {
+      return Optional.empty(); // not something this service ever stored
+    }
+    Optional<StoredObject> stored = storage.get(key);
+    if (stored.isEmpty()) return Optional.empty();
+    try (StoredObject object = stored.get()) {
+      return Optional.of(object.content().readAllBytes());
+    } catch (IOException e) {
+      throw new StorageException("Could not read the stored avatar", e);
+    }
   }
 
   private Profile profileOf(User user) {
@@ -153,7 +182,7 @@ public class ProfileService {
 
   private void deleteQuietly(String name) {
     try {
-      storage.delete(name);
+      storage.delete(new StorageKey(name));
     } catch (RuntimeException e) {
       log.warn("Could not delete replaced avatar {}", name, e);
     }

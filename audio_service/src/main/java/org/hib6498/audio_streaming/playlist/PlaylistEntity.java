@@ -39,6 +39,4 @@ public class PlaylistEntity {
   @Column(name = "description")
   private String description;
 
-  @Column(name = "cover_art")
-  private String coverArt;
 }

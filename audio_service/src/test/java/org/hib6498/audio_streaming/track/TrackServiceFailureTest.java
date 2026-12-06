@@ -10,8 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
-import org.hib6498.audio_streaming.store.S3StorageService;
-import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,17 +22,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class TrackServiceFailureTest {
 
   @Mock TrackRepository trackRepository;
-  @Mock StorageService storageService;
+  @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock S3StorageService s3StorageService;
   @Mock PlaylistService playlistService;
   TrackService service;
 
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(
-            trackRepository, storageService, userService, s3StorageService, playlistService);
+        new TrackService(trackRepository, objectStorage, userService, playlistService);
   }
 
   @Test

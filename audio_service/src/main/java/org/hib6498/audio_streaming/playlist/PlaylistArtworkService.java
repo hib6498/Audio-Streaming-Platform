@@ -1,13 +1,15 @@
 package org.hib6498.audio_streaming.playlist;
 
-import org.hib6498.audio_streaming.store.StorageService;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** v1 has no way to set playlist artwork, so this is the default image for every new playlist. */
+/**
+ * v1 has no way to set playlist artwork, so this is the default image of every playlist. (When
+ * playlist artwork is added, it goes through the object storage port like track artwork.)
+ */
 @Service
 public class PlaylistArtworkService {
   private static final Resource DEFAULT_ARTWORK = new ClassPathResource("static/playlist-nobg.png");
@@ -15,21 +17,15 @@ public class PlaylistArtworkService {
   public record Artwork(Resource resource, MediaType contentType) {}
 
   private final PlaylistQueryService playlistQueryService;
-  private final StorageService storageService;
 
-  public PlaylistArtworkService(
-      PlaylistQueryService playlistQueryService, StorageService storageService) {
+  public PlaylistArtworkService(PlaylistQueryService playlistQueryService) {
     this.playlistQueryService = playlistQueryService;
-    this.storageService = storageService;
   }
 
+  /** An unknown playlist is a 404, like every other playlist endpoint. */
   @Transactional(readOnly = true)
   public Artwork get(Long playlistId) {
-    PlaylistEntity playlist = playlistQueryService.find(playlistId);
-    if (playlist.getCoverArt() == null) {
-      return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
-    }
-    // Only rows from before the contract can have a file here, and those were always JPEG.
-    return new Artwork(storageService.loadAsResource(playlist.getCoverArt()), MediaType.IMAGE_JPEG);
+    playlistQueryService.find(playlistId);
+    return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
   }
 }

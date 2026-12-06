@@ -28,8 +28,9 @@ public class TrackEntity {
   @Enumerated(EnumType.STRING)
   private TrackStatus trackStatus;
 
-  @Column(name = "cover_art")
-  private String coverArt;
+  /** Storage key of the artwork image in the assets area, or null for the default image. */
+  @Column(name = "cover_art_key")
+  private String coverArtKey;
 
   @Column(name = "cover_art_content_type", length = 100)
   private String coverArtContentType;

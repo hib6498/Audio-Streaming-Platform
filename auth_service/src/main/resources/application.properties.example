@@ -16,7 +16,14 @@ spring.servlet.multipart.max-request-size=6MB
 
 logging.level.org.springframework.security=<DEBUG|INFO|WARN|ERROR>
 
-STORAGE_LOCATION=<directory for avatar files>
+# Avatars are stored in the assets bucket of the S3-compatible store (Garage), under avatars/.
+# Use the same bucket and credentials as the audio service.
+s3.assets-bucket=<assets bucket, e.g. music-store-assets>
+spring.cloud.aws.region.static=<region, e.g. garage>
+spring.cloud.aws.credentials.access-key=<access key>
+spring.cloud.aws.credentials.secret-key=<secret key>
+spring.cloud.aws.s3.endpoint=<endpoint, e.g. http://localhost:3900>
+spring.cloud.aws.s3.path-style-access-enabled=true
 ACCESS_TOKEN_EXPIRATION=<minutes>
 REFRESH_TOKEN_EXPIRATION=<days>
 # Secure flag of the refresh cookie: true in production, false for plain-HTTP development.

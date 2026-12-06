@@ -12,7 +12,7 @@ import java.util.List;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
-import org.hib6498.audio_streaming.store.S3StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +35,7 @@ class TrackQueryServiceArtistTest {
 
   @Mock TrackRepository trackRepository;
   @Mock TrackUserRepository trackUserRepository;
-  @Mock S3StorageService s3StorageService;
+  @Mock ObjectStorage objectStorage;
 
   TrackQueryService service;
 
@@ -45,7 +45,7 @@ class TrackQueryServiceArtistTest {
         new TrackQueryService(
             trackRepository,
             trackUserRepository,
-            s3StorageService,
+            objectStorage,
             new TrackResponseMapper(new ApiPaths("/api/v1")));
   }
 

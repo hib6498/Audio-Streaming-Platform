@@ -15,8 +15,7 @@ import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.playlist.PlaylistService;
-import org.hib6498.audio_streaming.store.S3StorageService;
-import org.hib6498.audio_streaming.store.StorageService;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
@@ -40,9 +39,8 @@ class TrackServiceAuthorizationTest {
   private static final long OTHER_ID = 2L;
 
   @Mock TrackRepository trackRepository;
-  @Mock StorageService storageService;
+  @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock S3StorageService s3StorageService;
   @Mock PlaylistService playlistService;
 
   TrackService service;
@@ -50,8 +48,7 @@ class TrackServiceAuthorizationTest {
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(
-            trackRepository, storageService, userService, s3StorageService, playlistService);
+        new TrackService(trackRepository, objectStorage, userService, playlistService);
   }
 
   // ---------------------------------------------------------------- the ownership gate
@@ -148,7 +145,7 @@ class TrackServiceAuthorizationTest {
     assertThatThrownBy(() -> service.deleteTrack(TRACK_ID, OTHER_ID))
         .isInstanceOf(ForbiddenException.class);
 
-    verifyNoInteractions(s3StorageService, storageService, playlistService);
+    verifyNoInteractions(objectStorage, playlistService);
     verify(trackRepository, never()).delete(any());
   }
 
@@ -161,7 +158,7 @@ class TrackServiceAuthorizationTest {
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
 
-    verifyNoInteractions(s3StorageService, storageService, playlistService);
+    verifyNoInteractions(objectStorage, playlistService);
     verify(trackRepository, never()).delete(any());
   }
 

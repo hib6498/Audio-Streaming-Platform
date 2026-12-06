@@ -103,4 +103,22 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
     assertThat(fake.status()).isBetween(400, 499);
     assertThat(api.get("/tracks/" + trackId + "/artwork", null).body()).isEqualTo(cover);
   }
+
+  @Test
+  void replacing_artwork_leaves_exactly_one_stored_image() {
+    long trackId = publishTrack(ada, "Two covers");
+    String prefix = "artwork/tracks/" + trackId + "/";
+
+    assertThat(api.putFile("/tracks/" + trackId + "/artwork", ada, png(), "image/png").status())
+        .isEqualTo(204);
+    List<String> first = storedKeys(ASSET_BUCKET, prefix);
+    assertThat(first).hasSize(1);
+
+    assertThat(api.putFile("/tracks/" + trackId + "/artwork", ada, png(), "image/png").status())
+        .isEqualTo(204);
+    List<String> second = storedKeys(ASSET_BUCKET, prefix);
+
+    assertThat(second).hasSize(1).doesNotContainAnyElementsOf(first);
+    assertThat(api.get("/tracks/" + trackId + "/artwork", null).status()).isEqualTo(200);
+  }
 }
