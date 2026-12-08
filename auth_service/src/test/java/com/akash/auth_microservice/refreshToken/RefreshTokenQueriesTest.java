@@ -44,7 +44,7 @@ class RefreshTokenQueriesTest {
     em.persist(
         new RefreshToken()
             .setTokenHash(hash)
-            .setUser(user)
+            .setUserId(user.getUserId())
             .setExpiresAt(Timestamp.from(expiresAt))
             .setCreatedAt(Timestamp.from(NOW.minusSeconds(60)))
             .setRevoked(revoked));

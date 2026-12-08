@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -12,7 +13,10 @@ import java.net.URL;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.api.PageParams;
@@ -22,10 +26,10 @@ import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.SignedUrl;
 import org.hib6498.audio_streaming.store.StorageKey;
-import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.user.UserRef;
+import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,6 +57,7 @@ class TrackQueryServiceTest {
   @Mock TrackRepository trackRepository;
   @Mock TrackUserRepository trackUserRepository;
   @Mock ObjectStorage objectStorage;
+  @Mock UserService userService;
 
   TrackQueryService service;
 
@@ -63,7 +68,18 @@ class TrackQueryServiceTest {
             trackRepository,
             trackUserRepository,
             objectStorage,
-            new TrackResponseMapper(new ApiPaths("/api/v1")));
+            new TrackResponseMapper(new ApiPaths("/api/v1")),
+            userService);
+    // The user module answers for any id: this test is about tracks, not about users.
+    lenient()
+        .when(userService.refs(any()))
+        .thenAnswer(call -> refsFor(call.getArgument(0)));
+  }
+
+  private static Map<Long, UserRef> refsFor(Collection<Long> ids) {
+    Map<Long, UserRef> refs = new HashMap<>();
+    for (Long id : ids) refs.put(id, new UserRef(id, "User " + id, "/api/v1/users/" + id + "/avatar"));
+    return refs;
   }
 
   // ---------------------------------------------------------------- GET /tracks
@@ -104,9 +120,9 @@ class TrackQueryServiceTest {
     when(trackUserRepository.findByTrackIds(List.of(1L, 2L)))
         .thenReturn(
             List.of(
-                row(first, user(7, "Ada"), TrackRole.OWNER),
-                row(first, user(9, "Bo"), TrackRole.FEATURE),
-                row(second, user(8, "Cy"), TrackRole.OWNER)));
+                row(first, 7, TrackRole.OWNER),
+                row(first, 9, TrackRole.FEATURE),
+                row(second, 8, TrackRole.OWNER)));
 
     PageResponse<TrackResponse> response = service.listReady(new PageParams(0, 2));
 
@@ -127,7 +143,7 @@ class TrackQueryServiceTest {
     when(trackRepository.findOwnedBy(eq(OWNER_ID), any()))
         .thenReturn(new PageImpl<>(List.of(failed)));
     when(trackUserRepository.findByTrackIds(List.of(1L)))
-        .thenReturn(List.of(row(failed, user(OWNER_ID, "Ada"), TrackRole.OWNER)));
+        .thenReturn(List.of(row(failed, OWNER_ID, TrackRole.OWNER)));
 
     PageResponse<TrackResponse> response = service.listOwn(OWNER_ID, null, new PageParams(0, 20));
 
@@ -201,7 +217,7 @@ class TrackQueryServiceTest {
   @Test
   void a_ready_track_gets_a_signed_url_even_for_an_anonymous_caller() throws Exception {
     TrackEntity track = withOwner(track(TRACK_ID, TrackStatus.READY));
-    track.setStore(new StorageStatusEntity().setS3Key("tracks/42/audio.ogg"));
+    track.setStreamKey("tracks/42/audio.ogg");
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
     Instant expiresAt = Instant.parse("2026-12-01T10:35:30Z");
     when(objectStorage.createDownloadUrl(
@@ -249,6 +265,56 @@ class TrackQueryServiceTest {
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }
 
+  @Test
+  void a_ready_track_without_a_stream_key_is_an_internal_error_not_a_bad_url() {
+    TrackEntity track = withOwner(track(TRACK_ID, TrackStatus.READY));
+    when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
+
+    assertThatThrownBy(() -> service.streamUrl(TRACK_ID, OWNER_ID))
+        .isInstanceOf(IllegalStateException.class);
+    verifyNoInteractions(objectStorage);
+  }
+
+  // ---------------------------------------------------------------- for other modules
+
+  @Test
+  void the_status_of_a_visible_track_is_handed_out_without_the_entity() {
+    when(trackRepository.findByIdWithFeatures(TRACK_ID))
+        .thenReturn(Optional.of(withOwner(track(TRACK_ID, TrackStatus.ENCODING))));
+
+    assertThat(service.requireVisible(TRACK_ID, OWNER_ID)).isEqualTo(TrackStatus.ENCODING);
+    assertThat(codeOf(() -> service.requireVisible(TRACK_ID, OTHER_ID)))
+        .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+  }
+
+  @Test
+  void a_page_of_ids_keeps_its_order_and_total_and_skips_tracks_that_are_gone() {
+    TrackEntity first = track(1L, TrackStatus.READY);
+    TrackEntity third = track(3L, TrackStatus.READY);
+    Page<Long> ids = new PageImpl<>(List.of(3L, 2L, 1L), PageRequest.of(1, 3), 9);
+    when(trackRepository.findAllById(List.of(3L, 2L, 1L))).thenReturn(List.of(first, third));
+    when(trackUserRepository.findByTrackIds(List.of(3L, 1L)))
+        .thenReturn(
+            List.of(row(first, 7, TrackRole.OWNER), row(third, 8, TrackRole.OWNER)));
+
+    PageResponse<TrackResponse> response = service.byIds(ids, null);
+
+    assertThat(response.items()).extracting(TrackResponse::trackId).containsExactly(3L, 1L);
+    assertThat(response.page()).isEqualTo(1);
+    assertThat(response.totalItems()).isEqualTo(9);
+    assertThat(response.items().get(0).owner().userId()).isEqualTo(8L);
+  }
+
+  @Test
+  void one_track_as_a_response_looks_its_artists_up_in_the_user_module() {
+    TrackEntity track = withOwner(track(TRACK_ID, TrackStatus.READY));
+
+    TrackResponse response = service.toResponse(track, null);
+
+    assertThat(response.owner()).isEqualTo(new UserRef(7L, "User 7", "/api/v1/users/7/avatar"));
+    verify(userService).refs(java.util.Set.of(OWNER_ID));
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private static ErrorCode codeOf(Runnable call) {
@@ -270,16 +336,11 @@ class TrackQueryServiceTest {
 
   /** For the single-track tests: the owner's row hangs off the track itself. */
   private static TrackEntity withOwner(TrackEntity track) {
-    return track.setFeatures(
-        List.of(new TrackUserEntity().setUserInfo(user(OWNER_ID, "Ada")).setRole(TrackRole.OWNER)));
+    return track.setFeatures(List.of(TrackUserEntity.of(track, OWNER_ID, TrackRole.OWNER)));
   }
 
   /** For the list tests: the row points at its track, as the batch query returns it. */
-  private static TrackUserEntity row(TrackEntity track, UserInfoEntity user, TrackRole role) {
-    return new TrackUserEntity().setTrack(track).setUserInfo(user).setRole(role);
-  }
-
-  private static UserInfoEntity user(long id, String name) {
-    return new UserInfoEntity().setUserId(id).setDisplayName(name);
+  private static TrackUserEntity row(TrackEntity track, long userId, TrackRole role) {
+    return TrackUserEntity.of(track, userId, role);
   }
 }

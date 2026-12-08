@@ -21,10 +21,8 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
-import org.hib6498.audio_streaming.track.TrackEntity;
 import org.hib6498.audio_streaming.track.TrackQueryService;
 import org.hib6498.audio_streaming.track.TrackStatus;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -71,7 +69,7 @@ class PlaylistServiceTest {
             .setPlaylistId(PLAYLIST_ID)
             .setTitle("Road trip")
             .setDescription("Long drives")
-            .setUserInfo(new UserInfoEntity().setUserId(OWNER_ID));
+            .setOwnerId(OWNER_ID);
     when(playlistQueryService.find(PLAYLIST_ID)).thenReturn(playlist);
     return playlist;
   }
@@ -88,7 +86,7 @@ class PlaylistServiceTest {
 
   @Test
   void creating_trims_the_title_and_makes_the_caller_the_owner() {
-    UserInfoEntity owner = new UserInfoEntity().setUserId(OWNER_ID);
+    Long owner = OWNER_ID;
     when(playlistRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(owner, new CreatePlaylistRequest("  Road trip \n", "Long drives"));
@@ -97,12 +95,12 @@ class PlaylistServiceTest {
     verify(playlistRepository).save(saved.capture());
     assertThat(saved.getValue().getTitle()).isEqualTo("Road trip");
     assertThat(saved.getValue().getDescription()).isEqualTo("Long drives");
-    assertThat(saved.getValue().getUserInfo()).isSameAs(owner);
+    assertThat(saved.getValue().getOwnerId()).isEqualTo(OWNER_ID);
   }
 
   @Test
   void a_missing_or_blank_description_is_stored_as_no_description() {
-    UserInfoEntity owner = new UserInfoEntity().setUserId(OWNER_ID);
+    Long owner = OWNER_ID;
     when(playlistRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(owner, new CreatePlaylistRequest("A", null));
@@ -115,7 +113,7 @@ class PlaylistServiceTest {
 
   @Test
   void the_limits_are_inclusive_255_characters_is_fine() {
-    UserInfoEntity owner = new UserInfoEntity().setUserId(OWNER_ID);
+    Long owner = OWNER_ID;
     when(playlistRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(owner, new CreatePlaylistRequest("t".repeat(255), "d".repeat(255)));
@@ -125,7 +123,7 @@ class PlaylistServiceTest {
 
   @Test
   void an_invalid_playlist_reports_every_problem_at_once_and_saves_nothing() {
-    UserInfoEntity owner = new UserInfoEntity().setUserId(OWNER_ID);
+    Long owner = OWNER_ID;
 
     assertThatThrownBy(
             () -> service.create(owner, new CreatePlaylistRequest("   ", "d".repeat(256))))
@@ -141,7 +139,7 @@ class PlaylistServiceTest {
 
   @Test
   void a_missing_or_too_long_title_is_rejected() {
-    UserInfoEntity owner = new UserInfoEntity().setUserId(OWNER_ID);
+    Long owner = OWNER_ID;
 
     assertThatThrownBy(() -> service.create(owner, new CreatePlaylistRequest(null, null)))
         .isInstanceOf(ValidationFailedException.class);
@@ -260,8 +258,7 @@ class PlaylistServiceTest {
   @Test
   void adding_a_ready_track_records_when_it_was_added() {
     ownedPlaylist();
-    when(trackQueryService.findVisible(TRACK_ID, OWNER_ID))
-        .thenReturn(new TrackEntity().setTrackId(TRACK_ID).setTrackStatus(TrackStatus.READY));
+    when(trackQueryService.requireVisible(TRACK_ID, OWNER_ID)).thenReturn(TrackStatus.READY);
 
     service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID);
 
@@ -291,7 +288,7 @@ class PlaylistServiceTest {
   @Test
   void a_track_the_caller_may_not_see_is_404_track_not_found() {
     ownedPlaylist();
-    when(trackQueryService.findVisible(TRACK_ID, OWNER_ID))
+    when(trackQueryService.requireVisible(TRACK_ID, OWNER_ID))
         .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found."));
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
@@ -303,8 +300,7 @@ class PlaylistServiceTest {
   @Test
   void the_callers_own_track_that_is_not_ready_is_409_track_not_ready() {
     ownedPlaylist();
-    when(trackQueryService.findVisible(TRACK_ID, OWNER_ID))
-        .thenReturn(new TrackEntity().setTrackId(TRACK_ID).setTrackStatus(TrackStatus.ENCODING));
+    when(trackQueryService.requireVisible(TRACK_ID, OWNER_ID)).thenReturn(TrackStatus.ENCODING);
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
         .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.TRACK_NOT_READY));
@@ -340,16 +336,5 @@ class PlaylistServiceTest {
 
     assertThatThrownBy(() -> service.removeTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
         .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.PLAYLIST_NOT_FOUND));
-  }
-
-  // ---------------------------------------------------------------- track deletion
-
-  @Test
-  void deleting_a_track_removes_it_from_every_playlist() {
-    TrackEntity track = new TrackEntity().setTrackId(TRACK_ID);
-
-    service.deleteTrackInstances(track);
-
-    verify(playlistTrackRepository).deleteAllByTrack(track);
   }
 }

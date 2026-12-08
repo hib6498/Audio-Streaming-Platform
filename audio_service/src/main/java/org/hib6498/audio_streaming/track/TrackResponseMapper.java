@@ -3,9 +3,9 @@ package org.hib6498.audio_streaming.track;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.springframework.stereotype.Component;
 
@@ -19,10 +19,16 @@ public class TrackResponseMapper {
     this.paths = paths;
   }
 
-  /** {@code callerId} is null for an anonymous caller. */
+  /**
+   * {@code users} holds how to show every user in {@code features} (the caller of this method asks
+   * the user module for them, once per page). {@code callerId} is null for an anonymous caller.
+   */
   public TrackResponse toResponse(
-      TrackEntity track, Collection<TrackUserEntity> features, Long callerId) {
-    UserInfoEntity owner =
+      TrackEntity track,
+      Collection<TrackUserEntity> features,
+      Map<Long, UserRef> users,
+      Long callerId) {
+    Long ownerId =
         TrackOwners.ownerOf(features)
             .orElseThrow(
                 () -> new IllegalStateException("Track " + track.getTrackId() + " has no owner"));
@@ -30,9 +36,9 @@ public class TrackResponseMapper {
     List<UserRef> featured =
         features.stream()
             .filter(feature -> feature.getRole() != TrackRole.OWNER)
-            .map(TrackUserEntity::getUserInfo)
-            .sorted(Comparator.comparing(UserInfoEntity::getUserId))
-            .map(user -> UserRef.from(user, paths))
+            .map(TrackUserEntity::userId)
+            .sorted(Comparator.naturalOrder())
+            .map(userId -> refOf(users, userId))
             .toList();
 
     return new TrackResponse(
@@ -40,10 +46,18 @@ public class TrackResponseMapper {
         track.getTitle(),
         track.getTrackStatus(),
         track.getCreatedAt().toInstant(),
-        UserRef.from(owner, paths),
+        refOf(users, ownerId),
         featured,
         paths.trackArtwork(track.getTrackId()),
         failureReasonFor(track, TrackOwners.isOwner(features, callerId)));
+  }
+
+  private static UserRef refOf(Map<Long, UserRef> users, Long userId) {
+    UserRef ref = users.get(userId);
+    if (ref == null) {
+      throw new IllegalStateException("User " + userId + " is missing from the user replica");
+    }
+    return ref;
   }
 
   /** The reason is the worker's raw text, so only its owner sees it, and never all of it. */

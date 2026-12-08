@@ -1,6 +1,7 @@
 package org.hib6498.audio_streaming.configs;
 
-import org.hib6498.audio_streaming.store.TokenManager;
+import lombok.extern.slf4j.Slf4j;
+import org.hib6498.audio_streaming.user.TokenManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,8 +13,10 @@ import reactor.core.publisher.Mono;
 // note: i dont think this will be used anymore
 // this was used before rabbitmq was introduced in this project.
 // but just in case if queue is busy, these synchronous calls shall be used
+@Slf4j
 @Configuration
 public class WebClientConfig {
+  private static final int MAX_LOGGED_BODY = 500;
 
   @Bean
   public WebClient authWebClient(
@@ -37,8 +40,10 @@ public class WebClientConfig {
                     return response
                         .bodyToMono(String.class)
                         .flatMap(body -> {
-                          System.out.println(
-                              "WebClient error: " + response.statusCode() + " Body: " + body);
+                          log.warn(
+                              "auth_service answered {} | body={}",
+                              response.statusCode(),
+                              abbreviated(body));
 
                           // rebuild response so downstream can still read it
                           ClientResponse newResponse =
@@ -60,5 +65,11 @@ public class WebClientConfig {
   @Bean
   public WebClient loginWebClient(@Value("${AUTH_SERVICE_BASE_URL}") String baseUrl) {
     return WebClient.builder().baseUrl(baseUrl).build();
+  }
+
+  /** An error body from another service is untrusted text: never log all of it. */
+  private static String abbreviated(String body) {
+    if (body == null || body.length() <= MAX_LOGGED_BODY) return body;
+    return body.substring(0, MAX_LOGGED_BODY) + "...";
   }
 }

@@ -1,4 +1,4 @@
-package org.hib6498.audio_streaming.utils;
+package org.hib6498.audio_streaming.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,7 +14,6 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,9 +59,9 @@ class JWTUtilsTest {
 
   @Test
   void a_valid_token_gives_the_user_id() {
-    UserInfoEntity user = utils.validateTokenAndRetrieveUser(validToken().sign(algorithm));
+    AuthenticatedUser user = utils.validateTokenAndRetrieveUser(validToken().sign(algorithm));
 
-    assertThat(user.getUserId()).isEqualTo(7L);
+    assertThat(user.userId()).isEqualTo(7L);
   }
 
   @Test

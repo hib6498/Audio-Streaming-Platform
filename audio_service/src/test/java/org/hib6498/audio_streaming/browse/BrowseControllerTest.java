@@ -1,4 +1,4 @@
-package org.hib6498.audio_streaming.user;
+package org.hib6498.audio_streaming.browse;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -21,6 +21,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.track.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
+import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
@@ -28,13 +29,13 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/** The HTTP side of the public artist and user pages. The service is mocked. */
-class UserControllerTest {
+/** The HTTP side of the public artist, user and playlist-track pages. The service is mocked. */
+class BrowseControllerTest {
 
   private static final Instant CREATED = Instant.parse("2026-12-01T10:15:30Z");
   private static final UserRef ADA = new UserRef(7L, "Ada", "/api/v1/users/7/avatar");
 
-  private final UserQueryService service = mock(UserQueryService.class);
+  private final BrowseService service = mock(BrowseService.class);
 
   private MockMvc mvc;
 
@@ -45,7 +46,7 @@ class UserControllerTest {
     ObjectMapper mapper = builder.build();
 
     mvc =
-        MockMvcBuilders.standaloneSetup(new UserController(service))
+        MockMvcBuilders.standaloneSetup(new BrowseController(service))
             .setControllerAdvice(new ApiExceptionHandler())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
             .build();
@@ -145,5 +146,42 @@ class UserControllerTest {
     mvc.perform(get("/users/7/playlists"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+  }
+
+  // ---------------------------------------------------------------- GET /playlists/{id}/tracks
+
+  @Test
+  void the_tracks_of_a_playlist_are_a_page_of_the_contracts_track_type() throws Exception {
+    TrackResponse track =
+        new TrackResponse(
+            10L,
+            "Night Drive",
+            TrackStatus.READY,
+            CREATED,
+            ADA,
+            List.of(),
+            "/api/v1/tracks/10/artwork",
+            null);
+    when(service.playlistTracks(5L, new PageParams(1, 10)))
+        .thenReturn(new PageResponse<>(List.of(track), 1, 10, 11, 2));
+
+    mvc.perform(get("/playlists/5/tracks?page=1&size=10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page").value(1))
+        .andExpect(jsonPath("$.totalItems").value(11))
+        .andExpect(jsonPath("$.items[0].trackId").value(10))
+        .andExpect(jsonPath("$.items[0].status").value("READY"))
+        .andExpect(jsonPath("$.items[0].owner.displayName").value("Ada"));
+  }
+
+  @Test
+  void the_tracks_of_a_missing_playlist_are_404() throws Exception {
+    when(service.playlistTracks(any(), any()))
+        .thenThrow(
+            new NotFoundException(ErrorCode.PLAYLIST_NOT_FOUND, "The playlist was not found."));
+
+    mvc.perform(get("/playlists/5/tracks"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("PLAYLIST_NOT_FOUND"));
   }
 }

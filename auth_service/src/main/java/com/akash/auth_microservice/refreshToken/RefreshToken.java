@@ -1,6 +1,5 @@
 package com.akash.auth_microservice.refreshToken;
 
-import com.akash.auth_microservice.user.User;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Getter;
@@ -19,9 +18,9 @@ public class RefreshToken {
   @Column(name = "token_hash", nullable = false, updatable = false)
   private String tokenHash;
 
-  @ManyToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "user_id", nullable = false, updatable = false)
-  private User user;
+  /** Whose session this is, by id: the user module owns the user rows. */
+  @Column(name = "user_id", nullable = false, updatable = false)
+  private Long userId;
 
   @Column(name = "expires_at", nullable = false, updatable = false)
   private Timestamp expiresAt;

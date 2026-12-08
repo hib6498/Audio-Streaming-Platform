@@ -1,4 +1,4 @@
-package com.akash.auth_microservice.security;
+package com.akash.auth_microservice.user;
 
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import jakarta.servlet.http.Cookie;

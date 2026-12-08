@@ -5,9 +5,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
 import lombok.NonNull;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
-import org.hib6498.audio_streaming.utils.JWTUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,9 +33,9 @@ public class JWTFilter extends OncePerRequestFilter {
       return;
     }
 
-    UserInfoEntity userDetails;
+    AuthenticatedUser caller;
     try {
-      userDetails = jwtUtils.validateTokenAndRetrieveUser(jwt);
+      caller = jwtUtils.validateTokenAndRetrieveUser(jwt);
     } catch (Exception e) {
       // a token that was sent and is wrong ends the request, on public endpoints too
       SecurityContextHolder.clearContext();
@@ -46,8 +45,7 @@ public class JWTFilter extends OncePerRequestFilter {
 
     if (SecurityContextHolder.getContext().getAuthentication() == null) {
       UsernamePasswordAuthenticationToken authToken =
-          new UsernamePasswordAuthenticationToken(
-              userDetails, userDetails.getPassword(), userDetails.getAuthorities());
+          new UsernamePasswordAuthenticationToken(caller, null, List.of());
       SecurityContextHolder.getContext().setAuthentication(authToken);
     }
     filterChain.doFilter(request, response);

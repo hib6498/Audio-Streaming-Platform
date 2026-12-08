@@ -6,7 +6,6 @@ import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
-import org.hib6498.audio_streaming.store.StorageStatusEntity;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Table(name = "tracks")
@@ -46,9 +45,9 @@ public class TrackEntity {
       mappedBy = "track")
   private List<TrackUserEntity> features;
 
-  @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-  @JoinColumn(name = "storage_status_id")
-  private StorageStatusEntity store;
+  /** Storage key of the playable audio in the tracks area. Set when the track becomes READY. */
+  @Column(name = "stream_key")
+  private String streamKey;
 
   @Column(name = "failure_reason", length = 1000)
   private String failureReason;

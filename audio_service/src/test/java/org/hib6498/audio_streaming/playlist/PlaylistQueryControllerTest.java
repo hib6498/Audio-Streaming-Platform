@@ -21,8 +21,6 @@ import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.track.TrackStatus;
-import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -147,41 +145,6 @@ class PlaylistQueryControllerTest {
     mvc.perform(get("/playlists/abc"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
-  }
-
-  // ---------------------------------------------------------------- GET /playlists/{id}/tracks
-
-  @Test
-  void the_tracks_are_a_page_of_the_contracts_track_type() throws Exception {
-    TrackResponse track =
-        new TrackResponse(
-            10L,
-            "Night Drive",
-            TrackStatus.READY,
-            CREATED,
-            ADA,
-            List.of(),
-            "/api/v1/tracks/10/artwork",
-            null);
-    when(queryService.tracks(5L, new PageParams(1, 10)))
-        .thenReturn(new PageResponse<>(List.of(track), 1, 10, 11, 2));
-
-    mvc.perform(get("/playlists/5/tracks?page=1&size=10"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.page").value(1))
-        .andExpect(jsonPath("$.totalItems").value(11))
-        .andExpect(jsonPath("$.items[0].trackId").value(10))
-        .andExpect(jsonPath("$.items[0].status").value("READY"))
-        .andExpect(jsonPath("$.items[0].owner.displayName").value("Ada"));
-  }
-
-  @Test
-  void the_tracks_of_a_missing_playlist_are_404() throws Exception {
-    when(queryService.tracks(any(), any())).thenThrow(playlistNotFound());
-
-    mvc.perform(get("/playlists/5/tracks"))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("PLAYLIST_NOT_FOUND"));
   }
 
   // ---------------------------------------------------------------- GET /playlists/{id}/artwork

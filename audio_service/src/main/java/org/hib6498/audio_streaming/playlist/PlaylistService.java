@@ -12,10 +12,8 @@ import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
-import org.hib6498.audio_streaming.track.TrackEntity;
 import org.hib6498.audio_streaming.track.TrackQueryService;
 import org.hib6498.audio_streaming.track.TrackStatus;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,14 +43,14 @@ public class PlaylistService {
   }
 
   @Transactional
-  public PlaylistEntity create(UserInfoEntity owner, CreatePlaylistRequest request) {
+  public PlaylistEntity create(Long ownerId, CreatePlaylistRequest request) {
     List<FieldIssue> issues = new ArrayList<>();
     String title = validTitle(request.title(), issues);
     String description = validDescription(request.description(), issues);
     if (!issues.isEmpty()) throw new ValidationFailedException(issues);
 
     return playlistRepository.save(
-        new PlaylistEntity().setTitle(title).setDescription(description).setUserInfo(owner));
+        new PlaylistEntity().setTitle(title).setDescription(description).setOwnerId(ownerId));
   }
 
   @Transactional
@@ -91,8 +89,8 @@ public class PlaylistService {
     requireOwned(playlistId, callerId);
 
     // Missing, or not READY and not the caller's: TRACK_NOT_FOUND.
-    TrackEntity track = trackQueryService.findVisible(trackId, callerId);
-    if (track.getTrackStatus() != TrackStatus.READY) {
+    TrackStatus status = trackQueryService.requireVisible(trackId, callerId);
+    if (status != TrackStatus.READY) {
       throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
     }
     playlistTrackRepository.addIfAbsent(playlistId, trackId, Timestamp.from(clock.instant()));
@@ -105,15 +103,10 @@ public class PlaylistService {
     playlistTrackRepository.deleteEntry(playlistId, trackId);
   }
 
-  /** Called when a track is deleted, inside that deletion's transaction. */
-  public void deleteTrackInstances(TrackEntity track) {
-    playlistTrackRepository.deleteAllByTrack(track);
-  }
-
   /** Playlists are public, so a playlist that is not yours is visible and answers 403. */
   private PlaylistEntity requireOwned(Long playlistId, Long callerId) {
     PlaylistEntity playlist = playlistQueryService.find(playlistId);
-    if (!Objects.equals(playlist.getUserInfo().getUserId(), callerId)) {
+    if (!Objects.equals(playlist.getOwnerId(), callerId)) {
       throw new ForbiddenException("You do not own this playlist");
     }
     return playlist;

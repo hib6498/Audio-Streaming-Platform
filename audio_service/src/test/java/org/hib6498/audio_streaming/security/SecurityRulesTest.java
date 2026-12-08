@@ -23,8 +23,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.hib6498.audio_streaming.configs.CorsConfig;
 import org.hib6498.audio_streaming.configs.SecurityConfig;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
-import org.hib6498.audio_streaming.utils.JWTUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -84,9 +82,9 @@ class SecurityRulesTest {
     static final AtomicInteger CALLS = new AtomicInteger();
 
     @RequestMapping("/**")
-    String any(@AuthenticationPrincipal UserInfoEntity user) {
+    String any(@AuthenticationPrincipal AuthenticatedUser user) {
       CALLS.incrementAndGet();
-      return user == null ? "anonymous" : "user-" + user.getUserId();
+      return user == null ? "anonymous" : "user-" + user.userId();
     }
   }
 
@@ -113,7 +111,7 @@ class SecurityRulesTest {
           return header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
         });
     when(jwtUtils.validateTokenAndRetrieveUser("good"))
-        .thenReturn(new UserInfoEntity().setUserId(7L));
+        .thenReturn(new AuthenticatedUser(7L));
     when(jwtUtils.validateTokenAndRetrieveUser("expired"))
         .thenThrow(mock(TokenExpiredException.class));
     when(jwtUtils.validateTokenAndRetrieveUser("bad"))

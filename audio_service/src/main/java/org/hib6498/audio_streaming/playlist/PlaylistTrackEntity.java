@@ -4,19 +4,14 @@ import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;
 import lombok.experimental.Accessors;
-import org.hib6498.audio_streaming.track.TrackEntity;
 
+/** One entry of a playlist. The track is held as an id (inside the key), not as an entity. */
 @Entity
 @Table(name = "playlist_track")
 @Data
 @Accessors(chain = true)
 public class PlaylistTrackEntity {
   @EmbeddedId private PlaylistTrackKey key;
-
-  @ManyToOne(fetch = FetchType.LAZY)
-  @MapsId(value = "trackId")
-  @JoinColumn(name = "track_id")
-  private TrackEntity track;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @MapsId(value = "playlistId")

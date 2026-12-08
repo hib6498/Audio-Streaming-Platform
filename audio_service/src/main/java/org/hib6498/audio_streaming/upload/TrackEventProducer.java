@@ -1,4 +1,4 @@
-package org.hib6498.audio_streaming.track;
+package org.hib6498.audio_streaming.upload;
 
 import org.hib6498.audio_streaming.configs.RabbitMQConfig;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;

@@ -2,7 +2,7 @@ package com.akash.auth_microservice.user;
 
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
-import com.akash.auth_microservice.security.RefreshCookies;
+import com.akash.auth_microservice.user.RefreshCookies;
 import com.akash.auth_microservice.user.AuthService.Session;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

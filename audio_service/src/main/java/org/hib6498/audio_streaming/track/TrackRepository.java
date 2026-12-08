@@ -14,13 +14,13 @@ public interface TrackRepository extends JpaRepository<TrackEntity, Long> {
       value =
           """
           SELECT t FROM TrackEntity t JOIN t.features f
-          WHERE f.userInfo.userId = :userId
+          WHERE f.key.userId = :userId
             AND f.role = org.hib6498.audio_streaming.track.TrackRole.OWNER
           """,
       countQuery =
           """
           SELECT COUNT(t) FROM TrackEntity t JOIN t.features f
-          WHERE f.userInfo.userId = :userId
+          WHERE f.key.userId = :userId
             AND f.role = org.hib6498.audio_streaming.track.TrackRole.OWNER
           """)
   Page<TrackEntity> findOwnedBy(@Param("userId") Long userId, Pageable pageable);
@@ -29,14 +29,14 @@ public interface TrackRepository extends JpaRepository<TrackEntity, Long> {
       value =
           """
           SELECT t FROM TrackEntity t JOIN t.features f
-          WHERE f.userInfo.userId = :userId
+          WHERE f.key.userId = :userId
             AND f.role = org.hib6498.audio_streaming.track.TrackRole.OWNER
             AND t.trackStatus = :status
           """,
       countQuery =
           """
           SELECT COUNT(t) FROM TrackEntity t JOIN t.features f
-          WHERE f.userInfo.userId = :userId
+          WHERE f.key.userId = :userId
             AND f.role = org.hib6498.audio_streaming.track.TrackRole.OWNER
             AND t.trackStatus = :status
           """)
@@ -48,22 +48,18 @@ public interface TrackRepository extends JpaRepository<TrackEntity, Long> {
       value =
           """
           SELECT t FROM TrackEntity t JOIN t.features f
-          WHERE f.userInfo.userId = :userId
+          WHERE f.key.userId = :userId
             AND t.trackStatus = :status
           """,
       countQuery =
           """
           SELECT COUNT(t) FROM TrackEntity t JOIN t.features f
-          WHERE f.userInfo.userId = :userId
+          WHERE f.key.userId = :userId
             AND t.trackStatus = :status
           """)
   Page<TrackEntity> findByArtistWithStatus(
       @Param("userId") Long userId, @Param("status") TrackStatus status, Pageable pageable);
 
-  @Query("SELECT t FROM TrackEntity t JOIN FETCH t.store WHERE t.trackId = :trackId")
-  Optional<TrackEntity> findByIdWithStore(@Param("trackId") Long trackId);
-
-  @Query(
-      "SELECT t FROM TrackEntity t JOIN FETCH t.features JOIN FETCH t.store WHERE t.trackId = :trackId")
+  @Query("SELECT t FROM TrackEntity t JOIN FETCH t.features WHERE t.trackId = :trackId")
   Optional<TrackEntity> findByIdWithFeatures(@Param("trackId") Long trackId);
 }

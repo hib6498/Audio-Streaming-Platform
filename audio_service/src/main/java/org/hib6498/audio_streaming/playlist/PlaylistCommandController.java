@@ -5,7 +5,8 @@ import java.net.URI;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
+import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,12 +24,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/playlists")
 public class PlaylistCommandController {
   private final PlaylistService playlistService;
+  private final PlaylistQueryService queryService;
   private final UserService userService;
   private final PlaylistResponseMapper mapper;
 
   public PlaylistCommandController(
-      PlaylistService playlistService, UserService userService, PlaylistResponseMapper mapper) {
+      PlaylistService playlistService,
+      PlaylistQueryService queryService,
+      UserService userService,
+      PlaylistResponseMapper mapper) {
     this.playlistService = playlistService;
+    this.queryService = queryService;
     this.userService = userService;
     this.mapper = mapper;
   }
@@ -36,27 +42,27 @@ public class PlaylistCommandController {
   @PostMapping
   public ResponseEntity<PlaylistResponse> create(
       @RequestBody CreatePlaylistRequest request,
-      @AuthenticationPrincipal UserInfoEntity principal,
+      @AuthenticationPrincipal AuthenticatedUser principal,
       HttpServletRequest http) {
     // Resolved before the service opens its transaction: this may call the auth service.
-    UserInfoEntity owner = userService.populateUserInfoObject(principal);
-    PlaylistEntity created = playlistService.create(owner, request);
+    UserRef owner = userService.ensureKnown(principal == null ? null : principal.userId());
+    PlaylistEntity created = playlistService.create(owner.userId(), request);
     URI location = URI.create(http.getContextPath() + "/playlists/" + created.getPlaylistId());
-    return ResponseEntity.created(location).body(mapper.toResponse(created));
+    return ResponseEntity.created(location).body(mapper.toResponse(created, owner));
   }
 
   @PatchMapping("/{playlistId}")
   public PlaylistResponse update(
       @PathVariable Long playlistId,
       @RequestBody PatchPlaylistRequest patch,
-      @AuthenticationPrincipal UserInfoEntity principal) {
-    return mapper.toResponse(playlistService.update(playlistId, principal.getUserId(), patch));
+      @AuthenticationPrincipal AuthenticatedUser principal) {
+    return queryService.toResponse(playlistService.update(playlistId, principal.userId(), patch));
   }
 
   @DeleteMapping("/{playlistId}")
   public ResponseEntity<Void> delete(
-      @PathVariable Long playlistId, @AuthenticationPrincipal UserInfoEntity principal) {
-    playlistService.delete(playlistId, principal.getUserId());
+      @PathVariable Long playlistId, @AuthenticationPrincipal AuthenticatedUser principal) {
+    playlistService.delete(playlistId, principal.userId());
     return ResponseEntity.noContent().build();
   }
 
@@ -64,8 +70,8 @@ public class PlaylistCommandController {
   public ResponseEntity<Void> addTrack(
       @PathVariable Long playlistId,
       @PathVariable Long trackId,
-      @AuthenticationPrincipal UserInfoEntity principal) {
-    playlistService.addTrack(playlistId, trackId, principal.getUserId());
+      @AuthenticationPrincipal AuthenticatedUser principal) {
+    playlistService.addTrack(playlistId, trackId, principal.userId());
     return ResponseEntity.noContent().build();
   }
 
@@ -73,8 +79,8 @@ public class PlaylistCommandController {
   public ResponseEntity<Void> removeTrack(
       @PathVariable Long playlistId,
       @PathVariable Long trackId,
-      @AuthenticationPrincipal UserInfoEntity principal) {
-    playlistService.removeTrack(playlistId, trackId, principal.getUserId());
+      @AuthenticationPrincipal AuthenticatedUser principal) {
+    playlistService.removeTrack(playlistId, trackId, principal.userId());
     return ResponseEntity.noContent().build();
   }
 }

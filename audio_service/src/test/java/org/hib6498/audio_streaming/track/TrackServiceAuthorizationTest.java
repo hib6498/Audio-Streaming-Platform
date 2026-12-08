@@ -14,16 +14,15 @@ import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
-import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Who may change a track. Plain unit tests: no Spring context, no database. NOTE: do not
@@ -41,14 +40,15 @@ class TrackServiceAuthorizationTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock PlaylistService playlistService;
+  @Mock TrackUserService trackUserService;
+  @Mock ApplicationEventPublisher events;
 
   TrackService service;
 
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, objectStorage, userService, playlistService);
+        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
   }
 
   // ---------------------------------------------------------------- the ownership gate
@@ -145,7 +145,7 @@ class TrackServiceAuthorizationTest {
     assertThatThrownBy(() -> service.deleteTrack(TRACK_ID, OTHER_ID))
         .isInstanceOf(ForbiddenException.class);
 
-    verifyNoInteractions(objectStorage, playlistService);
+    verifyNoInteractions(objectStorage, events);
     verify(trackRepository, never()).delete(any());
   }
 
@@ -158,25 +158,16 @@ class TrackServiceAuthorizationTest {
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
 
-    verifyNoInteractions(objectStorage, playlistService);
+    verifyNoInteractions(objectStorage, events);
     verify(trackRepository, never()).delete(any());
   }
 
   // ---------------------------------------------------------------- helpers
 
-  private static UserInfoEntity user(long id) {
-    return new UserInfoEntity().setUserId(id).setUsername("user" + id).setDisplayName("User " + id);
-  }
-
   private static TrackEntity trackOwnedBy(long ownerId, TrackStatus status) {
     TrackEntity track =
         new TrackEntity().setTrackId(TRACK_ID).setTitle("original").setTrackStatus(status);
-    TrackUserEntity ownerRow =
-        new TrackUserEntity()
-            .setKey(new TrackUserKey().setTrackId(TRACK_ID).setUserId(ownerId))
-            .setTrack(track)
-            .setUserInfo(user(ownerId))
-            .setRole(TrackRole.OWNER);
+    TrackUserEntity ownerRow = TrackUserEntity.of(track, ownerId, TrackRole.OWNER);
     track.setFeatures(new ArrayList<>(List.of(ownerRow)));
     return track;
   }
@@ -186,7 +177,6 @@ class TrackServiceAuthorizationTest {
         .filter(f -> f.getRole() == TrackRole.OWNER)
         .findAny()
         .orElseThrow()
-        .getUserInfo()
-        .getUserId();
+        .userId();
   }
 }

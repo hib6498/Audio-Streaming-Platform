@@ -2,7 +2,6 @@ package com.akash.auth_microservice.refreshToken;
 
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
-import com.akash.auth_microservice.user.User;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -43,7 +42,7 @@ public class RefreshTokenService {
   }
 
   @Transactional
-  public IssuedRefreshToken issue(User user) {
+  public IssuedRefreshToken issue(Long userId) {
     byte[] bytes = new byte[TOKEN_BYTES];
     random.nextBytes(bytes);
     String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -53,7 +52,7 @@ public class RefreshTokenService {
     repository.save(
         new RefreshToken()
             .setTokenHash(hash(token))
-            .setUser(user)
+            .setUserId(userId)
             .setExpiresAt(Timestamp.from(expiresAt))
             .setCreatedAt(Timestamp.from(now))
             .setRevoked(false));
@@ -72,8 +71,8 @@ public class RefreshTokenService {
     RefreshToken saved = repository.findById(hash).orElseThrow(RefreshTokenService::invalid);
     if (repository.consume(hash, Timestamp.from(clock.instant())) == 0) throw invalid();
 
-    User user = saved.getUser();
-    return new Rotation(user, issue(user));
+    Long userId = saved.getUserId();
+    return new Rotation(userId, issue(userId));
   }
 
   /** Logging out: forget the token. A token that is not there is not an error. */
@@ -84,7 +83,7 @@ public class RefreshTokenService {
   }
 
   /** The user a rotation was for, and the token that replaces the one just used. */
-  public record Rotation(User user, IssuedRefreshToken token) {}
+  public record Rotation(Long userId, IssuedRefreshToken token) {}
 
   static String hash(String token) {
     try {

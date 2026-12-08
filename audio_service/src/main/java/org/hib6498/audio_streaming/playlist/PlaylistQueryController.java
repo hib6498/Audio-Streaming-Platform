@@ -3,7 +3,6 @@ package org.hib6498.audio_streaming.playlist;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,14 +33,6 @@ public class PlaylistQueryController {
   @GetMapping("/{playlistId}")
   public PlaylistResponse get(@PathVariable Long playlistId) {
     return queryService.get(playlistId);
-  }
-
-  @GetMapping("/{playlistId}/tracks")
-  public PageResponse<TrackResponse> tracks(
-      @PathVariable Long playlistId,
-      @RequestParam(required = false) Integer page,
-      @RequestParam(required = false) Integer size) {
-    return queryService.tracks(playlistId, PageParams.of(page, size));
   }
 
   @GetMapping("/{playlistId}/artwork")

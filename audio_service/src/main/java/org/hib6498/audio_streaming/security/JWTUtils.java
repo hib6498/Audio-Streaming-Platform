@@ -1,4 +1,4 @@
-package org.hib6498.audio_streaming.utils;
+package org.hib6498.audio_streaming.security;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.InvalidKeySpecException;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,7 +21,8 @@ public class JWTUtils {
     publicKey = authRSAPublicKey.publicKey();
   }
 
-  public UserInfoEntity validateTokenAndRetrieveUser(String token) throws JWTVerificationException {
+  public AuthenticatedUser validateTokenAndRetrieveUser(String token)
+      throws JWTVerificationException {
     JWTVerifier verifier =
         JWT.require(Algorithm.RSA256(publicKey)).withSubject("User").withIssuer("a-ms").build();
     DecodedJWT jwt = verifier.verify(token);
@@ -34,9 +34,7 @@ public class JWTUtils {
       // a missing or non-numeric id is a bad token (401), not a server error
       throw new JWTVerificationException("The token has no valid user id.");
     }
-    UserInfoEntity userInfoEntity = new UserInfoEntity();
-    userInfoEntity.setUserId(userId);
-    return userInfoEntity;
+    return new AuthenticatedUser(userId);
   }
 
   public String extractJwtFromRequest(HttpServletRequest request) {

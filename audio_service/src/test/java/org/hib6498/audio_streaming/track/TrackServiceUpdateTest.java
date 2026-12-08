@@ -11,18 +11,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
-import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * The rules of PATCH /tracks/{id} for its owner. The patches are built from JSON, as the controller
@@ -40,7 +40,8 @@ class TrackServiceUpdateTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock PlaylistService playlistService;
+  @Mock TrackUserService trackUserService;
+  @Mock ApplicationEventPublisher events;
 
   TrackService service;
   TrackEntity track;
@@ -48,7 +49,7 @@ class TrackServiceUpdateTest {
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, objectStorage, userService, playlistService);
+        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
     track = trackOwnedBy(OWNER_ID);
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
   }
@@ -66,7 +67,7 @@ class TrackServiceUpdateTest {
 
   @Test
   void an_artists_only_patch_replaces_the_set_and_leaves_the_title_alone() {
-    when(userService.gatherUsersInfo(List.of(9L, 12L))).thenReturn(List.of(user(9), user(12)));
+    when(userService.resolveKnown(List.of(9L, 12L))).thenReturn(Set.of(9L, 12L));
 
     service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[9,12]}"));
 
@@ -79,7 +80,7 @@ class TrackServiceUpdateTest {
 
   @Test
   void an_empty_list_removes_every_featured_artist_and_the_owner_stays() {
-    track.getFeatures().add(featureRow(user(9)));
+    track.getFeatures().add(featureRow(9));
 
     service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[]}"));
 
@@ -90,7 +91,7 @@ class TrackServiceUpdateTest {
 
   @Test
   void both_fields_can_change_in_one_patch() {
-    when(userService.gatherUsersInfo(List.of(9L))).thenReturn(List.of(user(9)));
+    when(userService.resolveKnown(List.of(9L))).thenReturn(Set.of(9L));
 
     service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"title\":\"T\",\"featuredArtistIds\":[9]}"));
 
@@ -100,7 +101,7 @@ class TrackServiceUpdateTest {
 
   @Test
   void the_same_id_twice_counts_once() {
-    when(userService.gatherUsersInfo(List.of(9L))).thenReturn(List.of(user(9)));
+    when(userService.resolveKnown(List.of(9L))).thenReturn(Set.of(9L));
 
     service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[9,9]}"));
 
@@ -110,7 +111,7 @@ class TrackServiceUpdateTest {
   @Test
   void ten_artists_are_allowed() {
     List<Long> ids = List.of(2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L);
-    when(userService.gatherUsersInfo(ids)).thenReturn(ids.stream().map(id -> user(id)).toList());
+    when(userService.resolveKnown(ids)).thenReturn(Set.copyOf(ids));
 
     service.updateTrack(
         TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[2,3,4,5,6,7,8,9,10,11]}"));
@@ -169,7 +170,7 @@ class TrackServiceUpdateTest {
 
   @Test
   void an_unknown_user_is_422_and_named() {
-    when(userService.gatherUsersInfo(List.of(9L, 404L))).thenReturn(List.of(user(9)));
+    when(userService.resolveKnown(List.of(9L, 404L))).thenReturn(Set.of(9L));
 
     assertThatThrownBy(
             () -> service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[9,404]}")))
@@ -191,7 +192,7 @@ class TrackServiceUpdateTest {
 
   @Test
   void a_rejected_patch_changes_nothing() {
-    track.getFeatures().add(featureRow(user(9)));
+    track.getFeatures().add(featureRow(9));
 
     fieldsRejected("{\"title\":\"valid\",\"featuredArtistIds\":[1]}");
 
@@ -220,16 +221,8 @@ class TrackServiceUpdateTest {
     }
   }
 
-  private static UserInfoEntity user(long id) {
-    return new UserInfoEntity().setUserId(id).setUsername("user" + id).setDisplayName("User " + id);
-  }
-
-  private TrackUserEntity featureRow(UserInfoEntity user) {
-    return new TrackUserEntity()
-        .setKey(new TrackUserKey().setTrackId(TRACK_ID).setUserId(user.getUserId()))
-        .setTrack(track)
-        .setUserInfo(user)
-        .setRole(TrackRole.FEATURE);
+  private TrackUserEntity featureRow(long userId) {
+    return TrackUserEntity.of(track, userId, TrackRole.FEATURE);
   }
 
   private static TrackEntity trackOwnedBy(long ownerId) {
@@ -238,19 +231,14 @@ class TrackServiceUpdateTest {
             .setTrackId(TRACK_ID)
             .setTitle("original")
             .setTrackStatus(TrackStatus.DRAFT);
-    TrackUserEntity ownerRow =
-        new TrackUserEntity()
-            .setKey(new TrackUserKey().setTrackId(TRACK_ID).setUserId(ownerId))
-            .setTrack(track)
-            .setUserInfo(user(ownerId))
-            .setRole(TrackRole.OWNER);
+    TrackUserEntity ownerRow = TrackUserEntity.of(track, ownerId, TrackRole.OWNER);
     track.setFeatures(new ArrayList<>(List.of(ownerRow)));
     return track;
   }
 
   private static TrackRole roleOf(TrackEntity track, long userId) {
     return track.getFeatures().stream()
-        .filter(f -> f.getUserInfo().getUserId() == userId)
+        .filter(f -> f.userId() == userId)
         .findAny()
         .orElseThrow()
         .getRole();

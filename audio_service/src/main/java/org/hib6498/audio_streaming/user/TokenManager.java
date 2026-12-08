@@ -1,4 +1,4 @@
-package org.hib6498.audio_streaming.store;
+package org.hib6498.audio_streaming.user;
 
 import java.time.Instant;
 import java.util.Map;

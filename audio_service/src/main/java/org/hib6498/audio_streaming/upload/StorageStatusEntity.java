@@ -1,12 +1,16 @@
-package org.hib6498.audio_streaming.store;
+package org.hib6498.audio_streaming.upload;
 
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
-import org.hib6498.audio_streaming.track.TrackEntity;
 
+/**
+ * One upload session of a track: where the client was told to put the file, what it declared, and
+ * whether it said it was done. It belongs to the upload module and refers to the track by id; the
+ * catalog does not know it exists.
+ */
 @Entity
 @Table(name = "storage_status")
 @Data
@@ -25,8 +29,8 @@ public class StorageStatusEntity {
   @Column(name = "s3_key", nullable = false)
   private String s3Key;
 
-  @OneToOne(mappedBy = "store")
-  private TrackEntity track;
+  @Column(name = "track_id", nullable = false, updatable = false)
+  private Long trackId;
 
   @Column(name = "expires_at", nullable = false, updatable = false)
   private Timestamp expiresAt;

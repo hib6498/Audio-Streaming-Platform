@@ -22,6 +22,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiException;
@@ -33,7 +35,8 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
+import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +62,9 @@ class PlaylistCommandControllerTest {
 
   private final PlaylistService playlistService = mock(PlaylistService.class);
   private final UserService userService = mock(UserService.class);
-  private final UserInfoEntity caller = new UserInfoEntity().setUserId(7L).setDisplayName("Ada");
+  private static final UserRef ADA = new UserRef(7L, "Ada", "/api/v1/users/7/avatar");
+
+  private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
 
@@ -69,12 +74,15 @@ class PlaylistCommandControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
     ObjectMapper mapper = builder.build();
 
+    PlaylistResponseMapper responseMapper = new PlaylistResponseMapper(new ApiPaths("/api/v1"));
+    when(userService.refs(Set.of(7L))).thenReturn(Map.of(7L, ADA));
+    PlaylistQueryService queryService =
+        new PlaylistQueryService(mock(PlaylistRepository.class), responseMapper, userService);
+
     mvc =
         MockMvcBuilders.standaloneSetup(
                 new PlaylistCommandController(
-                    playlistService,
-                    userService,
-                    new PlaylistResponseMapper(new ApiPaths("/api/v1"))))
+                    playlistService, queryService, userService, responseMapper))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
@@ -95,7 +103,7 @@ class PlaylistCommandControllerTest {
         .setTitle(title)
         .setDescription(description)
         .setCreatedAt(Timestamp.from(CREATED))
-        .setUserInfo(caller);
+        .setOwnerId(7L);
   }
 
   private static NotFoundException playlistNotFound() {
@@ -106,8 +114,8 @@ class PlaylistCommandControllerTest {
 
   @Test
   void creating_is_201_with_a_location_and_the_new_playlist() throws Exception {
-    when(userService.populateUserInfoObject(caller)).thenReturn(caller);
-    when(playlistService.create(eq(caller), any()))
+    when(userService.ensureKnown(7L)).thenReturn(ADA);
+    when(playlistService.create(eq(7L), any()))
         .thenReturn(playlist("Road trip", "Long drives"));
 
     mvc.perform(
@@ -127,14 +135,14 @@ class PlaylistCommandControllerTest {
 
     ArgumentCaptor<CreatePlaylistRequest> request =
         ArgumentCaptor.forClass(CreatePlaylistRequest.class);
-    verify(playlistService).create(eq(caller), request.capture());
+    verify(playlistService).create(eq(7L), request.capture());
     assertThat(request.getValue().title()).isEqualTo("Road trip");
     assertThat(request.getValue().description()).isEqualTo("Long drives");
   }
 
   @Test
   void an_invalid_playlist_is_422_with_the_list_of_problems() throws Exception {
-    when(userService.populateUserInfoObject(caller)).thenReturn(caller);
+    when(userService.ensureKnown(7L)).thenReturn(ADA);
     when(playlistService.create(any(), any()))
         .thenThrow(
             new ValidationFailedException(List.of(new FieldIssue("title", "must not be blank"))));

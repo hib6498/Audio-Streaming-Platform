@@ -221,7 +221,7 @@ class AuthServiceTest {
         .thenReturn(new UsernamePasswordAuthenticationToken(user, null, List.of()));
     when(jwtUtils.generateAccessToken(7L))
         .thenReturn(new AccessToken("access", NOW.plusSeconds(60)));
-    when(refreshTokenService.issue(user)).thenReturn(refresh);
+    when(refreshTokenService.issue(7L)).thenReturn(refresh);
 
     Session session = service.login(" ada ", "correct horse");
 
@@ -255,9 +255,8 @@ class AuthServiceTest {
 
   @Test
   void refreshing_returns_a_new_access_token_and_the_replacement_refresh_token() {
-    User user = new User().setUserId(7L);
     IssuedRefreshToken next = new IssuedRefreshToken("next", NOW.plusSeconds(600));
-    when(refreshTokenService.rotate("old")).thenReturn(new Rotation(user, next));
+    when(refreshTokenService.rotate("old")).thenReturn(new Rotation(7L, next));
     when(jwtUtils.generateAccessToken(7L))
         .thenReturn(new AccessToken("access", NOW.plusSeconds(60)));
 

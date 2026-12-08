@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;
 import lombok.experimental.Accessors;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
@@ -32,11 +31,10 @@ public class PlaylistEntity {
   @Column(name = "created_at", nullable = false, updatable = false)
   private Timestamp createdAt;
 
-  @ManyToOne(fetch = FetchType.EAGER)
-  @JoinColumn(name = "user_id")
-  private UserInfoEntity userInfo;
+  /** The owner, by id: the user module owns user rows, the database keeps the foreign key. */
+  @Column(name = "user_id")
+  private Long ownerId;
 
   @Column(name = "description")
   private String description;
-
 }

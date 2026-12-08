@@ -25,7 +25,7 @@ import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +51,7 @@ class TrackQueryControllerTest {
   private static final UserRef BO = new UserRef(9L, "Bo", "/api/v1/users/9/avatar");
 
   private final TrackQueryService service = mock(TrackQueryService.class);
-  private final UserInfoEntity caller = new UserInfoEntity().setUserId(7L).setDisplayName("Ada");
+  private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
 

@@ -6,7 +6,6 @@ import static org.mockito.Mockito.lenient;
 import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
@@ -15,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class TrackServiceNotFoundCodesTest {
@@ -22,23 +22,23 @@ class TrackServiceNotFoundCodesTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock PlaylistService playlistService;
+  @Mock TrackUserService trackUserService;
+  @Mock ApplicationEventPublisher events;
   TrackService service;
 
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, objectStorage, userService, playlistService);
+        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
     // lenient: each test uses only some of these lookups
     lenient().when(trackRepository.findById(99L)).thenReturn(Optional.empty());
-    lenient().when(trackRepository.findByIdWithStore(99L)).thenReturn(Optional.empty());
     lenient().when(trackRepository.findByIdWithFeatures(99L)).thenReturn(Optional.empty());
   }
 
   @Test
   void reading_a_missing_track() {
     assertThat(codeOf(() -> service.getTrack(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
-    assertThat(codeOf(() -> service.getTrackWithStore(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    assertThat(codeOf(() -> service.statusOf(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }
 
   @Test
@@ -54,6 +54,7 @@ class TrackServiceNotFoundCodesTest {
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.markTrackFailed(99L, "boom")))
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    assertThat(codeOf(() -> service.markEncoding(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }
 
   private static ErrorCode codeOf(Runnable call) {

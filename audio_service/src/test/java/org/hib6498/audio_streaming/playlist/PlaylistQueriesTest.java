@@ -23,9 +23,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Runs the playlist queries against a real PostgreSQL, with the schema built by Flyway (including
- * V6) and checked against the entities: the order of a playlist, the READY filter and its count,
- * the insert that cannot fail twice, and the deletes. Needs Docker.
+ * Runs the playlist queries against a real PostgreSQL, with the schema built by Flyway and checked
+ * against the entities: the insert that cannot fail twice, the deletes, and the lists of
+ * playlists. (The tracks of a playlist are listed by the browse module.) Needs Docker.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -42,83 +42,6 @@ class PlaylistQueriesTest {
   @Autowired TestEntityManager em;
   @Autowired PlaylistRepository playlistRepository;
   @Autowired PlaylistTrackRepository playlistTrackRepository;
-
-  // ---------------------------------------------------------------- a playlist's tracks
-
-  @Test
-  void tracks_come_in_the_order_they_were_added_then_by_id_and_only_ready_ones_count() {
-    UserInfoEntity ada = user(7, "Ada");
-    PlaylistEntity playlist = playlist("Road trip", ada, "2026-12-01T09:00:00Z");
-    TrackEntity first = track("first added", TrackStatus.READY);
-    TrackEntity second = track("second added, same time as third", TrackStatus.READY);
-    TrackEntity third = track("third added, same time as second", TrackStatus.READY);
-    TrackEntity encoding = track("still encoding", TrackStatus.ENCODING);
-    TrackEntity failed = track("failed", TrackStatus.FAILED);
-    em.flush();
-
-    // Inserted out of id order on purpose: the order has to come from added_at.
-    add(playlist, third, "2026-12-01T10:00:00Z");
-    add(playlist, second, "2026-12-01T10:00:00Z");
-    add(playlist, first, "2026-12-01T09:30:00Z");
-    add(playlist, encoding, "2026-12-01T09:00:00Z");
-    add(playlist, failed, "2026-12-01T09:10:00Z");
-    em.flush();
-    em.clear();
-
-    Page<TrackEntity> result =
-        playlistTrackRepository.findReadyTracks(
-            playlist.getPlaylistId(), PageRequest.of(0, 10, Sort.unsorted()));
-
-    assertThat(result.getContent())
-        .extracting(TrackEntity::getTitle)
-        .containsExactly(
-            "first added", "second added, same time as third", "third added, same time as second");
-    // The count skips the tracks that are not READY, so totalItems matches what is returned.
-    assertThat(result.getTotalElements()).isEqualTo(3);
-  }
-
-  @Test
-  void paging_slices_the_same_order_and_reports_the_total() {
-    UserInfoEntity ada = user(7, "Ada");
-    PlaylistEntity playlist = playlist("Road trip", ada, "2026-12-01T09:00:00Z");
-    TrackEntity a = track("a", TrackStatus.READY);
-    TrackEntity b = track("b", TrackStatus.READY);
-    TrackEntity c = track("c", TrackStatus.READY);
-    em.flush();
-    add(playlist, a, "2026-12-01T10:00:00Z");
-    add(playlist, b, "2026-12-01T10:01:00Z");
-    add(playlist, c, "2026-12-01T10:02:00Z");
-    em.flush();
-    em.clear();
-
-    Page<TrackEntity> second =
-        playlistTrackRepository.findReadyTracks(
-            playlist.getPlaylistId(), PageRequest.of(1, 2, Sort.unsorted()));
-
-    assertThat(second.getContent()).extracting(TrackEntity::getTitle).containsExactly("c");
-    assertThat(second.getTotalElements()).isEqualTo(3);
-    assertThat(second.getTotalPages()).isEqualTo(2);
-  }
-
-  @Test
-  void another_playlists_tracks_are_not_mixed_in() {
-    UserInfoEntity ada = user(7, "Ada");
-    PlaylistEntity mine = playlist("Mine", ada, "2026-12-01T09:00:00Z");
-    PlaylistEntity other = playlist("Other", ada, "2026-12-01T09:00:00Z");
-    TrackEntity inMine = track("in mine", TrackStatus.READY);
-    TrackEntity inOther = track("in other", TrackStatus.READY);
-    em.flush();
-    add(mine, inMine, "2026-12-01T10:00:00Z");
-    add(other, inOther, "2026-12-01T10:00:00Z");
-    em.flush();
-    em.clear();
-
-    Page<TrackEntity> result =
-        playlistTrackRepository.findReadyTracks(
-            mine.getPlaylistId(), PageRequest.of(0, 10, Sort.unsorted()));
-
-    assertThat(result.getContent()).extracting(TrackEntity::getTitle).containsExactly("in mine");
-  }
 
   // ---------------------------------------------------------------- adding and removing
 
@@ -194,8 +117,7 @@ class PlaylistQueriesTest {
         .extracting(PlaylistEntity::getTitle)
         .containsExactly("same time, higher id", "same time, lower id", "middle", "oldest");
     assertThat(result.getTotalElements()).isEqualTo(4);
-    // The owner came with the page, so reading it needs no further query.
-    assertThat(result.getContent().get(0).getUserInfo().getDisplayName()).isEqualTo("Ada");
+    assertThat(result.getContent().get(0).getOwnerId()).isEqualTo(7L);
   }
 
   @Test
@@ -209,7 +131,7 @@ class PlaylistQueriesTest {
     em.clear();
 
     Page<PlaylistEntity> result =
-        playlistRepository.findByUserInfo_UserId(7L, PageRequest.of(0, 10, NEWEST_FIRST));
+        playlistRepository.findByOwnerId(7L, PageRequest.of(0, 10, NEWEST_FIRST));
 
     assertThat(result.getContent())
         .extracting(PlaylistEntity::getTitle)
@@ -218,12 +140,22 @@ class PlaylistQueriesTest {
   }
 
   @Test
-  void the_tracks_of_deleted_playlists_and_unknown_ids_return_empty_pages() {
-    Page<TrackEntity> result =
-        playlistTrackRepository.findReadyTracks(123_456L, PageRequest.of(0, 10, Sort.unsorted()));
+  void deleting_a_tracks_entries_removes_it_from_every_playlist_and_nothing_else() {
+    UserInfoEntity ada = user(7, "Ada");
+    PlaylistEntity one = playlist("One", ada, "2026-12-01T09:00:00Z");
+    PlaylistEntity two = playlist("Two", ada, "2026-12-01T09:00:00Z");
+    TrackEntity gone = track("gone", TrackStatus.READY);
+    TrackEntity stays = track("stays", TrackStatus.READY);
+    em.flush();
+    add(one, gone, "2026-12-01T10:00:00Z");
+    add(two, gone, "2026-12-01T10:00:00Z");
+    add(one, stays, "2026-12-01T10:00:00Z");
 
-    assertThat(result.getContent()).isEmpty();
-    assertThat(result.getTotalElements()).isZero();
+    int removed = playlistTrackRepository.deleteAllOfTrack(gone.getTrackId());
+
+    assertThat(removed).isEqualTo(2);
+    assertThat(countEntries(one)).isEqualTo(1);
+    assertThat(countEntries(two)).isZero();
   }
 
   // ---------------------------------------------------------------- helpers
@@ -238,7 +170,7 @@ class PlaylistQueriesTest {
   }
 
   private PlaylistEntity playlist(String title, UserInfoEntity owner, String createdAt) {
-    PlaylistEntity playlist = em.persist(new PlaylistEntity().setTitle(title).setUserInfo(owner));
+    PlaylistEntity playlist = em.persist(new PlaylistEntity().setTitle(title).setOwnerId(owner.getUserId()));
     em.flush();
     // created_at is set on insert, so pin it afterwards to control the order.
     em.getEntityManager()

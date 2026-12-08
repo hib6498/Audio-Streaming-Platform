@@ -19,7 +19,7 @@ import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
-import com.akash.auth_microservice.security.RefreshCookies;
+import com.akash.auth_microservice.user.RefreshCookies;
 import com.akash.auth_microservice.user.AuthService.Session;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;

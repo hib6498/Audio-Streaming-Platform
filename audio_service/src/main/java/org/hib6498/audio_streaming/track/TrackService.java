@@ -1,18 +1,16 @@
 package org.hib6498.audio_streaming.track;
 
 import java.util.*;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.*;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
-import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
 import org.hib6498.audio_streaming.utils.AfterCommit;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,19 +22,22 @@ public class TrackService {
   static final int MAX_FEATURED_ARTISTS = 10;
 
   private final TrackRepository trackRepository;
+  private final TrackUserService trackUserService;
   private final ObjectStorage objectStorage;
   private final UserService userService;
-  private final PlaylistService playlistService;
+  private final ApplicationEventPublisher events;
 
   public TrackService(
       TrackRepository repo,
+      TrackUserService trackUserService,
       ObjectStorage objectStorage,
       UserService userService,
-      PlaylistService playlistService) {
+      ApplicationEventPublisher events) {
     this.trackRepository = repo;
+    this.trackUserService = trackUserService;
     this.objectStorage = objectStorage;
     this.userService = userService;
-    this.playlistService = playlistService;
+    this.events = events;
   }
 
   /**
@@ -46,7 +47,7 @@ public class TrackService {
   public TrackEntity requireOwned(Long trackId, Long callerId) {
     TrackEntity track =
         trackRepository.findByIdWithFeatures(trackId).orElseThrow(TrackService::trackNotFound);
-    if (Objects.equals(ownerOf(track).getUserId(), callerId)) return track;
+    if (Objects.equals(ownerOf(track), callerId)) return track;
     if (track.getTrackStatus() != TrackStatus.READY) throw trackNotFound();
     throw new ForbiddenException("You do not own this track");
   }
@@ -54,13 +55,13 @@ public class TrackService {
   @Transactional
   public TrackEntity updateTrack(Long trackId, Long callerId, PatchTrackRequest patch) {
     TrackEntity track = requireOwned(trackId, callerId);
-    UserInfoEntity owner = ownerOf(track);
+    Long ownerId = ownerOf(track);
 
     List<FieldIssue> issues = new ArrayList<>();
     String title = patch.hasTitle() ? validTitle(patch.title(), issues) : null;
-    List<UserInfoEntity> featured =
+    List<Long> featured =
         patch.hasFeaturedArtistIds()
-            ? resolveFeaturedArtists(patch.featuredArtistIds(), owner, issues)
+            ? resolveFeaturedArtists(patch.featuredArtistIds(), ownerId, issues)
             : List.of();
     if (!patch.hasTitle() && !patch.hasFeaturedArtistIds()) {
       issues.add(new FieldIssue("body", "title or featuredArtistIds is required"));
@@ -69,10 +70,10 @@ public class TrackService {
 
     if (patch.hasTitle()) track.setTitle(title);
     if (patch.hasFeaturedArtistIds()) {
-      List<UserInfoEntity> everyone = new ArrayList<>();
-      everyone.add(owner);
+      List<Long> everyone = new ArrayList<>();
+      everyone.add(ownerId);
       everyone.addAll(featured);
-      updateFeaturesForTrack(track, everyone, owner.getUserId());
+      updateFeaturesForTrack(track, everyone, ownerId);
     }
     return track;
   }
@@ -91,9 +92,9 @@ public class TrackService {
     return trimmed;
   }
 
-  /** The users to feature, or an empty list with the problems added to {@code issues}. */
-  private List<UserInfoEntity> resolveFeaturedArtists(
-      List<Long> ids, UserInfoEntity owner, List<FieldIssue> issues) {
+  /** The ids to feature, or an empty list with the problems added to {@code issues}. */
+  private List<Long> resolveFeaturedArtists(
+      List<Long> ids, Long ownerId, List<FieldIssue> issues) {
     String field = "featuredArtistIds";
     if (ids == null) {
       issues.add(new FieldIssue(field, "must not be null; use [] to remove all featured artists"));
@@ -110,20 +111,19 @@ public class TrackService {
           new FieldIssue(field, "must contain at most " + MAX_FEATURED_ARTISTS + " distinct ids"));
       return List.of();
     }
-    if (distinct.contains(owner.getUserId())) {
+    if (distinct.contains(ownerId)) {
       issues.add(new FieldIssue(field, "must not contain the owner"));
       return List.of();
     }
     if (distinct.isEmpty()) return List.of();
 
-    List<UserInfoEntity> found = userService.gatherUsersInfo(new ArrayList<>(distinct));
-    Set<Long> known = found.stream().map(UserInfoEntity::getUserId).collect(Collectors.toSet());
+    Set<Long> known = userService.resolveKnown(new ArrayList<>(distinct));
     List<Long> unknown = distinct.stream().filter(id -> !known.contains(id)).toList();
     if (!unknown.isEmpty()) {
       issues.add(new FieldIssue(field, "unknown user ids: " + unknown));
       return List.of();
     }
-    return found;
+    return new ArrayList<>(distinct);
   }
 
   @Transactional
@@ -131,7 +131,9 @@ public class TrackService {
     TrackEntity track = requireOwned(trackId, callerId);
     String artwork = track.getCoverArtKey();
 
-    playlistService.deleteTrackInstances(track);
+    // Whoever keeps rows about this track (playlist entries, the upload session) removes them now,
+    // in this transaction, before the track row itself goes.
+    events.publishEvent(new TrackDeleted(trackId));
     trackRepository.delete(track);
 
     // Files go only once the rows are really gone: a leftover file is harmless, a row that points
@@ -156,20 +158,48 @@ public class TrackService {
     }
   }
 
-  public TrackEntity initializeTrackInfo(String title) {
-    TrackEntity trackEntity = new TrackEntity().setTrackStatus(TrackStatus.DRAFT).setTitle(title);
-    return trackRepository.save(trackEntity);
+  /** A new DRAFT track and its owner, in one transaction. Returns the new track's id. */
+  @Transactional
+  public Long createDraft(String title, Long ownerId) {
+    TrackEntity track =
+        trackRepository.save(new TrackEntity().setTrackStatus(TrackStatus.DRAFT).setTitle(title));
+    trackUserService.saveFeaturesForTrack(track, List.of(ownerId), ownerId);
+    return track.getTrackId();
   }
 
+  public boolean isOwner(Long trackId, Long userId) {
+    return trackUserService.isOwner(trackId, userId);
+  }
+
+  @Transactional(readOnly = true)
+  public TrackStatus statusOf(Long trackId) {
+    return trackRepository
+        .findById(trackId)
+        .orElseThrow(TrackService::trackNotFound)
+        .getTrackStatus();
+  }
+
+  /** The file has been uploaded and the transcode job is about to be sent: DRAFT to ENCODING. */
   @Transactional
-  public TrackEntity markCompleteTrackUpload(Long trackId, String s3Key) {
+  public void markEncoding(Long trackId) {
+    TrackEntity track = trackRepository.findById(trackId).orElseThrow(TrackService::trackNotFound);
+    if (track.getTrackStatus() != TrackStatus.DRAFT) {
+      throw new IllegalStateException(
+          "Track " + trackId + " is " + track.getTrackStatus() + ", expected DRAFT");
+    }
+    track.setTrackStatus(TrackStatus.ENCODING);
+  }
+
+  /** The worker finished: the track is playable from {@code streamKey}. */
+  @Transactional
+  public TrackEntity markCompleteTrackUpload(Long trackId, String streamKey) {
     TrackEntity trackEntity =
         trackRepository
-            .findByIdWithStore(trackId)
+            .findById(trackId)
             .orElseThrow(
                 () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
     trackEntity.setTrackStatus(TrackStatus.READY);
-    trackEntity.getStore().setS3Key(s3Key);
+    trackEntity.setStreamKey(streamKey);
     trackEntity.setFailureReason(null);
     return trackRepository.save(trackEntity);
   }
@@ -188,33 +218,20 @@ public class TrackService {
     return trackEntity;
   }
 
-  public TrackEntity getTrackWithStore(Long trackId) {
-    return trackRepository
-        .findByIdWithStore(trackId)
-        .orElseThrow(() -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No tracks found."));
-  }
-
   @Transactional
   public List<TrackUserEntity> updateFeaturesForTrack(
-      TrackEntity track, List<UserInfoEntity> featuresInfo, Long ownerId) {
+      TrackEntity track, List<Long> userIds, Long ownerId) {
 
     track.getFeatures().clear();
     trackRepository.flush(); // gotta force this or it will raise NonUniqueObjectException
 
     List<TrackUserEntity> features =
-        featuresInfo.stream()
-            .map(user ->
-                new TrackUserEntity()
-                    .setKey(
-                        new TrackUserKey()
-                            .setTrackId(track.getTrackId())
-                            .setUserId(user.getUserId()))
-                    .setTrack(track)
-                    .setRole(
-                        Objects.equals(user.getUserId(), ownerId)
-                            ? TrackRole.OWNER
-                            : TrackRole.FEATURE)
-                    .setUserInfo(user))
+        userIds.stream()
+            .map(userId ->
+                TrackUserEntity.of(
+                    track,
+                    userId,
+                    Objects.equals(userId, ownerId) ? TrackRole.OWNER : TrackRole.FEATURE))
             .toList();
 
     track.getFeatures().addAll(features);
@@ -252,7 +269,7 @@ public class TrackService {
     return reason.substring(0, MAX_FAILURE_REASON_LENGTH);
   }
 
-  private static UserInfoEntity ownerOf(TrackEntity track) {
+  private static Long ownerOf(TrackEntity track) {
     return TrackOwners.ownerOf(track.getFeatures())
         .orElseThrow(
             () -> new IllegalStateException("Track " + track.getTrackId() + " has no owner"));

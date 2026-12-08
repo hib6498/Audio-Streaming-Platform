@@ -7,12 +7,14 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.Test;
 
 class PlaylistResponseMapperTest {
 
   private static final Instant CREATED = Instant.parse("2026-12-01T10:15:30Z");
+
+  private static final UserRef ADA = new UserRef(7L, "Ada", "/api/v1/users/7/avatar");
 
   private final PlaylistResponseMapper mapper = new PlaylistResponseMapper(new ApiPaths("/api/v1"));
 
@@ -22,12 +24,12 @@ class PlaylistResponseMapperTest {
         .setTitle("Road trip")
         .setDescription("Long drives")
         .setCreatedAt(Timestamp.from(CREATED))
-        .setUserInfo(new UserInfoEntity().setUserId(7L).setUsername("ada77").setDisplayName("Ada"));
+        .setOwnerId(7L);
   }
 
   @Test
   void every_field_of_the_contracts_playlist_is_filled() {
-    PlaylistResponse response = mapper.toResponse(playlist());
+    PlaylistResponse response = mapper.toResponse(playlist(), ADA);
 
     assertThat(response.playlistId()).isEqualTo(5L);
     assertThat(response.title()).isEqualTo("Road trip");
@@ -40,18 +42,15 @@ class PlaylistResponseMapperTest {
   }
 
   @Test
-  void the_owners_username_is_never_part_of_the_response() {
-    assertThat(mapper.toResponse(playlist()).owner().toString()).doesNotContain("ada77");
-  }
-
-  @Test
   void a_playlist_without_a_description_has_a_null_one() {
-    assertThat(mapper.toResponse(playlist().setDescription(null)).description()).isNull();
+    assertThat(mapper.toResponse(playlist().setDescription(null), ADA).description()).isNull();
   }
 
   @Test
   void a_playlist_without_an_owner_is_a_bug_not_a_response() {
-    assertThatThrownBy(() -> mapper.toResponse(playlist().setUserInfo(null)))
+    assertThatThrownBy(() -> mapper.toResponse(playlist().setOwnerId(null), ADA))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> mapper.toResponse(playlist(), null))
         .isInstanceOf(IllegalStateException.class);
   }
 }

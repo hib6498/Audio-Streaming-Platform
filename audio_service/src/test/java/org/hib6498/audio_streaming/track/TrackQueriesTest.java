@@ -119,7 +119,7 @@ class TrackQueriesTest {
   }
 
   @Test
-  void the_artists_of_a_whole_page_load_in_one_query_with_their_user_rows() {
+  void the_artists_of_a_whole_page_load_in_one_query() {
     UserInfoEntity ada = user(7, "Ada");
     UserInfoEntity bo = user(9, "Bo");
     UserInfoEntity cy = user(12, "Cy");
@@ -133,15 +133,83 @@ class TrackQueriesTest {
 
     assertThat(rows)
         .extracting(
-            row -> row.getTrack().getTrackId(),
-            row -> row.getUserInfo().getUserId(),
-            row -> row.getUserInfo().getDisplayName(),
-            TrackUserEntity::getRole)
+            row -> row.getKey().getTrackId(), TrackUserEntity::userId, TrackUserEntity::getRole)
         .containsExactlyInAnyOrder(
-            Tuple.tuple(first.getTrackId(), 7L, "Ada", TrackRole.OWNER),
-            Tuple.tuple(first.getTrackId(), 9L, "Bo", TrackRole.FEATURE),
-            Tuple.tuple(first.getTrackId(), 12L, "Cy", TrackRole.FEATURE),
-            Tuple.tuple(second.getTrackId(), 9L, "Bo", TrackRole.OWNER));
+            Tuple.tuple(first.getTrackId(), 7L, TrackRole.OWNER),
+            Tuple.tuple(first.getTrackId(), 9L, TrackRole.FEATURE),
+            Tuple.tuple(first.getTrackId(), 12L, TrackRole.FEATURE),
+            Tuple.tuple(second.getTrackId(), 9L, TrackRole.OWNER));
+  }
+
+  @Test
+  void ownership_is_asked_by_track_user_and_role() {
+    UserInfoEntity ada = user(7, "Ada");
+    UserInfoEntity bo = user(9, "Bo");
+    TrackEntity track = track("t", TrackStatus.READY, ada, "2026-12-01T09:00:00Z", bo);
+    em.flush();
+    em.clear();
+
+    assertThat(
+            trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
+                track.getTrackId(), 7L, TrackRole.OWNER))
+        .isTrue();
+    assertThat(
+            trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
+                track.getTrackId(), 9L, TrackRole.OWNER))
+        .isFalse();
+    assertThat(
+            trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
+                track.getTrackId(), 9L, TrackRole.FEATURE))
+        .isTrue();
+  }
+
+  // ---------------------------------------------------------------- the tracks of one artist
+
+  @Test
+  void an_artists_tracks_include_features_exclude_unready_and_come_newest_first() {
+    UserInfoEntity ada = user(7, "Ada");
+    UserInfoEntity bo = user(9, "Bo");
+    track("Ada's old one", TrackStatus.READY, ada, "2026-12-01T09:00:00Z");
+    track("Bo's, Ada featured", TrackStatus.READY, bo, "2026-12-01T10:00:00Z", ada);
+    track("Ada's, still encoding", TrackStatus.ENCODING, ada, "2026-12-01T11:00:00Z");
+    track("Bo's own", TrackStatus.READY, bo, "2026-12-01T12:00:00Z");
+    em.flush();
+    em.clear();
+
+    Page<TrackEntity> result =
+        trackRepository.findByArtistWithStatus(7L, TrackStatus.READY, page(0, 10));
+
+    assertThat(result.getContent())
+        .extracting(TrackEntity::getTitle)
+        .containsExactly("Bo's, Ada featured", "Ada's old one");
+    assertThat(result.getTotalElements()).isEqualTo(2);
+  }
+
+  @Test
+  void a_user_with_no_tracks_gets_an_empty_page() {
+    user(7, "Ada");
+    em.flush();
+
+    Page<TrackEntity> result =
+        trackRepository.findByArtistWithStatus(7L, TrackStatus.READY, page(0, 10));
+
+    assertThat(result.getContent()).isEmpty();
+    assertThat(result.getTotalElements()).isZero();
+  }
+
+  @Test
+  void a_track_is_found_with_its_artists_and_a_stream_key_round_trips() {
+    UserInfoEntity ada = user(7, "Ada");
+    TrackEntity track = track("t", TrackStatus.READY, ada, "2026-12-01T09:00:00Z");
+    track.setStreamKey("tracks/" + track.getTrackId() + "/audio.ogg");
+    em.flush();
+    em.clear();
+
+    TrackEntity found = trackRepository.findByIdWithFeatures(track.getTrackId()).orElseThrow();
+
+    assertThat(found.getStreamKey()).isEqualTo("tracks/" + track.getTrackId() + "/audio.ogg");
+    assertThat(found.getFeatures()).hasSize(1);
+    assertThat(found.getFeatures().get(0).userId()).isEqualTo(7L);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -171,11 +239,6 @@ class TrackQueriesTest {
   }
 
   private void link(TrackEntity track, UserInfoEntity user, TrackRole role) {
-    em.persist(
-        new TrackUserEntity()
-            .setKey(new TrackUserKey().setTrackId(track.getTrackId()).setUserId(user.getUserId()))
-            .setTrack(track)
-            .setUserInfo(user)
-            .setRole(role));
+    em.persist(TrackUserEntity.of(track, user.getUserId(), role));
   }
 }

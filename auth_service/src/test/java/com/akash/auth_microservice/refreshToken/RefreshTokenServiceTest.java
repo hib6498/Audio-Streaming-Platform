@@ -13,7 +13,6 @@ import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
-import com.akash.auth_microservice.user.User;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,7 +33,7 @@ class RefreshTokenServiceTest {
   @Mock RefreshTokenRepository repository;
 
   RefreshTokenService service;
-  final User user = new User().setUserId(7L);
+  final Long userId = 7L;
 
   @BeforeEach
   void setUp() {
@@ -52,15 +51,15 @@ class RefreshTokenServiceTest {
 
   @Test
   void a_new_token_lives_for_the_configured_number_of_days_not_minutes() {
-    IssuedRefreshToken issued = service.issue(user);
+    IssuedRefreshToken issued = service.issue(userId);
 
     assertThat(issued.expiresAt()).isEqualTo(NOW.plusSeconds(7L * 24 * 3600));
   }
 
   @Test
   void the_token_is_random_and_only_its_hash_is_stored() {
-    IssuedRefreshToken first = service.issue(user);
-    IssuedRefreshToken second = service.issue(user);
+    IssuedRefreshToken first = service.issue(userId);
+    IssuedRefreshToken second = service.issue(userId);
 
     ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
     verify(repository, times(2)).save(saved.capture());
@@ -69,7 +68,7 @@ class RefreshTokenServiceTest {
     assertThat(stored.getTokenHash()).isEqualTo(RefreshTokenService.hash(first.token()));
     assertThat(stored.getTokenHash()).isNotEqualTo(first.token()).hasSize(64);
     assertThat(stored.isRevoked()).isFalse();
-    assertThat(stored.getUser()).isSameAs(user);
+    assertThat(stored.getUserId()).isEqualTo(7L);
     assertThat(stored.getExpiresAt()).isEqualTo(Timestamp.from(first.expiresAt()));
   }
 
@@ -77,12 +76,12 @@ class RefreshTokenServiceTest {
   void rotating_uses_the_old_token_up_and_issues_a_different_one_for_the_same_user() {
     String hash = RefreshTokenService.hash("old-token");
     when(repository.findById(hash))
-        .thenReturn(Optional.of(new RefreshToken().setTokenHash(hash).setUser(user)));
+        .thenReturn(Optional.of(new RefreshToken().setTokenHash(hash).setUserId(userId)));
     when(repository.consume(hash, Timestamp.from(NOW))).thenReturn(1);
 
     Rotation rotation = service.rotate("old-token");
 
-    assertThat(rotation.user()).isSameAs(user);
+    assertThat(rotation.userId()).isEqualTo(7L);
     assertThat(rotation.token().token()).isNotEqualTo("old-token");
     verify(repository).consume(hash, Timestamp.from(NOW));
   }
@@ -91,7 +90,7 @@ class RefreshTokenServiceTest {
   void a_token_that_was_already_used_or_has_expired_is_refused_and_nothing_new_is_issued() {
     String hash = RefreshTokenService.hash("used-token");
     when(repository.findById(hash))
-        .thenReturn(Optional.of(new RefreshToken().setTokenHash(hash).setUser(user)));
+        .thenReturn(Optional.of(new RefreshToken().setTokenHash(hash).setUserId(userId)));
     when(repository.consume(hash, Timestamp.from(NOW))).thenReturn(0);
 
     ApiException e = failure(() -> service.rotate("used-token"));

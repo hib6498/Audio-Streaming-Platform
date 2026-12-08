@@ -6,11 +6,9 @@ import static org.mockito.Mockito.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.hib6498.audio_streaming.playlist.PlaylistService;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
@@ -37,13 +36,15 @@ class TrackServiceDeleteTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock PlaylistService playlistService;
+  @Mock TrackUserService trackUserService;
+  @Mock ApplicationEventPublisher events;
 
   TrackService service;
 
   @BeforeEach
   void setUp() {
-    service = new TrackService(trackRepository, objectStorage, userService, playlistService);
+    service =
+        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
   }
 
   @AfterEach
@@ -54,13 +55,13 @@ class TrackServiceDeleteTest {
   }
 
   @Test
-  void the_owner_deletes_the_track_its_playlist_entries_both_audio_objects_and_the_artwork() {
+  void the_owner_deletes_the_track_tells_the_other_modules_and_removes_both_audio_objects_and_the_artwork() {
     TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
-    verify(playlistService).deleteTrackInstances(track);
+    verify(events).publishEvent(new TrackDeleted(TRACK_ID));
     verify(trackRepository).delete(track);
     verify(objectStorage).delete(UPLOAD);
     verify(objectStorage).delete(STREAM);
@@ -86,8 +87,8 @@ class TrackServiceDeleteTest {
 
     service.deleteTrack(TRACK_ID, OWNER_ID);
 
-    InOrder order = inOrder(playlistService, trackRepository, objectStorage);
-    order.verify(playlistService).deleteTrackInstances(track);
+    InOrder order = inOrder(events, trackRepository, objectStorage);
+    order.verify(events).publishEvent(new TrackDeleted(TRACK_ID));
     order.verify(trackRepository).delete(track);
     order.verify(objectStorage, times(3)).delete(any());
   }
@@ -145,12 +146,7 @@ class TrackServiceDeleteTest {
             .setTitle("t")
             .setTrackStatus(TrackStatus.ENCODING)
             .setCoverArtKey(artwork);
-    TrackUserEntity ownerRow =
-        new TrackUserEntity()
-            .setKey(new TrackUserKey().setTrackId(TRACK_ID).setUserId(OWNER_ID))
-            .setTrack(track)
-            .setUserInfo(new UserInfoEntity().setUserId(OWNER_ID).setDisplayName("Ada"))
-            .setRole(TrackRole.OWNER);
+    TrackUserEntity ownerRow = TrackUserEntity.of(track, OWNER_ID, TrackRole.OWNER);
     track.setFeatures(new ArrayList<>(List.of(ownerRow)));
     return track;
   }

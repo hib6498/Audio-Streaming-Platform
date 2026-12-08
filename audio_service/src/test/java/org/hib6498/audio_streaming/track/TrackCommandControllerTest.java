@@ -22,6 +22,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiException;
@@ -32,7 +33,10 @@ import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
+import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.user.UserRef;
+import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,7 +65,8 @@ class TrackCommandControllerTest {
 
   private final TrackService trackService = mock(TrackService.class);
   private final TrackArtworkService artworkService = mock(TrackArtworkService.class);
-  private final UserInfoEntity caller = new UserInfoEntity().setUserId(7L).setDisplayName("Ada");
+  private final UserService userService = mock(UserService.class);
+  private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
 
@@ -71,10 +76,22 @@ class TrackCommandControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
     ObjectMapper mapper = builder.build();
 
+    when(userService.refs(any()))
+        .thenReturn(
+            Map.of(
+                7L, new UserRef(7L, "Ada", "/api/v1/users/7/avatar"),
+                9L, new UserRef(9L, "Bo", "/api/v1/users/9/avatar")));
+    TrackQueryService queryService =
+        new TrackQueryService(
+            mock(TrackRepository.class),
+            mock(TrackUserRepository.class),
+            mock(ObjectStorage.class),
+            new TrackResponseMapper(new ApiPaths("/api/v1")),
+            userService);
+
     mvc =
         MockMvcBuilders.standaloneSetup(
-                new TrackCommandController(
-                    trackService, artworkService, new TrackResponseMapper(new ApiPaths("/api/v1"))))
+                new TrackCommandController(trackService, artworkService, queryService))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(
@@ -319,12 +336,8 @@ class TrackCommandControllerTest {
     track.setFeatures(
         new ArrayList<>(
             List.of(
-                new TrackUserEntity()
-                    .setUserInfo(new UserInfoEntity().setUserId(7L).setDisplayName("Ada"))
-                    .setRole(TrackRole.OWNER),
-                new TrackUserEntity()
-                    .setUserInfo(new UserInfoEntity().setUserId(9L).setDisplayName("Bo"))
-                    .setRole(TrackRole.FEATURE))));
+                TrackUserEntity.of(track, 7L, TrackRole.OWNER),
+                TrackUserEntity.of(track, 9L, TrackRole.FEATURE))));
     return track;
   }
 }

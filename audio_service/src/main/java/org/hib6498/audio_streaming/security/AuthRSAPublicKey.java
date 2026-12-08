@@ -1,4 +1,4 @@
-package org.hib6498.audio_streaming.utils;
+package org.hib6498.audio_streaming.security;
 
 import java.security.interfaces.RSAPublicKey;
 import org.springframework.boot.context.properties.ConfigurationProperties;

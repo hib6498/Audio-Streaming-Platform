@@ -1,7 +1,6 @@
 package org.hib6498.audio_streaming.upload;
 
 import java.time.Instant;
-import org.hib6498.audio_streaming.store.UploadStatus;
 
 /** What the API reports about an upload. */
 public enum UploadState {

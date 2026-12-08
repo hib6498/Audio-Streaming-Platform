@@ -27,7 +27,8 @@ import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.track.TrackStatus;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
+import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +55,7 @@ class UploadControllerTest {
 
   private final UploadService uploadService = mock(UploadService.class);
   private final UserService userService = mock(UserService.class);
-  private final UserInfoEntity caller = new UserInfoEntity().setUserId(7L).setDisplayName("Ada");
+  private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
 
@@ -77,7 +78,7 @@ class UploadControllerTest {
 
     SecurityContextHolder.getContext()
         .setAuthentication(new UsernamePasswordAuthenticationToken(caller, "", List.of()));
-    when(userService.populateUserInfoObject(caller)).thenReturn(caller);
+    when(userService.ensureKnown(7L)).thenReturn(new UserRef(7L, "Ada", "/api/v1/users/7/avatar"));
   }
 
   @AfterEach
@@ -89,7 +90,7 @@ class UploadControllerTest {
 
   @Test
   void starting_an_upload_is_201_with_a_location_and_the_signing_details() throws Exception {
-    when(uploadService.start(eq(caller), any()))
+    when(uploadService.start(eq(7L), any()))
         .thenReturn(
             new CreateUploadResponse(
                 100L,
@@ -122,7 +123,7 @@ class UploadControllerTest {
   @Test
   void the_title_is_trimmed_and_the_content_type_lowercased_before_the_service_sees_them()
       throws Exception {
-    when(uploadService.start(eq(caller), any()))
+    when(uploadService.start(eq(7L), any()))
         .thenReturn(new CreateUploadResponse(100L, 42L, "u", "PUT", Map.of(), EXPIRES));
 
     mvc.perform(
@@ -135,7 +136,7 @@ class UploadControllerTest {
         .andExpect(status().isCreated());
 
     ArgumentCaptor<CreateUploadRequest> captor = ArgumentCaptor.forClass(CreateUploadRequest.class);
-    verify(uploadService).start(eq(caller), captor.capture());
+    verify(uploadService).start(eq(7L), captor.capture());
     assertThat(captor.getValue().title()).isEqualTo("Night Drive");
     assertThat(captor.getValue().contentType()).isEqualTo("audio/mpeg");
     assertThat(captor.getValue().sizeBytes()).isEqualTo(10L);
@@ -214,7 +215,7 @@ class UploadControllerTest {
 
   @Test
   void a_limit_violation_found_by_the_service_is_422_in_the_same_shape() throws Exception {
-    when(uploadService.start(eq(caller), any()))
+    when(uploadService.start(eq(7L), any()))
         .thenThrow(
             new ValidationFailedException(
                 List.of(new FieldIssue("contentType", "must be one of: audio/mpeg"))));

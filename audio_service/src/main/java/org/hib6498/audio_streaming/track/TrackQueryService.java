@@ -2,8 +2,13 @@ package org.hib6498.audio_streaming.track;
 
 import java.time.Duration;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
@@ -15,6 +20,8 @@ import org.hib6498.audio_streaming.store.SignedUrl;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
+import org.hib6498.audio_streaming.user.UserRef;
+import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -35,16 +42,19 @@ public class TrackQueryService {
   private final TrackUserRepository trackUserRepository;
   private final ObjectStorage objectStorage;
   private final TrackResponseMapper mapper;
+  private final UserService userService;
 
   public TrackQueryService(
       TrackRepository trackRepository,
       TrackUserRepository trackUserRepository,
       ObjectStorage objectStorage,
-      TrackResponseMapper mapper) {
+      TrackResponseMapper mapper,
+      UserService userService) {
     this.trackRepository = trackRepository;
     this.trackUserRepository = trackUserRepository;
     this.objectStorage = objectStorage;
     this.mapper = mapper;
+    this.userService = userService;
   }
 
   public PageResponse<TrackResponse> listReady(PageParams params) {
@@ -71,10 +81,35 @@ public class TrackQueryService {
     return toPage(page, callerId);
   }
 
+  /**
+   * A page of tracks that another module has already selected and ordered, by id. The page keeps
+   * its order, its numbers and its total; an id with no track (deleted meanwhile) is skipped.
+   */
+  public PageResponse<TrackResponse> byIds(Page<Long> ids, Long callerId) {
+    Map<Long, TrackEntity> found =
+        trackRepository.findAllById(ids.getContent()).stream()
+            .collect(Collectors.toMap(TrackEntity::getTrackId, Function.identity()));
+    List<TrackEntity> tracks =
+        ids.getContent().stream().map(found::get).filter(Objects::nonNull).toList();
+    Map<Long, TrackResponse> responses = respond(tracks, callerId);
+    return new PageResponse<>(
+        tracks.stream().map(track -> responses.get(track.getTrackId())).toList(),
+        ids.getNumber(),
+        ids.getSize(),
+        ids.getTotalElements(),
+        ids.getTotalPages());
+  }
+
   /** {@code callerId} is null for an anonymous caller. */
   public TrackResponse get(Long trackId, Long callerId) {
-    TrackEntity track = findVisible(trackId, callerId);
-    return mapper.toResponse(track, track.getFeatures(), callerId);
+    return toResponse(findVisible(trackId, callerId), callerId);
+  }
+
+  /** One track as a response, with its artists looked up in the user module. */
+  public TrackResponse toResponse(TrackEntity track, Long callerId) {
+    List<TrackUserEntity> features = track.getFeatures();
+    Map<Long, UserRef> users = userService.refs(TrackOwners.userIds(features));
+    return mapper.toResponse(track, features, users, callerId);
   }
 
   public StreamUrlResponse streamUrl(Long trackId, Long callerId) {
@@ -82,13 +117,23 @@ public class TrackQueryService {
     if (track.getTrackStatus() != TrackStatus.READY) {
       throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
     }
+    if (track.getStreamKey() == null) {
+      throw new IllegalStateException("Track " + trackId + " is READY but has no stream key");
+    }
     SignedUrl signed =
-        objectStorage.createDownloadUrl(
-            StorageKey.tracks(track.getStore().getS3Key()), STREAM_URL_VALIDITY);
+        objectStorage.createDownloadUrl(StorageKey.tracks(track.getStreamKey()), STREAM_URL_VALIDITY);
     return new StreamUrlResponse(signed.url().toString(), signed.expiresAt());
   }
 
-  public TrackEntity findVisible(Long trackId, Long callerId) {
+  /**
+   * The status of a track this caller may see. For other modules that only need to ask "may this
+   * caller use this track, and is it ready?" without being handed the entity.
+   */
+  public TrackStatus requireVisible(Long trackId, Long callerId) {
+    return findVisible(trackId, callerId).getTrackStatus();
+  }
+
+  TrackEntity findVisible(Long trackId, Long callerId) {
     TrackEntity track =
         trackRepository.findByIdWithFeatures(trackId).orElseThrow(TrackQueryService::notFound);
     // Until it is READY a track answers exactly like a missing one for everyone but its owner.
@@ -99,14 +144,25 @@ public class TrackQueryService {
     return track;
   }
 
-  /** Turns a page of tracks into responses, loading the page's artists in one query. */
-  public PageResponse<TrackResponse> toPage(Page<TrackEntity> page, Long callerId) {
-    Map<Long, List<TrackUserEntity>> featuresByTrack = featuresOf(page.getContent());
-    return PageResponse.from(
-        page,
-        track ->
-            mapper.toResponse(
-                track, featuresByTrack.getOrDefault(track.getTrackId(), List.of()), callerId));
+  /** Turns a page of tracks into responses, loading the page's artists in two queries in all. */
+  private PageResponse<TrackResponse> toPage(Page<TrackEntity> page, Long callerId) {
+    Map<Long, TrackResponse> responses = respond(page.getContent(), callerId);
+    return PageResponse.from(page, track -> responses.get(track.getTrackId()));
+  }
+
+  private Map<Long, TrackResponse> respond(List<TrackEntity> tracks, Long callerId) {
+    Map<Long, List<TrackUserEntity>> featuresByTrack = featuresOf(tracks);
+    Set<Long> userIds = new HashSet<>();
+    featuresByTrack.values().forEach(features -> userIds.addAll(TrackOwners.userIds(features)));
+    Map<Long, UserRef> users = userService.refs(userIds);
+
+    Map<Long, TrackResponse> responses = new HashMap<>();
+    for (TrackEntity track : tracks) {
+      List<TrackUserEntity> features =
+          featuresByTrack.getOrDefault(track.getTrackId(), List.of());
+      responses.put(track.getTrackId(), mapper.toResponse(track, features, users, callerId));
+    }
+    return responses;
   }
 
   /** One query for the whole page, instead of one per track. */
@@ -114,7 +170,7 @@ public class TrackQueryService {
     if (tracks.isEmpty()) return Map.of();
     List<Long> ids = tracks.stream().map(TrackEntity::getTrackId).toList();
     return trackUserRepository.findByTrackIds(ids).stream()
-        .collect(Collectors.groupingBy(feature -> feature.getTrack().getTrackId()));
+        .collect(Collectors.groupingBy(feature -> feature.getKey().getTrackId()));
   }
 
   private static NotFoundException notFound() {

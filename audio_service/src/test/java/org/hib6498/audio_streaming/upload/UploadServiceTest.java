@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
@@ -27,17 +29,10 @@ import org.hib6498.audio_streaming.store.ObjectInfo;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
-import org.hib6498.audio_streaming.store.StorageStatusEntity;
-import org.hib6498.audio_streaming.store.StorageStatusRepository;
-import org.hib6498.audio_streaming.store.UploadStatus;
 import org.hib6498.audio_streaming.store.UploadTicket;
-import org.hib6498.audio_streaming.track.TrackEntity;
-import org.hib6498.audio_streaming.track.TrackEventProducer;
 import org.hib6498.audio_streaming.track.TrackService;
 import org.hib6498.audio_streaming.track.TrackStatus;
-import org.hib6498.audio_streaming.track.TrackUserService;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,33 +60,43 @@ class UploadServiceTest {
   private static final long OTHER_ID = 8L;
 
   @Mock TrackService trackService;
-  @Mock TrackUserService trackUserService;
   @Mock ObjectStorage objectStorage;
   @Mock StorageStatusRepository storageStatusRepository;
   @Mock TrackEventProducer trackEventProducer;
 
   UploadService service;
 
+  /** What the catalog would say about the track: a draft until the upload is completed. */
+  AtomicReference<TrackStatus> trackStatus;
+
   @BeforeEach
   void setUp() {
     service =
         new UploadService(
             trackService,
-            trackUserService,
             objectStorage,
             storageStatusRepository,
             trackEventProducer,
             LIMITS,
             CLOCK);
+
+    trackStatus = new AtomicReference<>(TrackStatus.DRAFT);
+    lenient().when(trackService.statusOf(TRACK_ID)).thenAnswer(call -> trackStatus.get());
+    lenient()
+        .doAnswer(
+            call -> {
+              trackStatus.set(TrackStatus.ENCODING);
+              return null;
+            })
+        .when(trackService)
+        .markEncoding(TRACK_ID);
   }
 
   // ---------------------------------------------------------------- starting an upload
 
   @Test
   void starting_creates_an_owned_draft_and_signs_the_declared_type_and_size() throws Exception {
-    UserInfoEntity owner = user(OWNER_ID);
-    TrackEntity track = new TrackEntity().setTrackId(TRACK_ID).setTitle("Night Drive");
-    when(trackService.initializeTrackInfo("Night Drive")).thenReturn(track);
+    when(trackService.createDraft("Night Drive", OWNER_ID)).thenReturn(TRACK_ID);
     when(objectStorage.createUploadTicket(
             StorageKey.tracks("uploads/42/source"), "audio/mpeg", 800_000L, Duration.ofMinutes(20)))
         .thenReturn(ticket("http://localhost:3900/music-store/signed", "audio/mpeg"));
@@ -99,9 +104,8 @@ class UploadServiceTest {
         .thenAnswer(call -> ((StorageStatusEntity) call.getArgument(0)).setId(UPLOAD_ID));
 
     CreateUploadResponse response =
-        service.start(owner, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L));
+        service.start(OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L));
 
-    verify(trackUserService).saveFeaturesForTrack(track, List.of(owner), OWNER_ID);
     assertThat(response.uploadId()).isEqualTo(UPLOAD_ID);
     assertThat(response.trackId()).isEqualTo(TRACK_ID);
     assertThat(response.uploadUrl()).isEqualTo("http://localhost:3900/music-store/signed");
@@ -112,14 +116,13 @@ class UploadServiceTest {
 
   @Test
   void starting_records_what_was_declared_so_completing_can_check_it() throws Exception {
-    TrackEntity track = new TrackEntity().setTrackId(TRACK_ID).setTitle("Night Drive");
-    when(trackService.initializeTrackInfo("Night Drive")).thenReturn(track);
+    when(trackService.createDraft("Night Drive", OWNER_ID)).thenReturn(TRACK_ID);
     when(objectStorage.createUploadTicket(any(), any(), anyLong(), any()))
         .thenReturn(ticket("http://localhost:3900/signed", "audio/mpeg"));
     when(storageStatusRepository.save(any(StorageStatusEntity.class)))
         .thenAnswer(call -> ((StorageStatusEntity) call.getArgument(0)).setId(UPLOAD_ID));
 
-    service.start(user(OWNER_ID), new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L));
+    service.start(OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L));
 
     ArgumentCaptor<StorageStatusEntity> saved = ArgumentCaptor.forClass(StorageStatusEntity.class);
     verify(storageStatusRepository).save(saved.capture());
@@ -129,13 +132,12 @@ class UploadServiceTest {
     assertThat(row.getSizeBytes()).isEqualTo(800_000L);
     assertThat(row.getStatus()).isEqualTo(UploadStatus.PENDING);
     assertThat(row.getExpiresAt().toInstant()).isEqualTo(NOW.plusSeconds(1200));
-    assertThat(track.getStore()).isSameAs(row);
+    assertThat(row.getTrackId()).isEqualTo(TRACK_ID);
   }
 
   @Test
   void a_file_of_exactly_the_maximum_size_is_accepted() throws Exception {
-    TrackEntity track = new TrackEntity().setTrackId(TRACK_ID);
-    when(trackService.initializeTrackInfo("t")).thenReturn(track);
+    when(trackService.createDraft("t", OWNER_ID)).thenReturn(TRACK_ID);
     when(objectStorage.createUploadTicket(
             StorageKey.tracks("uploads/42/source"), "audio/ogg", 1_000_000L, Duration.ofMinutes(20)))
         .thenReturn(ticket("http://localhost:3900/signed", "audio/ogg"));
@@ -143,7 +145,7 @@ class UploadServiceTest {
         .thenAnswer(call -> ((StorageStatusEntity) call.getArgument(0)).setId(UPLOAD_ID));
 
     CreateUploadResponse response =
-        service.start(user(OWNER_ID), new CreateUploadRequest("t", "audio/ogg", 1_000_000L));
+        service.start(OWNER_ID, new CreateUploadRequest("t", "audio/ogg", 1_000_000L));
 
     assertThat(response.uploadId()).isEqualTo(UPLOAD_ID);
   }
@@ -152,7 +154,7 @@ class UploadServiceTest {
   void a_content_type_that_is_not_allowed_creates_nothing() {
     var request = new CreateUploadRequest("t", "video/mp4", 100L);
 
-    assertThatThrownBy(() -> service.start(user(OWNER_ID), request))
+    assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
             ValidationFailedException.class,
             e ->
@@ -160,14 +162,14 @@ class UploadServiceTest {
                     .extracting(FieldIssue::field)
                     .containsExactly("contentType"));
 
-    verifyNoInteractions(trackService, trackUserService, objectStorage);
+    verifyNoInteractions(trackService, objectStorage);
   }
 
   @Test
   void a_file_over_the_limit_creates_nothing() {
     var request = new CreateUploadRequest("t", "audio/mpeg", 1_000_001L);
 
-    assertThatThrownBy(() -> service.start(user(OWNER_ID), request))
+    assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
             ValidationFailedException.class,
             e ->
@@ -175,14 +177,14 @@ class UploadServiceTest {
                     .extracting(FieldIssue::field)
                     .containsExactly("sizeBytes"));
 
-    verifyNoInteractions(trackService, trackUserService, objectStorage);
+    verifyNoInteractions(trackService, objectStorage);
   }
 
   @Test
   void both_problems_are_reported_together() {
     var request = new CreateUploadRequest("t", "video/mp4", 5_000_000L);
 
-    assertThatThrownBy(() -> service.start(user(OWNER_ID), request))
+    assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
             ValidationFailedException.class,
             e ->
@@ -197,7 +199,7 @@ class UploadServiceTest {
   void the_first_completion_moves_the_track_to_encoding_and_sends_one_job() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
     whenObjectIsInStorage(1000);
 
     CompleteUploadResponse response = service.complete(UPLOAD_ID, OWNER_ID);
@@ -217,7 +219,7 @@ class UploadServiceTest {
   void completing_twice_sends_exactly_one_job() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
     whenObjectIsInStorage(1000);
 
     CompleteUploadResponse first = service.complete(UPLOAD_ID, OWNER_ID);
@@ -233,7 +235,7 @@ class UploadServiceTest {
   void completing_without_the_file_in_storage_is_409_and_changes_nothing() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
     when(objectStorage.stat(StorageKey.tracks("uploads/42/source"))).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
@@ -242,7 +244,7 @@ class UploadServiceTest {
             e -> assertThat(e.getCode()).isEqualTo(ErrorCode.UPLOAD_OBJECT_MISSING));
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
-    assertThat(upload.getTrack().getTrackStatus()).isEqualTo(TrackStatus.DRAFT);
+    assertThat(trackStatus.get()).isEqualTo(TrackStatus.DRAFT);
     verifyNoInteractions(trackEventProducer);
   }
 
@@ -250,7 +252,7 @@ class UploadServiceTest {
   void completing_with_a_file_of_the_wrong_size_is_409_and_changes_nothing() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
     whenObjectIsInStorage(999);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
@@ -266,7 +268,7 @@ class UploadServiceTest {
   void after_a_409_the_client_can_finish_the_upload_and_complete_again() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
     when(objectStorage.stat(StorageKey.tracks("uploads/42/source")))
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(new ObjectInfo(1000, "audio/mpeg")));
@@ -282,7 +284,7 @@ class UploadServiceTest {
   void when_storage_cannot_be_asked_the_failure_propagates_and_nothing_changes() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
     when(objectStorage.stat(any())).thenThrow(new StorageException("storage down"));
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
@@ -296,9 +298,9 @@ class UploadServiceTest {
   void a_repeat_reports_the_current_track_status_and_sends_nothing() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     upload.setStatus(UploadStatus.COMPLETED);
-    upload.getTrack().setTrackStatus(TrackStatus.READY);
+    trackStatus.set(TrackStatus.READY);
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     CompleteUploadResponse response = service.complete(UPLOAD_ID, OWNER_ID);
 
@@ -310,9 +312,9 @@ class UploadServiceTest {
   void a_repeat_is_still_accepted_after_the_upload_url_expired() {
     StorageStatusEntity upload = pendingUpload(NOW.minusSeconds(3600));
     upload.setStatus(UploadStatus.COMPLETED);
-    upload.getTrack().setTrackStatus(TrackStatus.ENCODING);
+    trackStatus.set(TrackStatus.ENCODING);
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     CompleteUploadResponse response = service.complete(UPLOAD_ID, OWNER_ID);
 
@@ -324,14 +326,14 @@ class UploadServiceTest {
   void an_upload_that_was_never_completed_and_has_expired_is_409() {
     StorageStatusEntity upload = pendingUpload(NOW.minusSeconds(1));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
         .isInstanceOfSatisfying(
             ApiException.class, e -> assertThat(e.getCode()).isEqualTo(ErrorCode.UPLOAD_EXPIRED));
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
-    assertThat(upload.getTrack().getTrackStatus()).isEqualTo(TrackStatus.DRAFT);
+    assertThat(trackStatus.get()).isEqualTo(TrackStatus.DRAFT);
     verifyNoInteractions(trackEventProducer);
   }
 
@@ -339,7 +341,7 @@ class UploadServiceTest {
   void someone_elses_upload_is_not_found_and_nothing_changes() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OTHER_ID)).thenReturn(false);
+    when(trackService.isOwner(TRACK_ID, OTHER_ID)).thenReturn(false);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OTHER_ID))
         .isInstanceOfSatisfying(
@@ -363,9 +365,9 @@ class UploadServiceTest {
   @Test
   void a_pending_upload_whose_track_is_not_a_draft_is_an_internal_error_not_a_job() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
-    upload.getTrack().setTrackStatus(TrackStatus.ENCODING);
+    trackStatus.set(TrackStatus.ENCODING);
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
         .isInstanceOf(IllegalStateException.class);
@@ -379,7 +381,7 @@ class UploadServiceTest {
   void a_fresh_upload_is_pending_and_its_track_is_a_draft() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findById(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     UploadStatusResponse response = service.get(UPLOAD_ID, OWNER_ID);
 
@@ -394,7 +396,7 @@ class UploadServiceTest {
   void an_upload_never_completed_and_past_its_expiry_is_expired() {
     StorageStatusEntity upload = pendingUpload(NOW.minusSeconds(1));
     when(storageStatusRepository.findById(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     assertThat(service.get(UPLOAD_ID, OWNER_ID).status()).isEqualTo(UploadState.EXPIRED);
   }
@@ -403,9 +405,9 @@ class UploadServiceTest {
   void a_completed_upload_is_completed_even_after_its_expiry() {
     StorageStatusEntity upload = pendingUpload(NOW.minusSeconds(3600));
     upload.setStatus(UploadStatus.COMPLETED);
-    upload.getTrack().setTrackStatus(TrackStatus.READY);
+    trackStatus.set(TrackStatus.READY);
     when(storageStatusRepository.findById(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     UploadStatusResponse response = service.get(UPLOAD_ID, OWNER_ID);
 
@@ -417,7 +419,7 @@ class UploadServiceTest {
   void reading_someone_elses_upload_is_not_found() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
     when(storageStatusRepository.findById(UPLOAD_ID)).thenReturn(Optional.of(upload));
-    when(trackUserService.isOwner(TRACK_ID, OTHER_ID)).thenReturn(false);
+    when(trackService.isOwner(TRACK_ID, OTHER_ID)).thenReturn(false);
 
     assertThatThrownBy(() -> service.get(UPLOAD_ID, OTHER_ID))
         .isInstanceOfSatisfying(
@@ -437,13 +439,7 @@ class UploadServiceTest {
         new URL(url), Map.of("Content-Type", contentType), NOW.plusSeconds(1200));
   }
 
-  private static UserInfoEntity user(long id) {
-    return new UserInfoEntity().setUserId(id).setDisplayName("User " + id);
-  }
-
   private static StorageStatusEntity pendingUpload(Instant expiresAt) {
-    TrackEntity track =
-        new TrackEntity().setTrackId(TRACK_ID).setTitle("t").setTrackStatus(TrackStatus.DRAFT);
     return new StorageStatusEntity()
         .setId(UPLOAD_ID)
         .setS3Key("uploads/42/source")
@@ -451,6 +447,6 @@ class UploadServiceTest {
         .setContentType("audio/mpeg")
         .setSizeBytes(1000L)
         .setExpiresAt(java.sql.Timestamp.from(expiresAt))
-        .setTrack(track);
+        .setTrackId(TRACK_ID);
   }
 }

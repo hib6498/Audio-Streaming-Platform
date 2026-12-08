@@ -16,17 +16,10 @@ import org.hib6498.audio_streaming.store.ObjectInfo;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
-import org.hib6498.audio_streaming.store.StorageStatusEntity;
-import org.hib6498.audio_streaming.store.StorageStatusRepository;
-import org.hib6498.audio_streaming.store.UploadStatus;
 import org.hib6498.audio_streaming.store.UploadTicket;
-import org.hib6498.audio_streaming.track.TrackEntity;
-import org.hib6498.audio_streaming.track.TrackEventProducer;
 import org.hib6498.audio_streaming.track.TrackService;
 import org.hib6498.audio_streaming.track.TrackStatus;
-import org.hib6498.audio_streaming.track.TrackUserService;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +29,6 @@ public class UploadService {
   static final Duration UPLOAD_VALIDITY = Duration.ofMinutes(20);
 
   private final TrackService trackService;
-  private final TrackUserService trackUserService;
   private final ObjectStorage objectStorage;
   private final StorageStatusRepository storageStatusRepository;
   private final TrackEventProducer trackEventProducer;
@@ -45,14 +37,12 @@ public class UploadService {
 
   public UploadService(
       TrackService trackService,
-      TrackUserService trackUserService,
       ObjectStorage objectStorage,
       StorageStatusRepository storageStatusRepository,
       TrackEventProducer trackEventProducer,
       AudioUploadLimits limits,
       Clock clock) {
     this.trackService = trackService;
-    this.trackUserService = trackUserService;
     this.objectStorage = objectStorage;
     this.storageStatusRepository = storageStatusRepository;
     this.trackEventProducer = trackEventProducer;
@@ -62,13 +52,12 @@ public class UploadService {
 
   /** One transaction, so a draft track can never exist without its owner or its upload. */
   @Transactional
-  public CreateUploadResponse start(UserInfoEntity owner, CreateUploadRequest request) {
+  public CreateUploadResponse start(Long ownerId, CreateUploadRequest request) {
     enforceLimits(request);
 
-    TrackEntity track = trackService.initializeTrackInfo(request.title());
-    trackUserService.saveFeaturesForTrack(track, List.of(owner), owner.getUserId());
+    Long trackId = trackService.createDraft(request.title(), ownerId);
 
-    StorageKey key = StorageKeys.uploadObject(track.getTrackId());
+    StorageKey key = StorageKeys.uploadObject(trackId);
     UploadTicket ticket =
         objectStorage.createUploadTicket(
             key, request.contentType(), request.sizeBytes(), UPLOAD_VALIDITY);
@@ -76,16 +65,15 @@ public class UploadService {
         storageStatusRepository.save(
             new StorageStatusEntity()
                 .setStatus(UploadStatus.PENDING)
-                .setTrack(track)
+                .setTrackId(trackId)
                 .setS3Key(key.path())
                 .setContentType(request.contentType())
                 .setSizeBytes(request.sizeBytes())
                 .setExpiresAt(Timestamp.from(ticket.expiresAt())));
-    track.setStore(upload);
 
     return new CreateUploadResponse(
         upload.getId(),
-        track.getTrackId(),
+        trackId,
         ticket.url().toString(),
         "PUT",
         ticket.headers(),
@@ -95,13 +83,12 @@ public class UploadService {
   @Transactional(readOnly = true)
   public UploadStatusResponse get(Long uploadId, Long callerId) {
     StorageStatusEntity upload = ownedBy(storageStatusRepository.findById(uploadId), callerId);
-    TrackEntity track = upload.getTrack();
     Instant expiresAt = upload.getExpiresAt().toInstant();
     return new UploadStatusResponse(
         upload.getId(),
-        track.getTrackId(),
+        upload.getTrackId(),
         UploadState.of(upload.getStatus(), expiresAt, Instant.now(clock)),
-        track.getTrackStatus(),
+        trackService.statusOf(upload.getTrackId()),
         expiresAt);
   }
 
@@ -109,7 +96,7 @@ public class UploadService {
   public CompleteUploadResponse complete(Long uploadId, Long callerId) {
     StorageStatusEntity upload =
         ownedBy(storageStatusRepository.findByIdForUpdate(uploadId), callerId);
-    TrackEntity track = upload.getTrack();
+    Long trackId = upload.getTrackId();
 
     if (upload.getStatus() == UploadStatus.PENDING) {
       Instant expiresAt = upload.getExpiresAt().toInstant();
@@ -117,27 +104,23 @@ public class UploadService {
           == UploadState.EXPIRED) {
         throw new ApiException(ErrorCode.UPLOAD_EXPIRED, ErrorCode.UPLOAD_EXPIRED.defaultDetail());
       }
-      if (track.getTrackStatus() != TrackStatus.DRAFT) {
+
+      TrackStatus trackStatus = trackService.statusOf(trackId);
+      if (trackStatus != TrackStatus.DRAFT) {
         throw new IllegalStateException(
-            "Upload "
-                + upload.getId()
-                + " is pending but track "
-                + track.getTrackId()
-                + " is "
-                + track.getTrackStatus());
+            "Upload " + upload.getId() + " is pending but track " + trackId + " is " + trackStatus);
       }
 
       requireUploadedObject(upload);
 
       upload.setStatus(UploadStatus.COMPLETED);
-      track.setTrackStatus(TrackStatus.ENCODING);
+      trackService.markEncoding(trackId);
       // A broker failure here rolls the change back, so the client can safely call again.
       trackEventProducer.sendTrackProcessEvent(
-          new TrackProcessEvent(
-              track.getTrackId(), upload.getS3Key(), StorageKeys.streamKey(track.getTrackId())));
+          new TrackProcessEvent(trackId, upload.getS3Key(), StorageKeys.streamKey(trackId)));
     }
 
-    return new CompleteUploadResponse(track.getTrackId(), track.getTrackStatus());
+    return new CompleteUploadResponse(trackId, trackService.statusOf(trackId));
   }
 
   /**
@@ -168,9 +151,8 @@ public class UploadService {
 
   private StorageStatusEntity ownedBy(Optional<StorageStatusEntity> found, Long callerId) {
     StorageStatusEntity upload = found.orElseThrow(UploadService::notFound);
-    TrackEntity track = upload.getTrack();
     // Someone else's upload answers exactly like a missing one, so ids cannot be probed.
-    if (track == null || !trackUserService.isOwner(track.getTrackId(), callerId)) {
+    if (!trackService.isOwner(upload.getTrackId(), callerId)) {
       throw notFound();
     }
     return upload;

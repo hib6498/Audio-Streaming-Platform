@@ -113,13 +113,13 @@ public class AuthService {
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(username.strip(), password));
     User user = (User) auth.getPrincipal();
-    return sessionFor(user, refreshTokenService.issue(user));
+    return sessionFor(user.getUserId(), refreshTokenService.issue(user.getUserId()));
   }
 
   /** Uses the refresh token up and starts the next session. */
   public Session refresh(String refreshToken) {
     Rotation rotation = refreshTokenService.rotate(refreshToken);
-    return sessionFor(rotation.user(), rotation.token());
+    return sessionFor(rotation.userId(), rotation.token());
   }
 
   /** Never fails: a token that is not there is already logged out. */
@@ -127,8 +127,8 @@ public class AuthService {
     refreshTokenService.revoke(refreshToken);
   }
 
-  private Session sessionFor(User user, IssuedRefreshToken refreshToken) {
-    AccessToken access = jwtUtils.generateAccessToken(user.getUserId());
+  private Session sessionFor(Long userId, IssuedRefreshToken refreshToken) {
+    AccessToken access = jwtUtils.generateAccessToken(userId);
     return new Session(access.token(), access.expiresAt(), refreshToken);
   }
 

@@ -3,8 +3,11 @@ package org.hib6498.audio_streaming.track;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
 
+/**
+ * One artist of a track. The user is held as an id (inside the key): the user module owns user
+ * rows, and the database keeps the foreign key.
+ */
 @Entity
 @Data
 @Table(name = "track_artists")
@@ -17,12 +20,18 @@ public class TrackUserEntity {
   @JoinColumn(name = "track_id")
   private TrackEntity track;
 
-  @ManyToOne(fetch = FetchType.EAGER)
-  @MapsId(value = "userId")
-  @JoinColumn(name = "user_id")
-  private UserInfoEntity userInfo;
-
   @Enumerated(EnumType.STRING)
   @Column(name = "role", nullable = false)
   private TrackRole role;
+
+  public static TrackUserEntity of(TrackEntity track, Long userId, TrackRole role) {
+    return new TrackUserEntity()
+        .setKey(new TrackUserKey().setTrackId(track.getTrackId()).setUserId(userId))
+        .setTrack(track)
+        .setRole(role);
+  }
+
+  public Long userId() {
+    return key.getUserId();
+  }
 }

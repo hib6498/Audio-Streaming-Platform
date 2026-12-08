@@ -1,5 +1,6 @@
-package org.hib6498.audio_streaming.track;
+package org.hib6498.audio_streaming.upload;
 
+import org.hib6498.audio_streaming.upload.TrackProcessingCompleteEventConsumer;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.track.TrackService;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

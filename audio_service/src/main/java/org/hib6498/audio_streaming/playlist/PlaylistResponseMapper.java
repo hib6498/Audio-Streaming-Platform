@@ -13,15 +13,16 @@ public class PlaylistResponseMapper {
     this.paths = paths;
   }
 
-  public PlaylistResponse toResponse(PlaylistEntity playlist) {
-    if (playlist.getUserInfo() == null) {
+  /** {@code owner} is how to show the playlist's owner, looked up in the user module. */
+  public PlaylistResponse toResponse(PlaylistEntity playlist, UserRef owner) {
+    if (playlist.getOwnerId() == null || owner == null) {
       throw new IllegalStateException("Playlist " + playlist.getPlaylistId() + " has no owner");
     }
     return new PlaylistResponse(
         playlist.getPlaylistId(),
         playlist.getTitle(),
         playlist.getDescription(),
-        UserRef.from(playlist.getUserInfo(), paths),
+        owner,
         playlist.getCreatedAt().toInstant(),
         paths.playlistArtwork(playlist.getPlaylistId()));
   }

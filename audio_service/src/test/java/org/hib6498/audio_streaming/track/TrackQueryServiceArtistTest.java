@@ -3,18 +3,23 @@ package org.hib6498.audio_streaming.track;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.user.UserRef;
+import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,7 +32,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-/** The artist page and the reusable page mapper that playlists share with the track lists. */
+/** The artist page, and that a failure reason never reaches an anonymous reader of a list. */
 @ExtendWith(MockitoExtension.class)
 class TrackQueryServiceArtistTest {
 
@@ -36,6 +41,7 @@ class TrackQueryServiceArtistTest {
   @Mock TrackRepository trackRepository;
   @Mock TrackUserRepository trackUserRepository;
   @Mock ObjectStorage objectStorage;
+  @Mock UserService userService;
 
   TrackQueryService service;
 
@@ -46,7 +52,19 @@ class TrackQueryServiceArtistTest {
             trackRepository,
             trackUserRepository,
             objectStorage,
-            new TrackResponseMapper(new ApiPaths("/api/v1")));
+            new TrackResponseMapper(new ApiPaths("/api/v1")),
+            userService);
+    lenient()
+        .when(userService.refs(any()))
+        .thenAnswer(call -> refsFor(call.getArgument(0)));
+  }
+
+  private static Map<Long, UserRef> refsFor(Collection<Long> ids) {
+    Map<Long, UserRef> refs = new HashMap<>();
+    for (Long id : ids) {
+      refs.put(id, new UserRef(id, "User " + id, "/api/v1/users/" + id + "/avatar"));
+    }
+    return refs;
   }
 
   private static TrackEntity track(long id) {
@@ -58,10 +76,7 @@ class TrackQueryServiceArtistTest {
   }
 
   private static TrackUserEntity row(TrackEntity track, long userId, TrackRole role) {
-    return new TrackUserEntity()
-        .setTrack(track)
-        .setRole(role)
-        .setUserInfo(new UserInfoEntity().setUserId(userId).setDisplayName("User " + userId));
+    return TrackUserEntity.of(track, userId, role);
   }
 
   @Test
@@ -97,13 +112,14 @@ class TrackQueryServiceArtistTest {
   }
 
   @Test
-  void the_shared_page_mapper_never_shows_a_failure_reason_to_an_anonymous_caller() {
+  void a_list_never_shows_a_failure_reason_to_an_anonymous_caller() {
     TrackEntity failed = track(1L).setTrackStatus(TrackStatus.FAILED).setFailureReason("secret");
-    Page<TrackEntity> page = new PageImpl<>(List.of(failed));
+    when(trackRepository.findByTrackStatus(any(), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(failed)));
     when(trackUserRepository.findByTrackIds(List.of(1L)))
         .thenReturn(List.of(row(failed, 9L, TrackRole.OWNER)));
 
-    PageResponse<TrackResponse> response = service.toPage(page, null);
+    PageResponse<TrackResponse> response = service.listReady(new PageParams(0, 20));
 
     assertThat(response.items().get(0).failureReason()).isNull();
   }

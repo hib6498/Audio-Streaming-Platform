@@ -4,7 +4,7 @@ import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.user.UserInfoEntity;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,13 +27,13 @@ public class TrackQueryController {
 
   @GetMapping("/tracks/{trackId}")
   public TrackResponse get(
-      @PathVariable Long trackId, @AuthenticationPrincipal UserInfoEntity principal) {
+      @PathVariable Long trackId, @AuthenticationPrincipal AuthenticatedUser principal) {
     return trackQueryService.get(trackId, callerId(principal));
   }
 
   @GetMapping("/tracks/{trackId}/stream-url")
   public StreamUrlResponse streamUrl(
-      @PathVariable Long trackId, @AuthenticationPrincipal UserInfoEntity principal) {
+      @PathVariable Long trackId, @AuthenticationPrincipal AuthenticatedUser principal) {
     return trackQueryService.streamUrl(trackId, callerId(principal));
   }
 
@@ -42,12 +42,12 @@ public class TrackQueryController {
       @RequestParam(required = false) TrackStatus status,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
-      @AuthenticationPrincipal UserInfoEntity principal) {
-    return trackQueryService.listOwn(principal.getUserId(), status, PageParams.of(page, size));
+      @AuthenticationPrincipal AuthenticatedUser principal) {
+    return trackQueryService.listOwn(principal.userId(), status, PageParams.of(page, size));
   }
 
   /** Public endpoints also serve anonymous callers, for whom there is no principal. */
-  private static Long callerId(UserInfoEntity principal) {
-    return principal == null ? null : principal.getUserId();
+  private static Long callerId(AuthenticatedUser principal) {
+    return principal == null ? null : principal.userId();
   }
 }
