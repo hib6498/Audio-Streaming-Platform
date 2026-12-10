@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,8 +59,8 @@ class TrackServiceLifecycleTest {
 
   @Test
   void a_draft_moves_to_encoding() {
-    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.DRAFT);
-    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    TrackEntity track = TrackFixtures.owned(10L, TrackStatus.DRAFT);
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
 
     service.markEncoding(10L);
 
@@ -70,22 +72,19 @@ class TrackServiceLifecycleTest {
     for (TrackStatus status :
         List.of(TrackStatus.ENCODING, TrackStatus.READY, TrackStatus.FAILED)) {
       TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(status);
-      when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+      track.setFeatures(List.of(TrackUserEntity.of(track, 10L, TrackRole.OWNER)));
+      when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
 
       assertThatThrownBy(() -> service.markEncoding(10L))
-          .isInstanceOf(IllegalStateException.class);
+          .isInstanceOf(IllegalTrackTransitionException.class);
       assertThat(track.getTrackStatus()).isEqualTo(status);
     }
   }
 
   @Test
   void a_finished_transcode_makes_the_track_ready_with_its_stream_key_and_no_failure_reason() {
-    TrackEntity track =
-        new TrackEntity()
-            .setTrackId(10L)
-            .setTrackStatus(TrackStatus.ENCODING)
-            .setFailureReason("left over");
-    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    TrackEntity track = TrackFixtures.owned(10L, TrackStatus.ENCODING).setFailureReason("left over");
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
     when(trackRepository.save(track)).thenReturn(track);
 
     TrackEntity result = service.markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
@@ -96,20 +95,35 @@ class TrackServiceLifecycleTest {
   }
 
   @Test
-  void the_status_of_a_track_is_read_without_handing_out_the_entity() {
-    when(trackRepository.findById(10L))
-        .thenReturn(
-            Optional.of(new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING)));
+  void the_same_finished_result_arriving_twice_changes_nothing() {
+    TrackEntity track =
+        TrackFixtures.owned(10L, TrackStatus.READY).setStreamKey("tracks/10/audio.ogg");
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
 
-    assertThat(service.statusOf(10L)).isEqualTo(TrackStatus.ENCODING);
+    TrackEntity result = service.markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
+
+    assertThat(result.getTrackStatus()).isEqualTo(TrackStatus.READY);
+    verify(trackRepository, org.mockito.Mockito.never()).save(any());
   }
 
   @Test
-  void ownership_is_answered_by_the_track_user_service() {
-    when(trackUserService.isOwner(10L, 7L)).thenReturn(true);
-    when(trackUserService.isOwner(10L, 8L)).thenReturn(false);
+  void a_finished_result_for_a_track_that_cannot_accept_it_is_refused() {
+    for (TrackStatus status : List.of(TrackStatus.DRAFT, TrackStatus.FAILED)) {
+      TrackEntity track = TrackFixtures.owned(10L, status);
+      when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
 
-    assertThat(service.isOwner(10L, 7L)).isTrue();
-    assertThat(service.isOwner(10L, 8L)).isFalse();
+      assertThatThrownBy(() -> service.markCompleteTrackUpload(10L, "tracks/10/audio.ogg"))
+          .isInstanceOf(IllegalTrackTransitionException.class);
+      assertThat(track.getTrackStatus()).isEqualTo(status);
+    }
+  }
+
+  @Test
+  void the_status_of_a_track_is_read_without_handing_out_the_entity() {
+    when(trackRepository.findByIdWithFeatures(10L))
+        .thenReturn(
+            Optional.of(TrackFixtures.owned(10L, TrackStatus.ENCODING)));
+
+    assertThat(service.statusOf(10L)).isEqualTo(TrackStatus.ENCODING);
   }
 }

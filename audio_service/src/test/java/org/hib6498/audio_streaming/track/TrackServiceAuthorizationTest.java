@@ -1,5 +1,8 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.NotTrackOwnerException;
+import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,7 +16,6 @@ import java.util.List;
 import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
-import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
@@ -69,7 +71,7 @@ class TrackServiceAuthorizationTest {
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
     assertThatThrownBy(() -> service.requireOwned(TRACK_ID, OTHER_ID))
-        .isInstanceOf(ForbiddenException.class);
+        .isInstanceOf(NotTrackOwnerException.class);
   }
 
   @Test
@@ -80,9 +82,7 @@ class TrackServiceAuthorizationTest {
       when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
       assertThatThrownBy(() -> service.requireOwned(TRACK_ID, OTHER_ID))
-          .isInstanceOfSatisfying(
-              ApiException.class,
-              e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
+          .isInstanceOf(TrackNotVisibleException.class);
     }
   }
 
@@ -116,7 +116,7 @@ class TrackServiceAuthorizationTest {
     patch.setFeaturedArtistIds(List.of(OTHER_ID));
 
     assertThatThrownBy(() -> service.updateTrack(TRACK_ID, OTHER_ID, patch))
-        .isInstanceOf(ForbiddenException.class);
+        .isInstanceOf(NotTrackOwnerException.class);
 
     assertThat(track.getTitle()).isEqualTo("original");
     assertThat(ownerIdOf(track)).isEqualTo(OWNER_ID);
@@ -131,8 +131,7 @@ class TrackServiceAuthorizationTest {
     patch.setTitle("x");
 
     assertThatThrownBy(() -> service.updateTrack(TRACK_ID, OTHER_ID, patch))
-        .isInstanceOfSatisfying(
-            ApiException.class, e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
+        .isInstanceOf(TrackNotVisibleException.class);
 
     assertThat(track.getTitle()).isEqualTo("original");
   }
@@ -143,7 +142,7 @@ class TrackServiceAuthorizationTest {
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
     assertThatThrownBy(() -> service.deleteTrack(TRACK_ID, OTHER_ID))
-        .isInstanceOf(ForbiddenException.class);
+        .isInstanceOf(NotTrackOwnerException.class);
 
     verifyNoInteractions(objectStorage, events);
     verify(trackRepository, never()).delete(any());
@@ -155,8 +154,7 @@ class TrackServiceAuthorizationTest {
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
     assertThatThrownBy(() -> service.deleteTrack(TRACK_ID, OTHER_ID))
-        .isInstanceOfSatisfying(
-            ApiException.class, e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
+        .isInstanceOf(TrackNotVisibleException.class);
 
     verifyNoInteractions(objectStorage, events);
     verify(trackRepository, never()).delete(any());

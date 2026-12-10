@@ -17,6 +17,8 @@ public enum ErrorCode {
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "The requested response format is not available."),
   TRACK_NOT_READY(HttpStatus.CONFLICT, "The track is not ready."),
+  INVALID_TRACK_STATE(
+      HttpStatus.CONFLICT, "The track is not in a state that allows this."),
   UPLOAD_EXPIRED(HttpStatus.CONFLICT, "The upload has expired. Start a new upload."),
   UPLOAD_OBJECT_MISSING(HttpStatus.CONFLICT, "The uploaded file was not found in storage."),
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request could not be understood."),

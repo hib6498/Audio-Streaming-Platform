@@ -9,6 +9,4 @@ import org.springframework.data.repository.query.Param;
 public interface TrackUserRepository extends JpaRepository<TrackUserEntity, TrackUserKey> {
   @Query("SELECT f FROM TrackUserEntity f WHERE f.key.trackId IN :trackIds")
   List<TrackUserEntity> findByTrackIds(@Param("trackIds") Collection<Long> trackIds);
-
-  boolean existsByKey_TrackIdAndKey_UserIdAndRole(Long trackId, Long userId, TrackRole role);
 }

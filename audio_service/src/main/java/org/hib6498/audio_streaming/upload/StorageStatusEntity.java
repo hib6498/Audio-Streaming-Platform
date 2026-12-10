@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.upload;
 
+import org.hib6498.audio_streaming.upload.domain.UploadStatus;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;

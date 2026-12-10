@@ -1,7 +1,7 @@
 package org.hib6498.audio_streaming.browse;
 
 import java.util.List;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;

@@ -19,7 +19,7 @@ import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.BeforeEach;

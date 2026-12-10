@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Timestamp;
@@ -139,28 +140,6 @@ class TrackQueriesTest {
             Tuple.tuple(first.getTrackId(), 9L, TrackRole.FEATURE),
             Tuple.tuple(first.getTrackId(), 12L, TrackRole.FEATURE),
             Tuple.tuple(second.getTrackId(), 9L, TrackRole.OWNER));
-  }
-
-  @Test
-  void ownership_is_asked_by_track_user_and_role() {
-    UserInfoEntity ada = user(7, "Ada");
-    UserInfoEntity bo = user(9, "Bo");
-    TrackEntity track = track("t", TrackStatus.READY, ada, "2026-12-01T09:00:00Z", bo);
-    em.flush();
-    em.clear();
-
-    assertThat(
-            trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
-                track.getTrackId(), 7L, TrackRole.OWNER))
-        .isTrue();
-    assertThat(
-            trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
-                track.getTrackId(), 9L, TrackRole.OWNER))
-        .isFalse();
-    assertThat(
-            trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
-                track.getTrackId(), 9L, TrackRole.FEATURE))
-        .isTrue();
   }
 
   // ---------------------------------------------------------------- the tracks of one artist

@@ -19,6 +19,7 @@ class ErrorCodeTest {
     assertThat(ErrorCode.UPLOAD_NOT_FOUND.status()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(ErrorCode.USER_NOT_FOUND.status()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(ErrorCode.TRACK_NOT_READY.status()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(ErrorCode.INVALID_TRACK_STATE.status()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(ErrorCode.UPLOAD_EXPIRED.status()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(ErrorCode.UPLOAD_OBJECT_MISSING.status()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(ErrorCode.MALFORMED_REQUEST.status()).isEqualTo(HttpStatus.BAD_REQUEST);

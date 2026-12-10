@@ -6,7 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.hib6498.audio_streaming.track.TrackEntity;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -6,6 +6,8 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.hib6498.audio_streaming.domain.DomainException;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -46,6 +48,29 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       return problem(ex, code, detail, request, Map.of("errors", validation.getErrors()));
     }
     return problem(ex, code, detail, request);
+  }
+
+  /**
+   * A business rule was broken. The domain says which contract code it means; this is the only
+   * place where a rule becomes a status.
+   */
+  @ExceptionHandler(DomainException.class)
+  public ResponseEntity<Object> handleDomain(DomainException ex, WebRequest request) {
+    if (ex instanceof InvalidInputException invalid) {
+      List<FieldIssue> errors =
+          invalid.issues().stream()
+              .map(issue -> new FieldIssue(issue.field(), issue.message()))
+              .toList();
+      return handleApi(new ValidationFailedException(errors), request);
+    }
+    ErrorCode code;
+    try {
+      code = ErrorCode.valueOf(ex.code());
+    } catch (IllegalArgumentException unknown) {
+      log.error("A business rule used an error code that does not exist: {}", ex.code(), ex);
+      return problem(ex, ErrorCode.INTERNAL_ERROR, null, request);
+    }
+    return handleApi(new ApiException(code, ex.getMessage()), request);
   }
 
   @ExceptionHandler(StorageException.class)

@@ -1,5 +1,7 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.Track;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,8 +38,8 @@ class TrackServiceFailureTest {
 
   @Test
   void encoding_track_becomes_failed() {
-    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING);
-    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    TrackEntity track = TrackFixtures.owned(10L, TrackStatus.ENCODING);
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
     when(trackRepository.save(track)).thenReturn(track);
 
     TrackEntity result = service.markTrackFailed(10L, "boom");
@@ -48,19 +50,19 @@ class TrackServiceFailureTest {
 
   @Test
   void an_overlong_reason_is_truncated_to_fit_the_column() {
-    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.ENCODING);
-    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    TrackEntity track = TrackFixtures.owned(10L, TrackStatus.ENCODING);
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
     when(trackRepository.save(track)).thenReturn(track);
 
     service.markTrackFailed(10L, "x".repeat(5000));
 
-    assertThat(track.getFailureReason()).hasSize(TrackService.MAX_FAILURE_REASON_LENGTH);
+    assertThat(track.getFailureReason()).hasSize(Track.MAX_FAILURE_REASON_LENGTH);
   }
 
   @Test
   void a_late_failed_message_does_not_downgrade_a_ready_track() {
-    TrackEntity track = new TrackEntity().setTrackId(10L).setTrackStatus(TrackStatus.READY);
-    when(trackRepository.findById(10L)).thenReturn(Optional.of(track));
+    TrackEntity track = TrackFixtures.owned(10L, TrackStatus.READY);
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.of(track));
 
     service.markTrackFailed(10L, "boom");
 
@@ -71,7 +73,7 @@ class TrackServiceFailureTest {
 
   @Test
   void unknown_track_raises_not_found() {
-    when(trackRepository.findById(10L)).thenReturn(Optional.empty());
+    when(trackRepository.findByIdWithFeatures(10L)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.markTrackFailed(10L, "boom"))
         .isInstanceOf(NotFoundException.class);

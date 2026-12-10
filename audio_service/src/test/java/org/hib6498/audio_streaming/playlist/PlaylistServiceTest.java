@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -22,7 +23,8 @@ import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.track.TrackQueryService;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.TrackNotReadyException;
+import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -258,10 +260,9 @@ class PlaylistServiceTest {
   @Test
   void adding_a_ready_track_records_when_it_was_added() {
     ownedPlaylist();
-    when(trackQueryService.requireVisible(TRACK_ID, OWNER_ID)).thenReturn(TrackStatus.READY);
-
     service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID);
 
+    verify(trackQueryService).requireReadyFor(TRACK_ID, OWNER_ID);
     verify(playlistTrackRepository).addIfAbsent(PLAYLIST_ID, TRACK_ID, Timestamp.from(NOW));
   }
 
@@ -288,11 +289,10 @@ class PlaylistServiceTest {
   @Test
   void a_track_the_caller_may_not_see_is_404_track_not_found() {
     ownedPlaylist();
-    when(trackQueryService.requireVisible(TRACK_ID, OWNER_ID))
-        .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found."));
+    doThrow(new TrackNotVisibleException()).when(trackQueryService).requireReadyFor(TRACK_ID, OWNER_ID);
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
-        .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
+        .isInstanceOf(TrackNotVisibleException.class);
 
     verifyNoInteractions(playlistTrackRepository);
   }
@@ -300,10 +300,10 @@ class PlaylistServiceTest {
   @Test
   void the_callers_own_track_that_is_not_ready_is_409_track_not_ready() {
     ownedPlaylist();
-    when(trackQueryService.requireVisible(TRACK_ID, OWNER_ID)).thenReturn(TrackStatus.ENCODING);
+    doThrow(new TrackNotReadyException()).when(trackQueryService).requireReadyFor(TRACK_ID, OWNER_ID);
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
-        .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.TRACK_NOT_READY));
+        .isInstanceOf(TrackNotReadyException.class);
 
     verifyNoInteractions(playlistTrackRepository);
   }

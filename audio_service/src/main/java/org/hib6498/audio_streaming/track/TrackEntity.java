@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import java.util.List;

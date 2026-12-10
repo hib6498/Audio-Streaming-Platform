@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.upload;
 
+import org.hib6498.audio_streaming.upload.domain.UploadState;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,7 +27,7 @@ import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;

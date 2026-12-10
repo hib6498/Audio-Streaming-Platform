@@ -37,7 +37,6 @@ class TrackServiceNotFoundCodesTest {
 
   @Test
   void reading_a_missing_track() {
-    assertThat(codeOf(() -> service.getTrack(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.statusOf(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }
 

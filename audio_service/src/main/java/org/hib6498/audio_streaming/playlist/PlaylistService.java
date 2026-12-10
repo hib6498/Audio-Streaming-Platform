@@ -13,7 +13,6 @@ import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.track.TrackQueryService;
-import org.hib6498.audio_streaming.track.TrackStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,11 +87,8 @@ public class PlaylistService {
   public void addTrack(Long playlistId, Long trackId, Long callerId) {
     requireOwned(playlistId, callerId);
 
-    // Missing, or not READY and not the caller's: TRACK_NOT_FOUND.
-    TrackStatus status = trackQueryService.requireVisible(trackId, callerId);
-    if (status != TrackStatus.READY) {
-      throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
-    }
+    // Missing or hidden from the caller: TRACK_NOT_FOUND. Visible but not READY: TRACK_NOT_READY.
+    trackQueryService.requireReadyFor(trackId, callerId);
     playlistTrackRepository.addIfAbsent(playlistId, trackId, Timestamp.from(clock.instant()));
   }
 

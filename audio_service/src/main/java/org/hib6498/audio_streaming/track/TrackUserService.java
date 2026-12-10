@@ -12,11 +12,6 @@ public class TrackUserService {
     this.trackUserRepository = trackUserRepository;
   }
 
-  public boolean isOwner(Long trackId, Long userId) {
-    return trackUserRepository.existsByKey_TrackIdAndKey_UserIdAndRole(
-        trackId, userId, TrackRole.OWNER);
-  }
-
   /** The artist rows of a new track: {@code ownerId} becomes the OWNER, everyone else FEATURE. */
   public List<TrackUserEntity> saveFeaturesForTrack(
       TrackEntity track, List<Long> userIds, Long ownerId) {

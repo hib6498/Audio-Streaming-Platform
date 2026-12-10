@@ -1,9 +1,12 @@
 package org.hib6498.audio_streaming.upload;
 
+import org.hib6498.audio_streaming.upload.domain.UploadState;
+import org.hib6498.audio_streaming.upload.domain.UploadStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -21,17 +24,20 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.hib6498.audio_streaming.exceptions.ApiException;
-import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.store.ObjectInfo;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.UploadTicket;
 import org.hib6498.audio_streaming.track.TrackService;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
+import org.hib6498.audio_streaming.upload.domain.UploadExpiredException;
+import org.hib6498.audio_streaming.upload.domain.UploadObjectMissingException;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -156,10 +162,10 @@ class UploadServiceTest {
 
     assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
+            InvalidInputException.class,
             e ->
-                assertThat(e.getErrors())
-                    .extracting(FieldIssue::field)
+                assertThat(e.issues())
+                    .extracting(Issue::field)
                     .containsExactly("contentType"));
 
     verifyNoInteractions(trackService, objectStorage);
@@ -171,10 +177,10 @@ class UploadServiceTest {
 
     assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
+            InvalidInputException.class,
             e ->
-                assertThat(e.getErrors())
-                    .extracting(FieldIssue::field)
+                assertThat(e.issues())
+                    .extracting(Issue::field)
                     .containsExactly("sizeBytes"));
 
     verifyNoInteractions(trackService, objectStorage);
@@ -186,10 +192,10 @@ class UploadServiceTest {
 
     assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
+            InvalidInputException.class,
             e ->
-                assertThat(e.getErrors())
-                    .extracting(FieldIssue::field)
+                assertThat(e.issues())
+                    .extracting(Issue::field)
                     .containsExactlyInAnyOrder("contentType", "sizeBytes"));
   }
 
@@ -239,9 +245,7 @@ class UploadServiceTest {
     when(objectStorage.stat(StorageKey.tracks("uploads/42/source"))).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
-        .isInstanceOfSatisfying(
-            ApiException.class,
-            e -> assertThat(e.getCode()).isEqualTo(ErrorCode.UPLOAD_OBJECT_MISSING));
+        .isInstanceOf(UploadObjectMissingException.class);
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
     assertThat(trackStatus.get()).isEqualTo(TrackStatus.DRAFT);
@@ -256,9 +260,7 @@ class UploadServiceTest {
     whenObjectIsInStorage(999);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
-        .isInstanceOfSatisfying(
-            ApiException.class,
-            e -> assertThat(e.getCode()).isEqualTo(ErrorCode.UPLOAD_OBJECT_MISSING));
+        .isInstanceOf(UploadObjectMissingException.class);
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
     verifyNoInteractions(trackEventProducer);
@@ -273,7 +275,8 @@ class UploadServiceTest {
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(new ObjectInfo(1000, "audio/mpeg")));
 
-    assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
+        .isInstanceOf(UploadObjectMissingException.class);
     CompleteUploadResponse second = service.complete(UPLOAD_ID, OWNER_ID);
 
     assertThat(second.status()).isEqualTo(TrackStatus.ENCODING);
@@ -329,8 +332,7 @@ class UploadServiceTest {
     when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
-        .isInstanceOfSatisfying(
-            ApiException.class, e -> assertThat(e.getCode()).isEqualTo(ErrorCode.UPLOAD_EXPIRED));
+        .isInstanceOf(UploadExpiredException.class);
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
     assertThat(trackStatus.get()).isEqualTo(TrackStatus.DRAFT);
@@ -363,15 +365,19 @@ class UploadServiceTest {
   }
 
   @Test
-  void a_pending_upload_whose_track_is_not_a_draft_is_an_internal_error_not_a_job() {
+  void a_pending_upload_whose_track_refuses_to_start_encoding_is_not_completed_and_sends_no_job() {
     StorageStatusEntity upload = pendingUpload(NOW.plusSeconds(600));
-    trackStatus.set(TrackStatus.ENCODING);
     when(storageStatusRepository.findByIdForUpdate(UPLOAD_ID)).thenReturn(Optional.of(upload));
     when(trackService.isOwner(TRACK_ID, OWNER_ID)).thenReturn(true);
+    whenObjectIsInStorage(1000);
+    doThrow(new IllegalTrackTransitionException(TRACK_ID, TrackStatus.ENCODING, "start encoding"))
+        .when(trackService)
+        .markEncoding(TRACK_ID);
 
     assertThatThrownBy(() -> service.complete(UPLOAD_ID, OWNER_ID))
-        .isInstanceOf(IllegalStateException.class);
+        .isInstanceOf(IllegalTrackTransitionException.class);
 
+    assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
     verify(trackEventProducer, never()).sendTrackProcessEvent(any());
   }
 

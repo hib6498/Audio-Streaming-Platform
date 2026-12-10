@@ -1,6 +1,7 @@
 package org.hib6498.audio_streaming.upload;
 
 import java.util.List;
+import org.hib6498.audio_streaming.upload.domain.UploadPolicy;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -17,4 +18,10 @@ public record AudioUploadLimits(
           "audio/aac",
           "audio/opus"
         })
-        List<String> allowedContentTypes) {}
+        List<String> allowedContentTypes) {
+
+  /** The same limits as a plain rule the domain can check. */
+  public UploadPolicy toPolicy() {
+    return new UploadPolicy(maxSizeBytes, allowedContentTypes);
+  }
+}

@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
@@ -12,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
-import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
@@ -175,12 +176,12 @@ class TrackServiceUpdateTest {
     assertThatThrownBy(
             () -> service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[9,404]}")))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
+            InvalidInputException.class,
             e -> {
-              assertThat(e.getErrors())
-                  .extracting(FieldIssue::field)
+              assertThat(e.issues())
+                  .extracting(Issue::field)
                   .containsExactly("featuredArtistIds");
-              assertThat(e.getErrors().get(0).message()).contains("404");
+              assertThat(e.issues().get(0).message()).contains("404");
             });
   }
 
@@ -207,8 +208,8 @@ class TrackServiceUpdateTest {
     PatchTrackRequest patch = patch(body);
     try {
       service.updateTrack(TRACK_ID, OWNER_ID, patch);
-    } catch (ValidationFailedException e) {
-      return e.getErrors().stream().map(FieldIssue::field).toList();
+    } catch (InvalidInputException e) {
+      return e.issues().stream().map(Issue::field).toList();
     }
     throw new AssertionError("expected the patch to be rejected: " + body);
   }

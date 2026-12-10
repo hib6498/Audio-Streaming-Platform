@@ -6,3 +6,4 @@ data
 */application.properties
 bruno
 docs
+*.yml

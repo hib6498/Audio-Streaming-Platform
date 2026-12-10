@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
@@ -18,6 +19,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.SignedUrl;
 import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.track.domain.Track;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
@@ -108,40 +110,36 @@ public class TrackQueryService {
   /** One track as a response, with its artists looked up in the user module. */
   public TrackResponse toResponse(TrackEntity track, Long callerId) {
     List<TrackUserEntity> features = track.getFeatures();
-    Map<Long, UserRef> users = userService.refs(TrackOwners.userIds(features));
+    Map<Long, UserRef> users = userService.refs(TrackDomainMapper.userIds(features));
     return mapper.toResponse(track, features, users, callerId);
   }
 
   public StreamUrlResponse streamUrl(Long trackId, Long callerId) {
-    TrackEntity track = findVisible(trackId, callerId);
-    if (track.getTrackStatus() != TrackStatus.READY) {
-      throw new ApiException(ErrorCode.TRACK_NOT_READY, ErrorCode.TRACK_NOT_READY.defaultDetail());
-    }
-    if (track.getStreamKey() == null) {
+    Track track = TrackDomainMapper.toDomain(findVisible(trackId, callerId));
+    track.requireReady();
+    if (track.streamKey() == null) {
       throw new IllegalStateException("Track " + trackId + " is READY but has no stream key");
     }
     SignedUrl signed =
-        objectStorage.createDownloadUrl(StorageKey.tracks(track.getStreamKey()), STREAM_URL_VALIDITY);
+        objectStorage.createDownloadUrl(StorageKey.tracks(track.streamKey()), STREAM_URL_VALIDITY);
     return new StreamUrlResponse(signed.url().toString(), signed.expiresAt());
   }
 
   /**
-   * The status of a track this caller may see. For other modules that only need to ask "may this
-   * caller use this track, and is it ready?" without being handed the entity.
+   * For other modules that need a track this caller may use for something that needs it playable
+   * (adding it to a playlist): throws if it is missing or hidden from the caller (404), or not
+   * READY (409). They are not handed the track itself.
    */
-  public TrackStatus requireVisible(Long trackId, Long callerId) {
-    return findVisible(trackId, callerId).getTrackStatus();
+  public void requireReadyFor(Long trackId, Long callerId) {
+    TrackDomainMapper.toDomain(findVisible(trackId, callerId)).requireReady();
   }
 
+  /** The track, if this caller may see it: missing and hidden answer the same way. */
   TrackEntity findVisible(Long trackId, Long callerId) {
-    TrackEntity track =
+    TrackEntity entity =
         trackRepository.findByIdWithFeatures(trackId).orElseThrow(TrackQueryService::notFound);
-    // Until it is READY a track answers exactly like a missing one for everyone but its owner.
-    if (track.getTrackStatus() != TrackStatus.READY
-        && !TrackOwners.isOwner(track.getFeatures(), callerId)) {
-      throw notFound();
-    }
-    return track;
+    TrackDomainMapper.toDomain(entity).requireVisibleTo(callerId);
+    return entity;
   }
 
   /** Turns a page of tracks into responses, loading the page's artists in two queries in all. */
@@ -153,7 +151,7 @@ public class TrackQueryService {
   private Map<Long, TrackResponse> respond(List<TrackEntity> tracks, Long callerId) {
     Map<Long, List<TrackUserEntity>> featuresByTrack = featuresOf(tracks);
     Set<Long> userIds = new HashSet<>();
-    featuresByTrack.values().forEach(features -> userIds.addAll(TrackOwners.userIds(features)));
+    featuresByTrack.values().forEach(features -> userIds.addAll(TrackDomainMapper.userIds(features)));
     Map<Long, UserRef> users = userService.refs(userIds);
 
     Map<Long, TrackResponse> responses = new HashMap<>();

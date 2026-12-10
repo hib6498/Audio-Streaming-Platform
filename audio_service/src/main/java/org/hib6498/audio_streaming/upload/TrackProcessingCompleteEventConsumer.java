@@ -3,6 +3,7 @@ package org.hib6498.audio_streaming.upload;
 import org.hib6498.audio_streaming.track.TrackService;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -40,6 +41,10 @@ public class TrackProcessingCompleteEventConsumer {
       } else {
         throw reject("Unknown status '" + message.status() + "' for track " + message.trackId());
       }
+    } catch (IllegalTrackTransitionException e) {
+      // A result the track's lifecycle can never accept (say, a success for a track that was never
+      // sent for encoding): redelivery cannot help.
+      throw reject("Transcode result the track cannot accept: " + e.getMessage());
     } catch (NotFoundException e) {
       // Track deleted while encoding: nothing to update. Letting this escape would make
       // RabbitMQ redeliver the message forever.

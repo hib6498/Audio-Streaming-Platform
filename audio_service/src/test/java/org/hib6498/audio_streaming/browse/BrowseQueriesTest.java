@@ -9,7 +9,7 @@ import org.hib6498.audio_streaming.playlist.PlaylistTrackEntity;
 import org.hib6498.audio_streaming.playlist.PlaylistTrackKey;
 import org.hib6498.audio_streaming.track.TrackEntity;
 import org.hib6498.audio_streaming.track.TrackRole;
-import org.hib6498.audio_streaming.track.TrackStatus;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.TrackUserEntity;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.Test;

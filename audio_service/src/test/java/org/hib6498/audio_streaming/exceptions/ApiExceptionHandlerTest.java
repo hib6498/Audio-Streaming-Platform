@@ -16,7 +16,17 @@ import com.auth0.jwt.exceptions.TokenExpiredException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.List;
+import org.hib6498.audio_streaming.domain.DomainException;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.store.StorageException;
+import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
+import org.hib6498.audio_streaming.track.domain.NotTrackOwnerException;
+import org.hib6498.audio_streaming.track.domain.TrackNotReadyException;
+import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
+import org.hib6498.audio_streaming.upload.domain.UploadExpiredException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -151,6 +161,65 @@ class ApiExceptionHandlerTest {
         .andExpect(content().string(not(containsString("bucket-secret-name"))));
   }
 
+  // ---- business rules (the domain says which contract code; this is where it becomes a status) ----
+
+  @Test
+  void a_track_the_caller_may_not_see_is_404_track_not_found() throws Exception {
+    mvc.perform(get("/test/rule-not-visible"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("TRACK_NOT_FOUND"))
+        .andExpect(jsonPath("$.detail").value("The track was not found."));
+  }
+
+  @Test
+  void a_track_that_is_not_yours_is_403_forbidden() throws Exception {
+    mvc.perform(get("/test/rule-not-owner"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.detail").value("You do not own this track"));
+  }
+
+  @Test
+  void a_track_that_is_not_ready_is_409() throws Exception {
+    mvc.perform(get("/test/rule-not-ready"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("TRACK_NOT_READY"));
+  }
+
+  @Test
+  void a_step_the_lifecycle_does_not_allow_is_409_invalid_track_state() throws Exception {
+    mvc.perform(get("/test/rule-transition"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_TRACK_STATE"))
+        .andExpect(jsonPath("$.detail").value("Track 7 is READY and cannot start encoding."));
+  }
+
+  @Test
+  void an_expired_upload_is_409() throws Exception {
+    mvc.perform(get("/test/rule-upload-expired"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("UPLOAD_EXPIRED"));
+  }
+
+  @Test
+  void invalid_input_found_by_a_rule_is_422_with_every_problem() throws Exception {
+    mvc.perform(get("/test/rule-invalid"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("title", "sizeBytes")))
+        .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+  }
+
+  @Test
+  void a_rule_that_names_a_code_the_contract_does_not_have_is_a_500_that_hides_its_text()
+      throws Exception {
+    mvc.perform(get("/test/rule-unknown-code"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+        .andExpect(content().string(not(containsString("secret-rule-text"))));
+  }
+
   // ---- validation ----
 
   @Test
@@ -224,6 +293,42 @@ class ApiExceptionHandlerTest {
   @RestController
   @RequestMapping("/test")
   static class ThrowingController {
+    @GetMapping("/rule-not-visible")
+    void ruleNotVisible() {
+      throw new TrackNotVisibleException();
+    }
+
+    @GetMapping("/rule-not-owner")
+    void ruleNotOwner() {
+      throw new NotTrackOwnerException();
+    }
+
+    @GetMapping("/rule-not-ready")
+    void ruleNotReady() {
+      throw new TrackNotReadyException();
+    }
+
+    @GetMapping("/rule-transition")
+    void ruleTransition() {
+      throw new IllegalTrackTransitionException(7L, TrackStatus.READY, "start encoding");
+    }
+
+    @GetMapping("/rule-upload-expired")
+    void ruleUploadExpired() {
+      throw new UploadExpiredException();
+    }
+
+    @GetMapping("/rule-invalid")
+    void ruleInvalid() {
+      throw new InvalidInputException(
+          List.of(new Issue("title", "must not be blank"), new Issue("sizeBytes", "too big")));
+    }
+
+    @GetMapping("/rule-unknown-code")
+    void ruleUnknownCode() {
+      throw new DomainException("NO_SUCH_CODE", "secret-rule-text");
+    }
+
     @GetMapping("/track-missing")
     void trackMissing() {
       throw new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track 42");

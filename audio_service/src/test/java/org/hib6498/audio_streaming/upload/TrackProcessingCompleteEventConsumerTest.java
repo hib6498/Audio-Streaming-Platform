@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.upload;
 
-import org.hib6498.audio_streaming.upload.TrackProcessingCompleteEventConsumer;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,6 +10,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.track.TrackService;
+import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,5 +82,17 @@ class TrackProcessingCompleteEventConsumerTest {
     assertThatCode(() ->
             consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "x")))
         .doesNotThrowAnyException();
+  }
+
+  @Test
+  void a_result_the_track_can_never_accept_is_rejected_without_requeue() {
+    doThrow(new IllegalTrackTransitionException(10L, TrackStatus.DRAFT, "become ready"))
+        .when(trackService)
+        .markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
+
+    var message = new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null);
+
+    assertThatThrownBy(() -> consumer.onTranscodeResult(message))
+        .isInstanceOf(AmqpRejectAndDontRequeueException.class);
   }
 }

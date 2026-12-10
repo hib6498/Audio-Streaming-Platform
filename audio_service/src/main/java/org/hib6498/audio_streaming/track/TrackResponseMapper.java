@@ -1,10 +1,11 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.hib6498.audio_streaming.api.ApiPaths;
+import org.hib6498.audio_streaming.track.domain.Track;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.springframework.stereotype.Component;
@@ -28,28 +29,20 @@ public class TrackResponseMapper {
       Collection<TrackUserEntity> features,
       Map<Long, UserRef> users,
       Long callerId) {
-    Long ownerId =
-        TrackOwners.ownerOf(features)
-            .orElseThrow(
-                () -> new IllegalStateException("Track " + track.getTrackId() + " has no owner"));
+    Track domain = TrackDomainMapper.toDomain(track, features);
 
     List<UserRef> featured =
-        features.stream()
-            .filter(feature -> feature.getRole() != TrackRole.OWNER)
-            .map(TrackUserEntity::userId)
-            .sorted(Comparator.naturalOrder())
-            .map(userId -> refOf(users, userId))
-            .toList();
+        domain.featuredArtistIds().stream().map(userId -> refOf(users, userId)).toList();
 
     return new TrackResponse(
         track.getTrackId(),
         track.getTitle(),
         track.getTrackStatus(),
         track.getCreatedAt().toInstant(),
-        refOf(users, ownerId),
+        refOf(users, domain.ownerId()),
         featured,
         paths.trackArtwork(track.getTrackId()),
-        failureReasonFor(track, TrackOwners.isOwner(features, callerId)));
+        domain.failureReasonFor(callerId).map(TrackResponseMapper::capped).orElse(null));
   }
 
   private static UserRef refOf(Map<Long, UserRef> users, Long userId) {
@@ -60,11 +53,10 @@ public class TrackResponseMapper {
     return ref;
   }
 
-  /** The reason is the worker's raw text, so only its owner sees it, and never all of it. */
-  private static String failureReasonFor(TrackEntity track, boolean callerIsOwner) {
-    if (!callerIsOwner || track.getTrackStatus() != TrackStatus.FAILED) return null;
-    String reason = track.getFailureReason();
-    if (reason == null || reason.length() <= MAX_FAILURE_REASON_LENGTH) return reason;
-    return reason.substring(0, MAX_FAILURE_REASON_LENGTH);
+  /** The reason is the worker's raw text: never show all of it. */
+  private static String capped(String reason) {
+    return reason.length() <= MAX_FAILURE_REASON_LENGTH
+        ? reason
+        : reason.substring(0, MAX_FAILURE_REASON_LENGTH);
   }
 }

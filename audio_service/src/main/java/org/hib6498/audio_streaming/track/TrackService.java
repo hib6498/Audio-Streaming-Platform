@@ -3,10 +3,13 @@ package org.hib6498.audio_streaming.track;
 import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.*;
-import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
+import org.hib6498.audio_streaming.track.domain.Track;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
 import org.hib6498.audio_streaming.utils.AfterCommit;
@@ -17,10 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 public class TrackService {
-  static final int MAX_FAILURE_REASON_LENGTH = 1000;
-  static final int MAX_TITLE_LENGTH = 255;
-  static final int MAX_FEATURED_ARTISTS = 10;
-
   private final TrackRepository trackRepository;
   private final TrackUserService trackUserService;
   private final ObjectStorage objectStorage;
@@ -41,86 +40,57 @@ public class TrackService {
   }
 
   /**
-   * The track, if the caller owns it. A track that is not READY does not exist for anyone else, so
-   * they get a 404 and only the visible, published ones answer 403.
+   * The track, if the caller owns it. A track the caller may not see yet answers as missing; one
+   * they can see but do not own answers 403. The domain decides which ({@link
+   * Track#requireOwnedBy}).
    */
   public TrackEntity requireOwned(Long trackId, Long callerId) {
-    TrackEntity track =
-        trackRepository.findByIdWithFeatures(trackId).orElseThrow(TrackService::trackNotFound);
-    if (Objects.equals(ownerOf(track), callerId)) return track;
-    if (track.getTrackStatus() != TrackStatus.READY) throw trackNotFound();
-    throw new ForbiddenException("You do not own this track");
+    TrackEntity entity = load(trackId);
+    TrackDomainMapper.toDomain(entity).requireOwnedBy(callerId);
+    return entity;
   }
 
   @Transactional
   public TrackEntity updateTrack(Long trackId, Long callerId, PatchTrackRequest patch) {
-    TrackEntity track = requireOwned(trackId, callerId);
-    Long ownerId = ownerOf(track);
+    TrackEntity entity = requireOwned(trackId, callerId);
+    Track track = TrackDomainMapper.toDomain(entity);
 
-    List<FieldIssue> issues = new ArrayList<>();
-    String title = patch.hasTitle() ? validTitle(patch.title(), issues) : null;
-    List<Long> featured =
-        patch.hasFeaturedArtistIds()
-            ? resolveFeaturedArtists(patch.featuredArtistIds(), ownerId, issues)
-            : List.of();
-    if (!patch.hasTitle() && !patch.hasFeaturedArtistIds()) {
-      issues.add(new FieldIssue("body", "title or featuredArtistIds is required"));
-    }
-    if (!issues.isEmpty()) throw new ValidationFailedException(issues);
-
-    if (patch.hasTitle()) track.setTitle(title);
+    // Every problem is reported together: the domain's own checks, then the one the domain cannot
+    // make (do these users exist?).
+    List<Issue> issues = new ArrayList<>();
+    if (patch.hasTitle()) issues.addAll(Track.titleIssues(patch.title()));
+    List<Long> featured = List.of();
     if (patch.hasFeaturedArtistIds()) {
+      List<Issue> structural = Track.featuredArtistIssues(patch.featuredArtistIds(), track.ownerId());
+      issues.addAll(structural);
+      if (structural.isEmpty()) featured = knownFeaturedArtists(patch.featuredArtistIds(), issues);
+    }
+    if (!patch.hasTitle() && !patch.hasFeaturedArtistIds()) {
+      issues.add(new Issue("body", "title or featuredArtistIds is required"));
+    }
+    if (!issues.isEmpty()) throw new InvalidInputException(issues);
+
+    if (patch.hasTitle()) track.rename(patch.title());
+    if (patch.hasFeaturedArtistIds()) {
+      track.replaceFeaturedArtists(featured);
       List<Long> everyone = new ArrayList<>();
-      everyone.add(ownerId);
-      everyone.addAll(featured);
-      updateFeaturesForTrack(track, everyone, ownerId);
+      everyone.add(track.ownerId());
+      everyone.addAll(track.featuredArtistIds());
+      updateFeaturesForTrack(entity, everyone, track.ownerId());
     }
-    return track;
+    TrackDomainMapper.writeBack(track, entity);
+    return entity;
   }
 
-  private static String validTitle(String title, List<FieldIssue> issues) {
-    if (title == null) {
-      issues.add(new FieldIssue("title", "must not be null"));
-      return null;
-    }
-    String trimmed = title.strip();
-    if (trimmed.isEmpty()) {
-      issues.add(new FieldIssue("title", "must not be blank"));
-    } else if (trimmed.length() > MAX_TITLE_LENGTH) {
-      issues.add(new FieldIssue("title", "must be at most " + MAX_TITLE_LENGTH + " characters"));
-    }
-    return trimmed;
-  }
-
-  /** The ids to feature, or an empty list with the problems added to {@code issues}. */
-  private List<Long> resolveFeaturedArtists(
-      List<Long> ids, Long ownerId, List<FieldIssue> issues) {
-    String field = "featuredArtistIds";
-    if (ids == null) {
-      issues.add(new FieldIssue(field, "must not be null; use [] to remove all featured artists"));
-      return List.of();
-    }
-    if (ids.stream().anyMatch(Objects::isNull)) {
-      issues.add(new FieldIssue(field, "must not contain null"));
-      return List.of();
-    }
-
+  /** The distinct ids to feature, or an empty list with a problem added if any user is unknown. */
+  private List<Long> knownFeaturedArtists(List<Long> ids, List<Issue> issues) {
     Set<Long> distinct = new LinkedHashSet<>(ids);
-    if (distinct.size() > MAX_FEATURED_ARTISTS) {
-      issues.add(
-          new FieldIssue(field, "must contain at most " + MAX_FEATURED_ARTISTS + " distinct ids"));
-      return List.of();
-    }
-    if (distinct.contains(ownerId)) {
-      issues.add(new FieldIssue(field, "must not contain the owner"));
-      return List.of();
-    }
     if (distinct.isEmpty()) return List.of();
 
     Set<Long> known = userService.resolveKnown(new ArrayList<>(distinct));
     List<Long> unknown = distinct.stream().filter(id -> !known.contains(id)).toList();
     if (!unknown.isEmpty()) {
-      issues.add(new FieldIssue(field, "unknown user ids: " + unknown));
+      issues.add(new Issue("featuredArtistIds", "unknown user ids: " + unknown));
       return List.of();
     }
     return new ArrayList<>(distinct);
@@ -158,64 +128,75 @@ public class TrackService {
     }
   }
 
+  // ---------------------------------------------------------------- for the upload module
+
   /** A new DRAFT track and its owner, in one transaction. Returns the new track's id. */
   @Transactional
   public Long createDraft(String title, Long ownerId) {
-    TrackEntity track =
-        trackRepository.save(new TrackEntity().setTrackStatus(TrackStatus.DRAFT).setTitle(title));
-    trackUserService.saveFeaturesForTrack(track, List.of(ownerId), ownerId);
-    return track.getTrackId();
+    Track draft = Track.draft(title, ownerId);
+    TrackEntity entity = new TrackEntity();
+    TrackDomainMapper.writeBack(draft, entity);
+    entity = trackRepository.save(entity);
+    trackUserService.saveFeaturesForTrack(entity, List.of(ownerId), ownerId);
+    return entity.getTrackId();
   }
 
+  /** Whether the user owns the track. The rule is the domain's; a missing track has no owner. */
+  @Transactional(readOnly = true)
   public boolean isOwner(Long trackId, Long userId) {
-    return trackUserService.isOwner(trackId, userId);
+    return trackRepository
+        .findByIdWithFeatures(trackId)
+        .map(entity -> TrackDomainMapper.toDomain(entity).isOwnedBy(userId))
+        .orElse(false);
   }
 
   @Transactional(readOnly = true)
   public TrackStatus statusOf(Long trackId) {
-    return trackRepository
-        .findById(trackId)
-        .orElseThrow(TrackService::trackNotFound)
-        .getTrackStatus();
+    return load(trackId).getTrackStatus();
   }
 
   /** The file has been uploaded and the transcode job is about to be sent: DRAFT to ENCODING. */
   @Transactional
   public void markEncoding(Long trackId) {
-    TrackEntity track = trackRepository.findById(trackId).orElseThrow(TrackService::trackNotFound);
-    if (track.getTrackStatus() != TrackStatus.DRAFT) {
-      throw new IllegalStateException(
-          "Track " + trackId + " is " + track.getTrackStatus() + ", expected DRAFT");
-    }
-    track.setTrackStatus(TrackStatus.ENCODING);
+    TrackEntity entity = load(trackId);
+    Track track = TrackDomainMapper.toDomain(entity);
+    track.startEncoding();
+    TrackDomainMapper.writeBack(track, entity);
   }
 
-  /** The worker finished: the track is playable from {@code streamKey}. */
+  /**
+   * The worker finished: the track is playable from {@code streamKey}. The same result arriving
+   * again changes nothing. A track that cannot become ready from where it is throws.
+   */
   @Transactional
   public TrackEntity markCompleteTrackUpload(Long trackId, String streamKey) {
-    TrackEntity trackEntity =
-        trackRepository
-            .findById(trackId)
-            .orElseThrow(
-                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
-    trackEntity.setTrackStatus(TrackStatus.READY);
-    trackEntity.setStreamKey(streamKey);
-    trackEntity.setFailureReason(null);
-    return trackRepository.save(trackEntity);
+    TrackEntity entity = load(trackId);
+    Track track = TrackDomainMapper.toDomain(entity);
+    if (track.completeTranscode(streamKey)) {
+      TrackDomainMapper.writeBack(track, entity);
+      return trackRepository.save(entity);
+    }
+    log.info("Ignoring a repeated finished result for track {}", trackId);
+    return entity;
   }
 
-  public TrackEntity getTrack(Long trackId) {
-    TrackEntity trackEntity =
-        trackRepository
-            .findById(trackId)
-            .orElseThrow(
-                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No tracks found."));
-    if (trackEntity.getTrackStatus() == TrackStatus.FAILED)
-      throw new ForbiddenException("Track processing failed");
-    if (trackEntity.getTrackStatus() != TrackStatus.READY)
-      throw new ForbiddenException("Track is not yet ready");
-
-    return trackEntity;
+  /**
+   * Called when the transcoder reports a failure. Only an ENCODING track can fail: a late or
+   * duplicate FAILED message must never downgrade a track that is already READY.
+   */
+  @Transactional
+  public TrackEntity markTrackFailed(Long trackId, String reason) {
+    TrackEntity entity = load(trackId);
+    Track track = TrackDomainMapper.toDomain(entity);
+    if (!track.failTranscode(reason)) {
+      log.warn(
+          "Ignoring FAILED result for track {} because its status is {}",
+          trackId,
+          track.status());
+      return entity;
+    }
+    TrackDomainMapper.writeBack(track, entity);
+    return trackRepository.save(entity);
   }
 
   @Transactional
@@ -238,44 +219,10 @@ public class TrackService {
     return track.getFeatures();
   }
 
-  /**
-   * Called when the transcoder reports a failure. Only an ENCODING track can fail: a late or
-   * duplicate FAILED message must never downgrade a track that is already READY.
-   */
-  @Transactional
-  public TrackEntity markTrackFailed(Long trackId, String reason) {
-    TrackEntity track =
-        trackRepository
-            .findById(trackId)
-            .orElseThrow(
-                () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "No track entry found."));
-
-    if (track.getTrackStatus() != TrackStatus.ENCODING) {
-      log.warn(
-          "Ignoring FAILED result for track {} because its status is {}",
-          trackId,
-          track.getTrackStatus());
-      return track;
-    }
-
-    track.setTrackStatus(TrackStatus.FAILED);
-    track.setFailureReason(truncate(reason));
-    return trackRepository.save(track);
-  }
-
-  /** The reason comes from another process: never trust its length. */
-  private static String truncate(String reason) {
-    if (reason == null || reason.length() <= MAX_FAILURE_REASON_LENGTH) return reason;
-    return reason.substring(0, MAX_FAILURE_REASON_LENGTH);
-  }
-
-  private static Long ownerOf(TrackEntity track) {
-    return TrackOwners.ownerOf(track.getFeatures())
+  private TrackEntity load(Long trackId) {
+    return trackRepository
+        .findByIdWithFeatures(trackId)
         .orElseThrow(
-            () -> new IllegalStateException("Track " + track.getTrackId() + " has no owner"));
-  }
-
-  private static NotFoundException trackNotFound() {
-    return new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found.");
+            () -> new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found."));
   }
 }

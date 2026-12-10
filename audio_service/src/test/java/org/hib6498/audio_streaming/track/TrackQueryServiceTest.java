@@ -1,5 +1,8 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.track.domain.TrackNotReadyException;
+import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +24,7 @@ import java.util.Optional;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
+import org.hib6498.audio_streaming.domain.DomainException;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.store.ObjectStorage;
@@ -238,9 +242,7 @@ class TrackQueryServiceTest {
       when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 
       assertThatThrownBy(() -> service.streamUrl(TRACK_ID, OWNER_ID))
-          .isInstanceOfSatisfying(
-              ApiException.class,
-              e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_READY));
+          .isInstanceOf(TrackNotReadyException.class);
     }
     verifyNoInteractions(objectStorage);
   }
@@ -278,13 +280,17 @@ class TrackQueryServiceTest {
   // ---------------------------------------------------------------- for other modules
 
   @Test
-  void the_status_of_a_visible_track_is_handed_out_without_the_entity() {
-    when(trackRepository.findByIdWithFeatures(TRACK_ID))
-        .thenReturn(Optional.of(withOwner(track(TRACK_ID, TrackStatus.ENCODING))));
+  void a_playlist_may_only_take_a_track_that_is_visible_and_ready() {
+    TrackEntity ready = withOwner(track(TRACK_ID, TrackStatus.READY));
+    when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(ready));
+    service.requireReadyFor(TRACK_ID, OTHER_ID); // published: anyone may use it
 
-    assertThat(service.requireVisible(TRACK_ID, OWNER_ID)).isEqualTo(TrackStatus.ENCODING);
-    assertThat(codeOf(() -> service.requireVisible(TRACK_ID, OTHER_ID)))
-        .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    TrackEntity encoding = withOwner(track(TRACK_ID, TrackStatus.ENCODING));
+    when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(encoding));
+    assertThatThrownBy(() -> service.requireReadyFor(TRACK_ID, OWNER_ID))
+        .isInstanceOf(TrackNotReadyException.class); // the owner sees it, but it cannot play
+    assertThatThrownBy(() -> service.requireReadyFor(TRACK_ID, OTHER_ID))
+        .isInstanceOf(TrackNotVisibleException.class); // everyone else does not know it exists
   }
 
   @Test
@@ -322,8 +328,10 @@ class TrackQueryServiceTest {
       call.run();
     } catch (ApiException e) {
       return e.getCode();
+    } catch (DomainException e) {
+      return ErrorCode.valueOf(e.code());
     }
-    throw new AssertionError("expected an ApiException");
+    throw new AssertionError("expected an ApiException or a DomainException");
   }
 
   private static TrackEntity track(long id, TrackStatus status) {
