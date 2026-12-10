@@ -33,7 +33,9 @@ import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.UploadTicket;
-import org.hib6498.audio_streaming.track.TrackService;
+import org.hib6498.audio_streaming.track.TrackLifecycle;
+import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.upload.domain.UploadExpiredException;
@@ -65,10 +67,13 @@ class UploadServiceTest {
   private static final long OWNER_ID = 7L;
   private static final long OTHER_ID = 8L;
 
-  @Mock TrackService trackService;
+  @Mock TrackLifecycle trackService;
   @Mock ObjectStorage objectStorage;
   @Mock StorageStatusRepository storageStatusRepository;
-  @Mock TrackEventProducer trackEventProducer;
+  @Mock TranscodeJobPublisher publisher;
+  @Mock UserService userService;
+
+  final NoTransactions tx = new NoTransactions();
 
   UploadService service;
 
@@ -82,9 +87,11 @@ class UploadServiceTest {
             trackService,
             objectStorage,
             storageStatusRepository,
-            trackEventProducer,
+            publisher,
+            userService,
             LIMITS,
-            CLOCK);
+            CLOCK,
+            tx.template());
 
     trackStatus = new AtomicReference<>(TrackStatus.DRAFT);
     lenient().when(trackService.statusOf(TRACK_ID)).thenAnswer(call -> trackStatus.get());
@@ -199,6 +206,55 @@ class UploadServiceTest {
                     .containsExactlyInAnyOrder("contentType", "sizeBytes"));
   }
 
+  @Test
+  void the_caller_is_made_known_before_any_transaction_is_opened() throws Exception {
+    when(userService.ensureKnown(OWNER_ID))
+        .thenAnswer(
+            call -> {
+              assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
+              assertThat(tx.started()).as("nothing was written before the caller is known").isZero();
+              return null;
+            });
+    when(trackService.createDraft("Night Drive", OWNER_ID)).thenReturn(TRACK_ID);
+    when(objectStorage.createUploadTicket(any(), any(), anyLong(), any()))
+        .thenReturn(ticket("http://localhost:3900/signed", "audio/mpeg"));
+    when(storageStatusRepository.save(any(StorageStatusEntity.class)))
+        .thenAnswer(call -> ((StorageStatusEntity) call.getArgument(0)).setId(UPLOAD_ID));
+
+    service.start(OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L));
+
+    verify(userService).ensureKnown(OWNER_ID);
+    assertThat(tx.started()).isEqualTo(1);
+  }
+
+  @Test
+  void an_unknown_caller_creates_nothing() {
+    doThrow(new NotFoundException(ErrorCode.USER_NOT_FOUND, "no such user"))
+        .when(userService)
+        .ensureKnown(OWNER_ID);
+
+    assertThatThrownBy(
+            () ->
+                service.start(
+                    OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L)))
+        .isInstanceOf(NotFoundException.class);
+
+    verifyNoInteractions(trackService, objectStorage, storageStatusRepository);
+    assertThat(tx.started()).isZero();
+  }
+
+  @Test
+  void a_request_that_breaks_the_limits_never_opens_a_transaction() {
+    assertThatThrownBy(
+            () ->
+                service.start(
+                    OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 2_000_000L)))
+        .isInstanceOf(InvalidInputException.class);
+
+    assertThat(tx.started()).isZero();
+    verifyNoInteractions(trackService);
+  }
+
   // ---------------------------------------------------------------- completing an upload
 
   @Test
@@ -215,7 +271,7 @@ class UploadServiceTest {
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.COMPLETED);
 
     ArgumentCaptor<TrackProcessEvent> captor = ArgumentCaptor.forClass(TrackProcessEvent.class);
-    verify(trackEventProducer).sendTrackProcessEvent(captor.capture());
+    verify(publisher).publish(captor.capture());
     assertThat(captor.getValue().trackId()).isEqualTo(TRACK_ID);
     assertThat(captor.getValue().s3Key()).isEqualTo("uploads/42/source");
     assertThat(captor.getValue().outputKey()).isEqualTo("tracks/42/audio.ogg");
@@ -232,7 +288,7 @@ class UploadServiceTest {
     CompleteUploadResponse first = service.complete(UPLOAD_ID, OWNER_ID);
     CompleteUploadResponse second = service.complete(UPLOAD_ID, OWNER_ID);
 
-    verify(trackEventProducer, times(1)).sendTrackProcessEvent(any());
+    verify(publisher, times(1)).publish(any());
     verify(objectStorage, times(1)).stat(any());
     assertThat(first.status()).isEqualTo(TrackStatus.ENCODING);
     assertThat(second.status()).isEqualTo(TrackStatus.ENCODING);
@@ -250,7 +306,7 @@ class UploadServiceTest {
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
     assertThat(trackStatus.get()).isEqualTo(TrackStatus.DRAFT);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -264,7 +320,7 @@ class UploadServiceTest {
         .isInstanceOf(UploadObjectMissingException.class);
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -281,7 +337,7 @@ class UploadServiceTest {
     CompleteUploadResponse second = service.complete(UPLOAD_ID, OWNER_ID);
 
     assertThat(second.status()).isEqualTo(TrackStatus.ENCODING);
-    verify(trackEventProducer, times(1)).sendTrackProcessEvent(any());
+    verify(publisher, times(1)).publish(any());
   }
 
   @Test
@@ -295,7 +351,7 @@ class UploadServiceTest {
         .isInstanceOf(StorageException.class);
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -309,7 +365,7 @@ class UploadServiceTest {
     CompleteUploadResponse response = service.complete(UPLOAD_ID, OWNER_ID);
 
     assertThat(response.status()).isEqualTo(TrackStatus.READY);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -323,7 +379,7 @@ class UploadServiceTest {
     CompleteUploadResponse response = service.complete(UPLOAD_ID, OWNER_ID);
 
     assertThat(response.status()).isEqualTo(TrackStatus.ENCODING);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -337,7 +393,7 @@ class UploadServiceTest {
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
     assertThat(trackStatus.get()).isEqualTo(TrackStatus.DRAFT);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -352,7 +408,7 @@ class UploadServiceTest {
             e -> assertThat(e.getCode()).isEqualTo(ErrorCode.UPLOAD_NOT_FOUND));
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
-    verifyNoInteractions(trackEventProducer);
+    verifyNoInteractions(publisher);
   }
 
   @Test
@@ -379,7 +435,7 @@ class UploadServiceTest {
         .isInstanceOf(IllegalTrackTransitionException.class);
 
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.PENDING);
-    verify(trackEventProducer, never()).sendTrackProcessEvent(any());
+    verify(publisher, never()).publish(any());
   }
 
   // ---------------------------------------------------------------- reading an upload

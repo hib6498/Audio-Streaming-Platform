@@ -1,6 +1,6 @@
 package org.hib6498.audio_streaming.upload;
 
-import org.hib6498.audio_streaming.track.TrackService;
+import org.hib6498.audio_streaming.track.TrackLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
@@ -15,10 +15,10 @@ public class TrackProcessingCompleteEventConsumer {
   static final String SUCCESS = "SUCCESS";
   static final String FAILED = "FAILED";
 
-  private final TrackService trackService;
+  private final TrackLifecycle tracks;
 
-  public TrackProcessingCompleteEventConsumer(TrackService trackService) {
-    this.trackService = trackService;
+  public TrackProcessingCompleteEventConsumer(TrackLifecycle tracks) {
+    this.tracks = tracks;
   }
 
   @RabbitListener(queues = "track.transcode.complete")
@@ -43,10 +43,10 @@ public class TrackProcessingCompleteEventConsumer {
         if (message.s3Key() == null || message.s3Key().isBlank()) {
           throw reject("SUCCESS result without s3Key for track " + message.trackId());
         }
-        trackService.markCompleteTrackUpload(message.trackId(), message.s3Key());
+        tracks.markReady(message.trackId(), message.s3Key());
       } else if (FAILED.equals(message.status())) {
         log.error("Transcode failed | trackId={} | error={}", message.trackId(), message.error());
-        trackService.markTrackFailed(message.trackId(), message.error());
+        tracks.markFailed(message.trackId(), message.error());
       } else {
         throw reject("Unknown status '" + message.status() + "' for track " + message.trackId());
       }

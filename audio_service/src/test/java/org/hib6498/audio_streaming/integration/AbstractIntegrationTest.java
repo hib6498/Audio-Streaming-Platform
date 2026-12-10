@@ -76,6 +76,9 @@ public abstract class AbstractIntegrationTest {
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
     registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+    // A transaction is the boundary of a use case: nothing may rely on a session staying open
+    // after it (Phase 6). A lazy load outside one now fails here instead of working by accident.
+    registry.add("spring.jpa.open-in-view", () -> "false");
 
     registry.add("spring.rabbitmq.host", RABBIT::getHost);
     registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);

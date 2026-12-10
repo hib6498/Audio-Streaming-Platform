@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.NonNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,9 +17,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /** Authenticates calls from other services, on /internal only. */
 @Component
 public class ServiceJWTFilter extends OncePerRequestFilter {
-  @Autowired private ApiSecurityErrorHandler errorHandler;
-  @Autowired private ServiceDetailsService serviceDetailsService;
-  @Autowired private JWTUtils jwtUtils;
+  private final ApiSecurityErrorHandler errorHandler;
+  private final ServiceDetailsService serviceDetailsService;
+  private final JWTUtils jwtUtils;
+
+  public ServiceJWTFilter(
+      ApiSecurityErrorHandler errorHandler,
+      ServiceDetailsService serviceDetailsService,
+      JWTUtils jwtUtils) {
+    this.errorHandler = errorHandler;
+    this.serviceDetailsService = serviceDetailsService;
+    this.jwtUtils = jwtUtils;
+  }
 
   @Override
   protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {

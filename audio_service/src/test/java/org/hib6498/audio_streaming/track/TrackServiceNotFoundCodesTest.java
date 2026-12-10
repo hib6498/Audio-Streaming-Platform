@@ -9,6 +9,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,14 +23,16 @@ class TrackServiceNotFoundCodesTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock TrackUserService trackUserService;
+  @Mock TrackQueryService trackQueryService;
+  final NoTransactions tx = new NoTransactions();
   @Mock ApplicationEventPublisher events;
   TrackService service;
 
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
+        new TrackService(
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
     // lenient: each test uses only some of these lookups
     lenient().when(trackRepository.findById(99L)).thenReturn(Optional.empty());
     lenient().when(trackRepository.findByIdWithFeatures(99L)).thenReturn(Optional.empty());
@@ -37,7 +40,8 @@ class TrackServiceNotFoundCodesTest {
 
   @Test
   void reading_a_missing_track() {
-    assertThat(codeOf(() -> service.statusOf(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
+    // the lifecycle calls are covered in TrackLifecycleTest
+    assertThat(codeOf(() -> service.requireOwned(99L, 1L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }
 
   @Test
@@ -45,15 +49,9 @@ class TrackServiceNotFoundCodesTest {
     PatchTrackRequest patch = new PatchTrackRequest();
     patch.setTitle("x");
 
-    assertThat(codeOf(() -> service.requireOwned(99L, 1L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.updateTrack(99L, 1L, patch)))
         .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
     assertThat(codeOf(() -> service.deleteTrack(99L, 1L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
-    assertThat(codeOf(() -> service.markCompleteTrackUpload(99L, "tracks/99/audio.ogg")))
-        .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
-    assertThat(codeOf(() -> service.markTrackFailed(99L, "boom")))
-        .isEqualTo(ErrorCode.TRACK_NOT_FOUND);
-    assertThat(codeOf(() -> service.markEncoding(99L))).isEqualTo(ErrorCode.TRACK_NOT_FOUND);
   }
 
   private static ErrorCode codeOf(Runnable call) {

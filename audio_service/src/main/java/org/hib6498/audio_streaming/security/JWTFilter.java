@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import lombok.NonNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -15,8 +14,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class JWTFilter extends OncePerRequestFilter {
-  @Autowired private ApiSecurityErrorHandler errorHandler;
-  @Autowired private JWTUtils jwtUtils;
+  private final ApiSecurityErrorHandler errorHandler;
+  private final JWTUtils jwtUtils;
+
+  public JWTFilter(ApiSecurityErrorHandler errorHandler, JWTUtils jwtUtils) {
+    this.errorHandler = errorHandler;
+    this.jwtUtils = jwtUtils;
+  }
 
   @Override
   protected void doFilterInternal(

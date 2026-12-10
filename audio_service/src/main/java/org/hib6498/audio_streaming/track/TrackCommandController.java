@@ -23,15 +23,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class TrackCommandController {
   private final TrackService trackService;
   private final TrackArtworkService artworkService;
-  private final TrackQueryService queryService;
 
-  public TrackCommandController(
-      TrackService trackService,
-      TrackArtworkService artworkService,
-      TrackQueryService queryService) {
+  public TrackCommandController(TrackService trackService, TrackArtworkService artworkService) {
     this.trackService = trackService;
     this.artworkService = artworkService;
-    this.queryService = queryService;
   }
 
   @PatchMapping("/{trackId}")
@@ -39,8 +34,7 @@ public class TrackCommandController {
       @PathVariable Long trackId,
       @RequestBody PatchTrackRequest patch,
       @AuthenticationPrincipal AuthenticatedUser principal) {
-    trackService.updateTrack(trackId, principal.userId(), patch);
-    return queryService.get(trackId, principal.userId());
+    return trackService.updateTrack(trackId, principal.userId(), patch);
   }
 
   @PutMapping(path = "/{trackId}/artwork", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

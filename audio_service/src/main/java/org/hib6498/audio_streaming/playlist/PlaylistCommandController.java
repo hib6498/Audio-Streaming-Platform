@@ -6,8 +6,6 @@ import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
-import org.hib6498.audio_streaming.user.UserRef;
-import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,14 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/playlists")
 public class PlaylistCommandController {
   private final PlaylistService playlistService;
-  private final PlaylistQueryService queryService;
-  private final UserService userService;
 
-  public PlaylistCommandController(
-      PlaylistService playlistService, PlaylistQueryService queryService, UserService userService) {
+  public PlaylistCommandController(PlaylistService playlistService) {
     this.playlistService = playlistService;
-    this.queryService = queryService;
-    this.userService = userService;
   }
 
   @PostMapping
@@ -39,11 +32,10 @@ public class PlaylistCommandController {
       @RequestBody CreatePlaylistRequest request,
       @AuthenticationPrincipal AuthenticatedUser principal,
       HttpServletRequest http) {
-    // Resolved before the service opens its transaction: this may call the auth service.
-    UserRef owner = userService.ensureKnown(principal == null ? null : principal.userId());
-    Long playlistId = playlistService.create(owner.userId(), request);
-    URI location = URI.create(http.getContextPath() + "/playlists/" + playlistId);
-    return ResponseEntity.created(location).body(queryService.get(playlistId));
+    PlaylistResponse created =
+        playlistService.create(principal == null ? null : principal.userId(), request);
+    URI location = URI.create(http.getContextPath() + "/playlists/" + created.playlistId());
+    return ResponseEntity.created(location).body(created);
   }
 
   @PatchMapping("/{playlistId}")
@@ -51,8 +43,7 @@ public class PlaylistCommandController {
       @PathVariable Long playlistId,
       @RequestBody PatchPlaylistRequest patch,
       @AuthenticationPrincipal AuthenticatedUser principal) {
-    playlistService.update(playlistId, principal.userId(), patch);
-    return queryService.get(playlistId);
+    return playlistService.update(playlistId, principal.userId(), patch);
   }
 
   @DeleteMapping("/{playlistId}")

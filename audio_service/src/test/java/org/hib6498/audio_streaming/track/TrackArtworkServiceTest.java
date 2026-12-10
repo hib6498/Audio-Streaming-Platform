@@ -4,8 +4,10 @@ import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 
 /**
  * Entities are never passed to assertThat: their Lombok toString() is circular. The signatures are
@@ -59,18 +62,21 @@ class TrackArtworkServiceTest {
   @Mock TrackQueryService trackQueryService;
   @Mock ObjectStorage objectStorage;
 
+  final NoTransactions tx = new NoTransactions();
   TrackArtworkService service;
 
   @BeforeEach
   void setUp() {
-    service = new TrackArtworkService(trackService, trackQueryService, objectStorage, LIMITS);
+    service =
+        new TrackArtworkService(
+            trackService, trackQueryService, objectStorage, LIMITS, tx.template());
   }
 
   // ---------------------------------------------------------------- reading
 
   @Test
   void a_track_without_artwork_gets_the_default_image() {
-    when(trackQueryService.findVisible(TRACK_ID, null)).thenReturn(track(null, null));
+    when(trackQueryService.artworkOf(TRACK_ID, null)).thenReturn(ref(null, null));
 
     TrackArtworkService.Artwork artwork = service.get(TRACK_ID, null);
 
@@ -81,8 +87,8 @@ class TrackArtworkServiceTest {
 
   @Test
   void a_track_with_artwork_gets_that_file_with_its_stored_content_type() throws Exception {
-    when(trackQueryService.findVisible(TRACK_ID, null))
-        .thenReturn(track("artwork/tracks/10/old.webp", "image/webp"));
+    when(trackQueryService.artworkOf(TRACK_ID, null))
+        .thenReturn(ref("artwork/tracks/10/old.webp", "image/webp"));
     when(objectStorage.get(StorageKey.assets("artwork/tracks/10/old.webp")))
         .thenReturn(
             Optional.of(
@@ -96,8 +102,8 @@ class TrackArtworkServiceTest {
 
   @Test
   void artwork_that_has_gone_missing_from_storage_falls_back_to_the_default_image() {
-    when(trackQueryService.findVisible(TRACK_ID, null))
-        .thenReturn(track("artwork/tracks/10/gone.png", "image/png"));
+    when(trackQueryService.artworkOf(TRACK_ID, null))
+        .thenReturn(ref("artwork/tracks/10/gone.png", "image/png"));
     when(objectStorage.get(StorageKey.assets("artwork/tracks/10/gone.png")))
         .thenReturn(Optional.empty());
 
@@ -109,7 +115,7 @@ class TrackArtworkServiceTest {
 
   @Test
   void artwork_of_a_track_the_caller_may_not_see_is_not_found() {
-    when(trackQueryService.findVisible(TRACK_ID, 2L))
+    when(trackQueryService.artworkOf(TRACK_ID, 2L))
         .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "no"));
 
     assertThatThrownBy(() -> service.get(TRACK_ID, 2L)).isInstanceOf(NotFoundException.class);
@@ -267,6 +273,76 @@ class TrackArtworkServiceTest {
     verifyNoInteractions(objectStorage);
   }
 
+  // ---------------------------------------------------------------- transactions around storage
+
+  @Test
+  void the_file_is_stored_with_no_transaction_open() {
+    when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track(null, null));
+    doAnswer(
+            call -> {
+              assertThat(tx.isOpen()).as("a transaction is open while storing").isFalse();
+              return null;
+            })
+        .when(objectStorage)
+        .put(any(), any(InputStream.class), eq((long) PNG.length), any());
+
+    service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG));
+
+    verify(objectStorage).put(any(), any(InputStream.class), eq((long) PNG.length), any());
+    assertThat(tx.started()).as("one to authorize, one to change the row").isEqualTo(2);
+  }
+
+  @Test
+  void the_previous_file_is_removed_only_after_the_row_has_changed() {
+    TrackEntity track = track("artwork/tracks/10/old.jpg", "image/jpeg");
+    when(trackService.requireOwned(TRACK_ID, OWNER_ID)).thenReturn(track);
+    doAnswer(
+            call -> {
+              assertThat(tx.isOpen()).isFalse();
+              assertThat(track.getCoverArtKey()).startsWith("artwork/tracks/10/").endsWith(".png");
+              return null;
+            })
+        .when(objectStorage)
+        .delete(StorageKey.assets("artwork/tracks/10/old.jpg"));
+
+    service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG));
+
+    verify(objectStorage).delete(StorageKey.assets("artwork/tracks/10/old.jpg"));
+  }
+
+  @Test
+  void when_the_track_is_gone_by_the_time_the_row_is_changed_the_new_file_is_removed_again() {
+    TrackEntity track = track("artwork/tracks/10/old.jpg", "image/jpeg");
+    when(trackService.requireOwned(TRACK_ID, OWNER_ID))
+        .thenReturn(track)
+        .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "gone"));
+
+    assertThatThrownBy(() -> service.replace(TRACK_ID, OWNER_ID, file("c.png", "image/png", PNG)))
+        .isInstanceOf(NotFoundException.class);
+
+    ArgumentCaptor<StorageKey> stored = ArgumentCaptor.forClass(StorageKey.class);
+    verify(objectStorage).put(stored.capture(), any(InputStream.class), anyLong(), any());
+    verify(objectStorage).delete(stored.getValue());
+    verify(objectStorage, never()).delete(StorageKey.assets("artwork/tracks/10/old.jpg"));
+    assertThat(track.getCoverArtKey()).isEqualTo("artwork/tracks/10/old.jpg");
+  }
+
+  @Test
+  void reading_the_artwork_asks_the_database_first_and_storage_with_no_transaction() {
+    when(trackQueryService.artworkOf(TRACK_ID, null))
+        .thenReturn(ref("artwork/tracks/10/a.png", "image/png"));
+    when(objectStorage.get(StorageKey.assets("artwork/tracks/10/a.png")))
+        .thenAnswer(
+            call -> {
+              assertThat(tx.isOpen()).isFalse();
+              return Optional.empty();
+            });
+
+    service.get(TRACK_ID, null);
+
+    assertThat(tx.started()).isZero();
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private static ErrorCode codeOf(Runnable call) {
@@ -280,6 +356,10 @@ class TrackArtworkServiceTest {
 
   private static MockMultipartFile file(String name, String contentType, byte[] bytes) {
     return new MockMultipartFile("file", name, contentType, bytes);
+  }
+
+  private static TrackQueryService.ArtworkRef ref(String key, String contentType) {
+    return new TrackQueryService.ArtworkRef(key, contentType);
   }
 
   private static TrackEntity track(String coverArt, String coverArtContentType) {

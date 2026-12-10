@@ -1,14 +1,18 @@
 package com.akash.auth_microservice.audio_client;
 
 import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
 public class CredentialsSeed {
-  @Autowired ServiceRepository serviceRepository;
-  @Autowired PasswordEncoder passwordEncoder;
+  private final ServiceRepository serviceRepository;
+  private final PasswordEncoder passwordEncoder;
+
+  public CredentialsSeed(ServiceRepository serviceRepository, PasswordEncoder passwordEncoder) {
+    this.serviceRepository = serviceRepository;
+    this.passwordEncoder = passwordEncoder;
+  }
 
   @PostConstruct
   private void registerAudioService() {

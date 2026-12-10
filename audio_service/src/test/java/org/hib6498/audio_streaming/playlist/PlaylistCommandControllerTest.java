@@ -29,16 +29,16 @@ import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
-import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
-import org.hib6498.audio_streaming.exceptions.ForbiddenException;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
+import org.hib6498.audio_streaming.playlist.domain.NotPlaylistOwnerException;
+import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.user.UserRef;
-import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,8 +62,6 @@ class PlaylistCommandControllerTest {
   private static final Instant CREATED = Instant.parse("2026-12-01T10:15:30Z");
 
   private final PlaylistService playlistService = mock(PlaylistService.class);
-  private final UserService userService = mock(UserService.class);
-  private final PlaylistRepository playlistRepository = mock(PlaylistRepository.class);
   private static final UserRef ADA = new UserRef(7L, "Ada", "/api/v1/users/7/avatar");
 
   private final AuthenticatedUser caller = new AuthenticatedUser(7L);
@@ -76,14 +74,8 @@ class PlaylistCommandControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
     ObjectMapper mapper = builder.build();
 
-    PlaylistResponseMapper responseMapper = new PlaylistResponseMapper(new ApiPaths("/api/v1"));
-    when(userService.refs(Set.of(7L))).thenReturn(Map.of(7L, ADA));
-    PlaylistQueryService queryService =
-        new PlaylistQueryService(playlistRepository, responseMapper, userService);
-
     mvc =
-        MockMvcBuilders.standaloneSetup(
-                new PlaylistCommandController(playlistService, queryService, userService))
+        MockMvcBuilders.standaloneSetup(new PlaylistCommandController(playlistService))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
@@ -98,13 +90,10 @@ class PlaylistCommandControllerTest {
     SecurityContextHolder.clearContext();
   }
 
-  private PlaylistEntity playlist(String title, String description) {
-    return new PlaylistEntity()
-        .setPlaylistId(5L)
-        .setTitle(title)
-        .setDescription(description)
-        .setCreatedAt(Timestamp.from(CREATED))
-        .setOwnerId(7L);
+  /** What the service answers with: the playlist as it is now. */
+  private static PlaylistResponse playlist(String title, String description) {
+    return new PlaylistResponse(
+        5L, title, description, ADA, CREATED, "/api/v1/playlists/5/artwork");
   }
 
   private static NotFoundException playlistNotFound() {
@@ -115,10 +104,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void creating_is_201_with_a_location_and_the_new_playlist() throws Exception {
-    when(userService.ensureKnown(7L)).thenReturn(ADA);
-    when(playlistService.create(eq(7L), any())).thenReturn(5L);
-    when(playlistRepository.findById(5L))
-        .thenReturn(Optional.of(playlist("Road trip", "Long drives")));
+    when(playlistService.create(eq(7L), any())).thenReturn(playlist("Road trip", "Long drives"));
 
     mvc.perform(
             post("/playlists")
@@ -144,9 +130,9 @@ class PlaylistCommandControllerTest {
 
   @Test
   void an_invalid_playlist_is_422_with_the_list_of_problems() throws Exception {
-    when(userService.ensureKnown(7L)).thenReturn(ADA);
-    doThrow(
-            new ValidationFailedException(List.of(new FieldIssue("title", "must not be blank")))).when(playlistService).create(any(), any());
+    doThrow(new InvalidInputException(List.of(new Issue("title", "must not be blank"))))
+        .when(playlistService)
+        .create(any(), any());
 
     mvc.perform(
             post("/playlists").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\" \"}"))
@@ -169,7 +155,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void updating_is_200_with_the_whole_playlist() throws Exception {
-    when(playlistRepository.findById(5L)).thenReturn(Optional.of(playlist("Night drive", null)));
+    when(playlistService.update(eq(5L), eq(7L), any())).thenReturn(playlist("Night drive", null));
 
     mvc.perform(
             patch("/playlists/5")
@@ -184,7 +170,7 @@ class PlaylistCommandControllerTest {
   @Test
   void a_field_that_is_absent_and_one_that_is_null_reach_the_service_differently()
       throws Exception {
-    when(playlistRepository.findById(5L)).thenReturn(Optional.of(playlist("Road trip", null)));
+    when(playlistService.update(eq(5L), eq(7L), any())).thenReturn(playlist("Road trip", null));
 
     mvc.perform(
             patch("/playlists/5")
@@ -202,7 +188,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void a_playlist_that_is_not_yours_is_403_on_update() throws Exception {
-    doThrow(new ForbiddenException("You do not own this playlist")).when(playlistService).update(any(), any(), any());
+    doThrow(new NotPlaylistOwnerException()).when(playlistService).update(any(), any(), any());
 
     mvc.perform(
             patch("/playlists/5")
@@ -214,7 +200,9 @@ class PlaylistCommandControllerTest {
 
   @Test
   void an_update_that_fails_validation_is_422() throws Exception {
-    doThrow(new ValidationFailedException(List.of(new FieldIssue("body", "empty")))).when(playlistService).update(any(), any(), any());
+    doThrow(new InvalidInputException(List.of(new Issue("body", "empty"))))
+        .when(playlistService)
+        .update(any(), any(), any());
 
     mvc.perform(patch("/playlists/5").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isUnprocessableEntity())
@@ -255,7 +243,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void deleting_a_playlist_that_is_not_yours_is_403() throws Exception {
-    doThrow(new ForbiddenException("You do not own this playlist"))
+    doThrow(new NotPlaylistOwnerException())
         .when(playlistService)
         .delete(5L, 7L);
 
@@ -297,7 +285,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void adding_to_a_playlist_that_is_not_yours_is_403() throws Exception {
-    doThrow(new ForbiddenException("You do not own this playlist"))
+    doThrow(new NotPlaylistOwnerException())
         .when(playlistService)
         .addTrack(5L, 10L, 7L);
 

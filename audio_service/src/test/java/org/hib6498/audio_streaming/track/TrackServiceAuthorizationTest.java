@@ -19,6 +19,7 @@ import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +43,8 @@ class TrackServiceAuthorizationTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock TrackUserService trackUserService;
+  @Mock TrackQueryService trackQueryService;
+  final NoTransactions tx = new NoTransactions();
   @Mock ApplicationEventPublisher events;
 
   TrackService service;
@@ -50,7 +52,8 @@ class TrackServiceAuthorizationTest {
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
+        new TrackService(
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
   }
 
   // ---------------------------------------------------------------- the ownership gate

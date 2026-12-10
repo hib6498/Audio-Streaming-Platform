@@ -134,6 +134,18 @@ public class TrackQueryService {
     TrackDomainMapper.toDomain(findVisible(trackId, callerId)).requireReady();
   }
 
+  /** Where a track's artwork is stored. {@code key} is null when the track has none. */
+  record ArtworkRef(String key, String contentType) {}
+
+  /**
+   * Which stored file is this track's artwork, if the caller may see the track. Only the database
+   * is read, so the caller can fetch the file afterwards with no transaction open.
+   */
+  ArtworkRef artworkOf(Long trackId, Long callerId) {
+    TrackEntity track = findVisible(trackId, callerId);
+    return new ArtworkRef(track.getCoverArtKey(), track.getCoverArtContentType());
+  }
+
   /** The track, if this caller may see it: missing and hidden answer the same way. */
   TrackEntity findVisible(Long trackId, Long callerId) {
     TrackEntity entity =

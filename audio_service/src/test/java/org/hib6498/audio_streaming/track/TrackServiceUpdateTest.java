@@ -17,7 +17,9 @@ import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
+import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +43,8 @@ class TrackServiceUpdateTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock TrackUserService trackUserService;
+  @Mock TrackQueryService trackQueryService;
+  final NoTransactions tx = new NoTransactions();
   @Mock ApplicationEventPublisher events;
 
   TrackService service;
@@ -50,7 +53,8 @@ class TrackServiceUpdateTest {
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
+        new TrackService(
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
     track = trackOwnedBy(OWNER_ID);
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
   }
@@ -125,6 +129,42 @@ class TrackServiceUpdateTest {
     service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"title\":\"" + "x".repeat(255) + "\"}"));
 
     assertThat(track.getTitle()).hasSize(255);
+  }
+
+  // ---------------------------------------------------------------- the answer and the transactions
+
+  @Test
+  void the_answer_is_the_track_as_it_now_is_built_for_the_caller() {
+    TrackResponse answer = org.mockito.Mockito.mock(TrackResponse.class);
+    when(trackQueryService.toResponse(track, OWNER_ID)).thenReturn(answer);
+
+    TrackResponse result =
+        service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"title\":\"New title\"}"));
+
+    assertThat(result).isSameAs(answer);
+    assertThat(track.getTitle()).isEqualTo("New title");
+  }
+
+  @Test
+  void the_users_are_looked_up_with_no_transaction_open() {
+    when(userService.resolveKnown(List.of(9L)))
+        .thenAnswer(
+            call -> {
+              assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
+              return Set.of(9L);
+            });
+
+    service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[9]}"));
+
+    assertThat(tx.started()).as("one transaction to check, one to apply").isEqualTo(2);
+    assertThat(tx.isOpen()).isFalse();
+  }
+
+  @Test
+  void a_patch_that_needs_no_lookup_is_still_checked_and_applied_in_separate_transactions() {
+    service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"title\":\"T\"}"));
+
+    assertThat(tx.started()).isEqualTo(2);
   }
 
   // ---------------------------------------------------------------- what is rejected

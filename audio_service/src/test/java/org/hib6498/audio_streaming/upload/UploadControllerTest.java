@@ -29,8 +29,6 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
-import org.hib6498.audio_streaming.user.UserRef;
-import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,7 +53,6 @@ class UploadControllerTest {
   private static final Instant EXPIRES = Instant.parse("2026-12-01T10:35:30Z");
 
   private final UploadService uploadService = mock(UploadService.class);
-  private final UserService userService = mock(UserService.class);
   private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
@@ -70,7 +67,7 @@ class UploadControllerTest {
     ObjectMapper mapper = builder.build();
 
     mvc =
-        MockMvcBuilders.standaloneSetup(new UploadController(uploadService, userService))
+        MockMvcBuilders.standaloneSetup(new UploadController(uploadService))
             .setControllerAdvice(new ApiExceptionHandler())
             .setValidator(validator)
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -79,7 +76,6 @@ class UploadControllerTest {
 
     SecurityContextHolder.getContext()
         .setAuthentication(new UsernamePasswordAuthenticationToken(caller, "", List.of()));
-    when(userService.ensureKnown(7L)).thenReturn(new UserRef(7L, "Ada", "/api/v1/users/7/avatar"));
   }
 
   @AfterEach

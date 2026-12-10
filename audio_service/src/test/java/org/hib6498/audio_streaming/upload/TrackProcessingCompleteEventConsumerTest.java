@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.track.TrackService;
+import org.hib6498.audio_streaming.track.TrackLifecycle;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
@@ -23,7 +23,7 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 @ExtendWith(MockitoExtension.class)
 class TrackProcessingCompleteEventConsumerTest {
 
-  @Mock TrackService trackService;
+  @Mock TrackLifecycle trackService;
   TrackProcessingCompleteEventConsumer consumer;
 
   @BeforeEach
@@ -36,16 +36,16 @@ class TrackProcessingCompleteEventConsumerTest {
     consumer.onTranscodeResult(
         new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null));
 
-    verify(trackService).markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
-    verify(trackService, never()).markTrackFailed(any(), any());
+    verify(trackService).markReady(10L, "tracks/10/audio.ogg");
+    verify(trackService, never()).markFailed(any(), any());
   }
 
   @Test
   void failure_marks_track_failed_and_never_ready() {
     consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad codec", null));
 
-    verify(trackService).markTrackFailed(10L, "bad codec");
-    verify(trackService, never()).markCompleteTrackUpload(any(), any());
+    verify(trackService).markFailed(10L, "bad codec");
+    verify(trackService, never()).markReady(any(), any());
   }
 
   @Test
@@ -77,7 +77,7 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void result_for_a_deleted_track_is_swallowed_so_it_is_not_redelivered_forever() {
-    doThrow(new NotFoundException("gone")).when(trackService).markTrackFailed(10L, "x");
+    doThrow(new NotFoundException("gone")).when(trackService).markFailed(10L, "x");
 
     assertThatCode(() ->
             consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "x", null)))
@@ -88,7 +88,7 @@ class TrackProcessingCompleteEventConsumerTest {
   void a_result_the_track_can_never_accept_is_rejected_without_requeue() {
     doThrow(new IllegalTrackTransitionException(10L, TrackStatus.DRAFT, "become ready"))
         .when(trackService)
-        .markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
+        .markReady(10L, "tracks/10/audio.ogg");
 
     var message = new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null);
 
@@ -101,7 +101,7 @@ class TrackProcessingCompleteEventConsumerTest {
     consumer.onTranscodeResult(
         new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null));
 
-    verify(trackService).markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
+    verify(trackService).markReady(10L, "tracks/10/audio.ogg");
   }
 
   @Test

@@ -10,9 +10,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
-// note: i dont think this will be used anymore
-// this was used before rabbitmq was introduced in this project.
-// but just in case if queue is busy, these synchronous calls shall be used
+/** The two clients for auth_service: one signs in as this service, the other uses that sign-in. */
 @Slf4j
 @Configuration
 public class WebClientConfig {

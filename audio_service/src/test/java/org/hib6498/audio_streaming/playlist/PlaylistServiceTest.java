@@ -17,9 +17,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
-import org.hib6498.audio_streaming.exceptions.ForbiddenException;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
+import org.hib6498.audio_streaming.playlist.domain.NotPlaylistOwnerException;
+import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
+import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
-import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.track.TrackQueryService;
@@ -51,7 +55,9 @@ class PlaylistServiceTest {
   @Mock PlaylistTrackRepository playlistTrackRepository;
   @Mock PlaylistQueryService playlistQueryService;
   @Mock TrackQueryService trackQueryService;
+  @Mock UserService userService;
 
+  final NoTransactions tx = new NoTransactions();
   PlaylistService service;
 
   @BeforeEach
@@ -62,7 +68,9 @@ class PlaylistServiceTest {
             playlistTrackRepository,
             playlistQueryService,
             trackQueryService,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            userService,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            tx.template());
   }
 
   private PlaylistEntity ownedPlaylist() {
@@ -89,12 +97,12 @@ class PlaylistServiceTest {
   @Test
   void creating_trims_the_title_and_makes_the_caller_the_owner() {
     Long owner = OWNER_ID;
-    when(playlistRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(playlistRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(owner, new CreatePlaylistRequest("  Road trip \n", "Long drives"));
 
     ArgumentCaptor<PlaylistEntity> saved = ArgumentCaptor.forClass(PlaylistEntity.class);
-    verify(playlistRepository).save(saved.capture());
+    verify(playlistRepository).saveAndFlush(saved.capture());
     assertThat(saved.getValue().getTitle()).isEqualTo("Road trip");
     assertThat(saved.getValue().getDescription()).isEqualTo("Long drives");
     assertThat(saved.getValue().getOwnerId()).isEqualTo(OWNER_ID);
@@ -103,24 +111,24 @@ class PlaylistServiceTest {
   @Test
   void a_missing_or_blank_description_is_stored_as_no_description() {
     Long owner = OWNER_ID;
-    when(playlistRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(playlistRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(owner, new CreatePlaylistRequest("A", null));
     service.create(owner, new CreatePlaylistRequest("B", "   "));
 
     ArgumentCaptor<PlaylistEntity> saved = ArgumentCaptor.forClass(PlaylistEntity.class);
-    verify(playlistRepository, times(2)).save(saved.capture());
+    verify(playlistRepository, times(2)).saveAndFlush(saved.capture());
     assertThat(saved.getAllValues()).extracting(PlaylistEntity::getDescription).containsOnlyNulls();
   }
 
   @Test
   void the_limits_are_inclusive_255_characters_is_fine() {
     Long owner = OWNER_ID;
-    when(playlistRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(playlistRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(owner, new CreatePlaylistRequest("t".repeat(255), "d".repeat(255)));
 
-    verify(playlistRepository).save(any());
+    verify(playlistRepository).saveAndFlush(any());
   }
 
   @Test
@@ -130,10 +138,10 @@ class PlaylistServiceTest {
     assertThatThrownBy(
             () -> service.create(owner, new CreatePlaylistRequest("   ", "d".repeat(256))))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
+            InvalidInputException.class,
             e ->
-                assertThat(e.getErrors())
-                    .extracting(issue -> issue.field())
+                assertThat(e.issues())
+                    .extracting(Issue::field)
                     .containsExactly("title", "description"));
 
     verifyNoInteractions(playlistRepository);
@@ -144,22 +152,58 @@ class PlaylistServiceTest {
     Long owner = OWNER_ID;
 
     assertThatThrownBy(() -> service.create(owner, new CreatePlaylistRequest(null, null)))
-        .isInstanceOf(ValidationFailedException.class);
+        .isInstanceOf(InvalidInputException.class);
     assertThatThrownBy(
             () -> service.create(owner, new CreatePlaylistRequest("t".repeat(256), null)))
-        .isInstanceOf(ValidationFailedException.class);
+        .isInstanceOf(InvalidInputException.class);
 
     verifyNoInteractions(playlistRepository);
   }
 
   @Test
-  void creating_returns_the_id_of_the_new_playlist() {
-    when(playlistRepository.save(any()))
+  void creating_answers_with_the_stored_playlist() {
+    PlaylistResponse answer = org.mockito.Mockito.mock(PlaylistResponse.class);
+    when(playlistRepository.saveAndFlush(any()))
         .thenAnswer(call -> ((PlaylistEntity) call.getArgument(0)).setPlaylistId(55L));
+    when(playlistQueryService.toResponse(any(PlaylistEntity.class))).thenReturn(answer);
 
-    Long id = service.create(OWNER_ID, new CreatePlaylistRequest("Road trip", null));
+    PlaylistResponse response =
+        service.create(OWNER_ID, new CreatePlaylistRequest("Road trip", null));
 
-    assertThat(id).isEqualTo(55L);
+    assertThat(response).isSameAs(answer);
+    ArgumentCaptor<PlaylistEntity> built = ArgumentCaptor.forClass(PlaylistEntity.class);
+    verify(playlistQueryService).toResponse(built.capture());
+    assertThat(built.getValue().getPlaylistId()).isEqualTo(55L);
+  }
+
+  @Test
+  void the_caller_is_made_known_before_a_transaction_is_opened() {
+    when(userService.ensureKnown(OWNER_ID))
+        .thenAnswer(
+            call -> {
+              assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
+              assertThat(tx.started()).isZero();
+              return null;
+            });
+    when(playlistRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+    service.create(OWNER_ID, new CreatePlaylistRequest("Road trip", null));
+
+    verify(userService).ensureKnown(OWNER_ID);
+    assertThat(tx.started()).isEqualTo(1);
+  }
+
+  @Test
+  void an_unknown_caller_creates_nothing() {
+    doThrow(new NotFoundException(ErrorCode.USER_NOT_FOUND, "no such user"))
+        .when(userService)
+        .ensureKnown(OWNER_ID);
+
+    assertThatThrownBy(() -> service.create(OWNER_ID, new CreatePlaylistRequest("Road trip", null)))
+        .isInstanceOf(NotFoundException.class);
+
+    verifyNoInteractions(playlistRepository);
+    assertThat(tx.started()).isZero();
   }
 
   // ---------------------------------------------------------------- update
@@ -174,6 +218,17 @@ class PlaylistServiceTest {
 
     assertThat(playlist.getTitle()).isEqualTo("Night drive");
     assertThat(playlist.getDescription()).isEqualTo("Long drives");
+  }
+
+  @Test
+  void updating_answers_with_the_playlist_as_it_now_is() {
+    PlaylistEntity playlist = ownedPlaylist();
+    PlaylistResponse answer = org.mockito.Mockito.mock(PlaylistResponse.class);
+    when(playlistQueryService.toResponse(playlist)).thenReturn(answer);
+    PatchPlaylistRequest patch = new PatchPlaylistRequest();
+    patch.setTitle("Night drive");
+
+    assertThat(service.update(PLAYLIST_ID, OWNER_ID, patch)).isSameAs(answer);
   }
 
   @Test
@@ -197,8 +252,8 @@ class PlaylistServiceTest {
 
     assertThatThrownBy(() -> service.update(PLAYLIST_ID, OWNER_ID, patch))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
-            e -> assertThat(e.getErrors()).extracting(i -> i.field()).containsExactly("title"));
+            InvalidInputException.class,
+            e -> assertThat(e.issues()).extracting(Issue::field).containsExactly("title"));
 
     assertThat(playlist.getTitle()).isEqualTo("Road trip");
     assertThat(playlist.getDescription()).isEqualTo("Long drives");
@@ -210,8 +265,8 @@ class PlaylistServiceTest {
 
     assertThatThrownBy(() -> service.update(PLAYLIST_ID, OWNER_ID, new PatchPlaylistRequest()))
         .isInstanceOfSatisfying(
-            ValidationFailedException.class,
-            e -> assertThat(e.getErrors()).extracting(i -> i.field()).containsExactly("body"));
+            InvalidInputException.class,
+            e -> assertThat(e.issues()).extracting(Issue::field).containsExactly("body"));
   }
 
   @Test
@@ -219,7 +274,7 @@ class PlaylistServiceTest {
     ownedPlaylist();
 
     assertThatThrownBy(() -> service.update(PLAYLIST_ID, OTHER_ID, new PatchPlaylistRequest()))
-        .isInstanceOf(ForbiddenException.class)
+        .isInstanceOf(NotPlaylistOwnerException.class)
         .hasMessage("You do not own this playlist");
   }
 
@@ -250,7 +305,7 @@ class PlaylistServiceTest {
     ownedPlaylist();
 
     assertThatThrownBy(() -> service.delete(PLAYLIST_ID, OTHER_ID))
-        .isInstanceOf(ForbiddenException.class);
+        .isInstanceOf(NotPlaylistOwnerException.class);
 
     verifyNoInteractions(playlistTrackRepository);
     verify(playlistRepository, never()).delete(any());
@@ -280,7 +335,7 @@ class PlaylistServiceTest {
     ownedPlaylist();
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OTHER_ID))
-        .isInstanceOf(ForbiddenException.class);
+        .isInstanceOf(NotPlaylistOwnerException.class);
 
     verifyNoInteractions(trackQueryService, playlistTrackRepository);
   }
@@ -334,7 +389,7 @@ class PlaylistServiceTest {
     ownedPlaylist();
 
     assertThatThrownBy(() -> service.removeTrack(PLAYLIST_ID, TRACK_ID, OTHER_ID))
-        .isInstanceOf(ForbiddenException.class);
+        .isInstanceOf(NotPlaylistOwnerException.class);
 
     verifyNoInteractions(playlistTrackRepository);
   }

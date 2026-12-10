@@ -1,13 +1,16 @@
 package com.akash.auth_microservice.audio_client;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 @org.springframework.stereotype.Service
 public class ServiceDetailsService implements UserDetailsService {
-  @Autowired private ServiceRepository serviceRepository;
+  private final ServiceRepository serviceRepository;
+
+  public ServiceDetailsService(ServiceRepository serviceRepository) {
+    this.serviceRepository = serviceRepository;
+  }
 
   @Override
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {

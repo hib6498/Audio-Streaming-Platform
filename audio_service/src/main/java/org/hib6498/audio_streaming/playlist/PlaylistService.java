@@ -2,81 +2,83 @@ package org.hib6498.audio_streaming.playlist;
 
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import org.hib6498.audio_streaming.exceptions.ApiException;
-import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
-import org.hib6498.audio_streaming.exceptions.ErrorCode;
-import org.hib6498.audio_streaming.exceptions.ForbiddenException;
-import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
+import org.hib6498.audio_streaming.playlist.domain.Playlist;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
+import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.track.TrackQueryService;
+import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** Everything that changes a playlist. Reads live in {@link PlaylistQueryService}. */
+/**
+ * Everything that changes a playlist: one public method per business operation, each holding its
+ * own transaction boundary. The rules (what a valid title is, who may change a playlist) are the
+ * domain's ({@link Playlist}); reads live in {@link PlaylistQueryService}.
+ */
 @Service
 public class PlaylistService {
-  static final int MAX_TITLE_LENGTH = 255;
-  static final int MAX_DESCRIPTION_LENGTH = 255;
-
   private final PlaylistRepository playlistRepository;
   private final PlaylistTrackRepository playlistTrackRepository;
   private final PlaylistQueryService playlistQueryService;
   private final TrackQueryService trackQueryService;
+  private final UserService userService;
   private final Clock clock;
+  private final TransactionTemplate transaction;
 
   public PlaylistService(
       PlaylistRepository playlistRepository,
       PlaylistTrackRepository playlistTrackRepository,
       PlaylistQueryService playlistQueryService,
       TrackQueryService trackQueryService,
-      Clock clock) {
+      UserService userService,
+      Clock clock,
+      TransactionTemplate transaction) {
     this.playlistRepository = playlistRepository;
     this.playlistTrackRepository = playlistTrackRepository;
     this.playlistQueryService = playlistQueryService;
     this.trackQueryService = trackQueryService;
+    this.userService = userService;
     this.clock = clock;
+    this.transaction = transaction;
   }
 
-  @Transactional
-  /** Returns the new playlist's id. */
-  public Long create(Long ownerId, CreatePlaylistRequest request) {
-    List<FieldIssue> issues = new ArrayList<>();
-    String title = validTitle(request.title(), issues);
-    String description = validDescription(request.description(), issues);
-    if (!issues.isEmpty()) throw new ValidationFailedException(issues);
-
-    return playlistRepository
-        .save(new PlaylistEntity().setTitle(title).setDescription(description).setOwnerId(ownerId))
-        .getPlaylistId();
+  /**
+   * Creates a playlist owned by the caller and answers with it. The caller must be a known user,
+   * which may mean a call to auth_service, so that is settled first with no transaction open.
+   */
+  public PlaylistResponse create(Long callerId, CreatePlaylistRequest request) {
+    userService.ensureKnown(callerId);
+    return transaction.execute(status -> createInTransaction(callerId, request));
   }
 
+  private PlaylistResponse createInTransaction(Long ownerId, CreatePlaylistRequest request) {
+    Playlist playlist = Playlist.create(ownerId, request.title(), request.description());
+    PlaylistEntity entity = PlaylistDomainMapper.toNewEntity(playlist);
+    PlaylistDomainMapper.writeBack(playlist, entity);
+    // Flushed so the row's creation time is set before the answer is built from it.
+    return playlistQueryService.toResponse(playlistRepository.saveAndFlush(entity));
+  }
+
+  /** The answer is the playlist as it now is, read in the transaction that changed it. */
   @Transactional
-  public void update(Long playlistId, Long callerId, PatchPlaylistRequest patch) {
-    PlaylistEntity playlist = requireOwned(playlistId, callerId);
+  public PlaylistResponse update(Long playlistId, Long callerId, PatchPlaylistRequest patch) {
+    PlaylistEntity entity = playlistQueryService.find(playlistId);
+    Playlist playlist = PlaylistDomainMapper.toDomain(entity);
+    playlist.requireOwnedBy(callerId);
 
-    List<FieldIssue> issues = new ArrayList<>();
-    if (!patch.hasTitle() && !patch.hasDescription()) {
-      issues.add(new FieldIssue("body", "at least one of title or description is required"));
-    }
-    String title = patch.hasTitle() ? validTitle(patch.title(), issues) : null;
-    String description =
-        patch.hasDescription() ? validDescription(patch.description(), issues) : null;
-    if (!issues.isEmpty()) throw new ValidationFailedException(issues);
-
-    if (patch.hasTitle()) playlist.setTitle(title);
-    if (patch.hasDescription()) playlist.setDescription(description);
+    playlist.edit(patch.hasTitle(), patch.title(), patch.hasDescription(), patch.description());
+    PlaylistDomainMapper.writeBack(playlist, entity);
+    return playlistQueryService.toResponse(entity);
   }
 
   /** Removes the playlist and its entries, never the tracks. */
   @Transactional
   public void delete(Long playlistId, Long callerId) {
-    PlaylistEntity playlist = requireOwned(playlistId, callerId);
+    PlaylistEntity entity = requireOwned(playlistId, callerId);
     playlistTrackRepository.deleteAllOfPlaylist(playlistId);
-    playlistRepository.delete(playlist);
+    playlistRepository.delete(entity);
   }
 
   /**
@@ -100,38 +102,10 @@ public class PlaylistService {
     playlistTrackRepository.deleteEntry(playlistId, trackId);
   }
 
-  /** Playlists are public, so a playlist that is not yours is visible and answers 403. */
+  /** The playlist row, once the domain agrees the caller owns it (403 otherwise). */
   private PlaylistEntity requireOwned(Long playlistId, Long callerId) {
-    PlaylistEntity playlist = playlistQueryService.find(playlistId);
-    if (!Objects.equals(playlist.getOwnerId(), callerId)) {
-      throw new ForbiddenException("You do not own this playlist");
-    }
-    return playlist;
-  }
-
-  private static String validTitle(String title, List<FieldIssue> issues) {
-    if (title == null) {
-      issues.add(new FieldIssue("title", "must not be null"));
-      return null;
-    }
-    String trimmed = title.strip();
-    if (trimmed.isEmpty()) {
-      issues.add(new FieldIssue("title", "must not be blank"));
-    } else if (trimmed.length() > MAX_TITLE_LENGTH) {
-      issues.add(new FieldIssue("title", "must be at most " + MAX_TITLE_LENGTH + " characters"));
-    }
-    return trimmed;
-  }
-
-  /** Null, or a blank text, means "no description". */
-  private static String validDescription(String description, List<FieldIssue> issues) {
-    if (description == null) return null;
-    String trimmed = description.strip();
-    if (trimmed.length() > MAX_DESCRIPTION_LENGTH) {
-      issues.add(
-          new FieldIssue(
-              "description", "must be at most " + MAX_DESCRIPTION_LENGTH + " characters"));
-    }
-    return trimmed.isEmpty() ? null : trimmed;
+    PlaylistEntity entity = playlistQueryService.find(playlistId);
+    PlaylistDomainMapper.toDomain(entity).requireOwnedBy(callerId);
+    return entity;
   }
 }

@@ -12,7 +12,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import lombok.NonNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -20,9 +19,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class UserJWTFilter extends OncePerRequestFilter {
-  @Autowired private ApiSecurityErrorHandler errorHandler;
-  @Autowired private UserService userService;
-  @Autowired private JWTUtils jwtUtils;
+  private final ApiSecurityErrorHandler errorHandler;
+  private final UserService userService;
+  private final JWTUtils jwtUtils;
+
+  public UserJWTFilter(
+      ApiSecurityErrorHandler errorHandler, UserService userService, JWTUtils jwtUtils) {
+    this.errorHandler = errorHandler;
+    this.userService = userService;
+    this.jwtUtils = jwtUtils;
+  }
 
   /** The /auth endpoints ignore the Authorization header; service calls have their own filter. */
   @Override

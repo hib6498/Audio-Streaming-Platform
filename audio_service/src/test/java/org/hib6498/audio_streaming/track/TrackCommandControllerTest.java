@@ -93,9 +93,12 @@ class TrackCommandControllerTest {
             new TrackResponseMapper(new ApiPaths("/api/v1")),
             userService);
 
+    // The service answers with the updated track; here that answer is built from the stored row.
+    when(trackService.updateTrack(eq(42L), eq(7L), any()))
+        .thenAnswer(call -> queryService.get(42L, 7L));
+
     mvc =
-        MockMvcBuilders.standaloneSetup(
-                new TrackCommandController(trackService, artworkService, queryService))
+        MockMvcBuilders.standaloneSetup(new TrackCommandController(trackService, artworkService))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(

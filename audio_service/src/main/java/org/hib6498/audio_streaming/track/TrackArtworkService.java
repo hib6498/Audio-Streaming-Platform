@@ -16,14 +16,13 @@ import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.StoredObject;
-import org.hib6498.audio_streaming.utils.AfterCommit;
 import org.hib6498.audio_streaming.utils.ImageSignature;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
@@ -38,51 +37,75 @@ public class TrackArtworkService {
   private final TrackQueryService trackQueryService;
   private final ObjectStorage objectStorage;
   private final ArtworkLimits limits;
+  private final TransactionTemplate transaction;
 
   public TrackArtworkService(
       TrackService trackService,
       TrackQueryService trackQueryService,
       ObjectStorage objectStorage,
-      ArtworkLimits limits) {
+      ArtworkLimits limits,
+      TransactionTemplate transaction) {
     this.trackService = trackService;
     this.trackQueryService = trackQueryService;
     this.objectStorage = objectStorage;
     this.limits = limits;
+    this.transaction = transaction;
   }
 
-  /** {@code callerId} is null for an anonymous caller. */
-  @Transactional(readOnly = true)
+  /**
+   * {@code callerId} is null for an anonymous caller. The database is asked first (which file, if
+   * the caller may see the track); the file is fetched afterwards, with no connection held.
+   */
   public Artwork get(Long trackId, Long callerId) {
-    TrackEntity track = trackQueryService.findVisible(trackId, callerId);
-    if (track.getCoverArtKey() == null) {
+    TrackQueryService.ArtworkRef ref = trackQueryService.artworkOf(trackId, callerId);
+    if (ref.key() == null) {
       return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
     }
-    Optional<byte[]> stored = read(StorageKey.assets(track.getCoverArtKey()));
+    Optional<byte[]> stored = read(StorageKey.assets(ref.key()));
     if (stored.isEmpty()) {
-      log.warn(
-          "Artwork {} of track {} is missing from storage; serving the default",
-          track.getCoverArtKey(),
-          trackId);
+      log.warn("Artwork {} of track {} is missing from storage; serving the default", ref.key(), trackId);
       return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
     }
-    return new Artwork(
-        new ByteArrayResource(stored.get()),
-        MediaType.parseMediaType(track.getCoverArtContentType()));
+    return new Artwork(new ByteArrayResource(stored.get()), MediaType.parseMediaType(ref.contentType()));
   }
 
-  @Transactional
+  /**
+   * Replaces the artwork. The file goes to storage with no transaction open, so a slow store never
+   * holds a database connection, and the row only changes once the new file is safely there:
+   *
+   * <ol>
+   *   <li>authorize (a stranger reaches neither validation nor storage), then validate;
+   *   <li>store the new file under a new key;
+   *   <li>in one short transaction, authorize again (the track may be gone or changed hands) and
+   *       point the row at the new key; if that fails the new file is removed again;
+   *   <li>once that has committed, remove the previous file.
+   * </ol>
+   */
   public void replace(Long trackId, Long callerId, MultipartFile file) {
-    TrackEntity track = trackService.requireOwned(trackId, callerId);
+    transaction.executeWithoutResult(status -> trackService.requireOwned(trackId, callerId));
     String contentType = validate(file);
 
-    String previous = track.getCoverArtKey();
     StorageKey key =
         StorageKeys.trackArtwork(
             trackId, UUID.randomUUID(), ImageSignature.extensionOf(contentType));
     store(file, key, contentType);
-    track.setCoverArtKey(key.path()).setCoverArtContentType(contentType);
 
-    if (previous != null) AfterCommit.run(() -> deleteQuietly(previous));
+    String previous;
+    try {
+      previous =
+          transaction.execute(
+              status -> {
+                TrackEntity track = trackService.requireOwned(trackId, callerId);
+                String old = track.getCoverArtKey();
+                track.setCoverArtKey(key.path()).setCoverArtContentType(contentType);
+                return old;
+              });
+    } catch (RuntimeException e) {
+      // The row was not changed, so the file just written belongs to nobody.
+      deleteQuietly(key.path());
+      throw e;
+    }
+    if (previous != null) deleteQuietly(previous);
   }
 
   /** Returns the real content type, which is the one that gets stored and served. */

@@ -11,6 +11,7 @@ import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,8 @@ class TrackServiceDeleteTest {
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;
   @Mock UserService userService;
-  @Mock TrackUserService trackUserService;
+  @Mock TrackQueryService trackQueryService;
+  final NoTransactions tx = new NoTransactions();
   @Mock ApplicationEventPublisher events;
 
   TrackService service;
@@ -45,7 +47,8 @@ class TrackServiceDeleteTest {
   @BeforeEach
   void setUp() {
     service =
-        new TrackService(trackRepository, trackUserService, objectStorage, userService, events);
+        new TrackService(
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
   }
 
   @AfterEach

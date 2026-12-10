@@ -4,8 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
-import org.hib6498.audio_streaming.user.UserRef;
-import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,11 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/uploads")
 public class UploadController {
   private final UploadService uploadService;
-  private final UserService userService;
 
-  public UploadController(UploadService uploadService, UserService userService) {
+  public UploadController(UploadService uploadService) {
     this.uploadService = uploadService;
-    this.userService = userService;
   }
 
   @PostMapping
@@ -31,9 +27,8 @@ public class UploadController {
       @Valid @RequestBody CreateUploadRequest request,
       @AuthenticationPrincipal AuthenticatedUser principal,
       HttpServletRequest http) {
-    // Resolved before the service opens its transaction: this may call the auth service.
-    UserRef owner = userService.ensureKnown(principal == null ? null : principal.userId());
-    CreateUploadResponse response = uploadService.start(owner.userId(), request);
+    CreateUploadResponse response =
+        uploadService.start(principal == null ? null : principal.userId(), request);
     URI location = URI.create(http.getContextPath() + "/uploads/" + response.uploadId());
     return ResponseEntity.created(location).body(response);
   }

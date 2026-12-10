@@ -8,26 +8,28 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
-// note: i dont think this will be used anymore
-// this was used before rabbitmq was introduced in this project.
-// but just in case if queue is busy, these synchronous calls shall be used
+/**
+ * The access token audio_service uses when it calls auth_service (the "authWebClient" sends it on
+ * every request), refreshed shortly before it expires.
+ */
 @Component
 public class TokenManager {
 
   private final WebClient loginClient;
-
-  @Value("${CLIENT_ID}")
-  private String clientId;
-
-  @Value("${CLIENT_SECRET}")
-  private String secret;
+  private final String clientId;
+  private final String secret;
 
   @Getter private String accessToken;
 
   private Instant expiresAt;
 
-  public TokenManager(@Qualifier("loginWebClient") WebClient loginClient) {
+  public TokenManager(
+      @Qualifier("loginWebClient") WebClient loginClient,
+      @Value("${CLIENT_ID}") String clientId,
+      @Value("${CLIENT_SECRET}") String secret) {
     this.loginClient = loginClient;
+    this.clientId = clientId;
+    this.secret = secret;
   }
 
   public synchronized String getToken() {
