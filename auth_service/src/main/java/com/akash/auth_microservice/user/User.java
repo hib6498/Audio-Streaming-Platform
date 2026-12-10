@@ -2,26 +2,26 @@ package com.akash.auth_microservice.user;
 
 import jakarta.persistence.*;
 import java.sql.Timestamp;
-import java.util.Collection;
-import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.Accessors;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
 @Entity
 @Table(name = "users")
 @Getter
 @Setter
 @Accessors(chain = true)
-public class User implements UserDetails {
+// Not logged by Lombok's toString: it holds the password hash.
+@ToString(onlyExplicitlyIncluded = true)
+public class User {
   @Id
   @SequenceGenerator(name = "users_seq", sequenceName = "users_user_id_seq", allocationSize = 50)
   @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "users_seq")
   @Column(name = "user_id")
+  @ToString.Include
   private Long userId;
 
   @Column(name = "username", nullable = false, unique = true, updatable = false)
@@ -44,9 +44,4 @@ public class User implements UserDetails {
   @UpdateTimestamp
   @Column(name = "updated_at", nullable = false)
   private Timestamp updatedAt;
-
-  @Override
-  public Collection<? extends GrantedAuthority> getAuthorities() {
-    return List.of();
-  }
 }

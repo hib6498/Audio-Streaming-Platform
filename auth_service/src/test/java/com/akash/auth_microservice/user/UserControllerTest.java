@@ -45,12 +45,7 @@ class UserControllerTest {
 
   private final UserService userService = mock(UserService.class);
   private final ProfileService profileService = mock(ProfileService.class);
-  private final User caller =
-      new User()
-          .setUserId(7L)
-          .setUsername("ada77")
-          .setEmail("ada@example.com")
-          .setDisplayName("Ada");
+  private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
 
@@ -67,6 +62,8 @@ class UserControllerTest {
             .setMessageConverters(
                 new ResourceHttpMessageConverter(), new MappingJackson2HttpMessageConverter(mapper))
             .build();
+    when(userService.loadUserById(7L))
+        .thenReturn(new UserAccount(7L, "ada77", "ada@example.com", "Ada"));
     SecurityContextHolder.getContext()
         .setAuthentication(new UsernamePasswordAuthenticationToken(caller, "", List.of()));
   }
@@ -97,7 +94,7 @@ class UserControllerTest {
 
   @Test
   void patching_the_description_returns_the_updated_me() throws Exception {
-    when(profileService.updateDescription(caller, "New")).thenReturn("New");
+    when(profileService.updateDescription(7L, "New")).thenReturn("New");
 
     mvc.perform(
             patch("/users/me")
@@ -110,7 +107,7 @@ class UserControllerTest {
 
   @Test
   void a_description_that_is_null_is_passed_on_as_clear() throws Exception {
-    when(profileService.updateDescription(caller, null)).thenReturn(null);
+    when(profileService.updateDescription(7L, null)).thenReturn(null);
 
     mvc.perform(
             patch("/users/me")
@@ -120,7 +117,7 @@ class UserControllerTest {
         .andExpect(jsonPath("$.description").doesNotExist());
 
     ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-    verify(profileService).updateDescription(eq(caller), sent.capture());
+    verify(profileService).updateDescription(eq(7L), sent.capture());
     org.assertj.core.api.Assertions.assertThat(sent.getValue()).isNull();
   }
 
@@ -170,7 +167,7 @@ class UserControllerTest {
         .andExpect(status().isNoContent())
         .andExpect(content().string(""));
 
-    verify(profileService).replaceAvatar(eq(caller), any());
+    verify(profileService).replaceAvatar(eq(7L), any());
   }
 
   @Test
@@ -193,7 +190,7 @@ class UserControllerTest {
       throws Exception {
     doThrow(new ValidationFailedException(List.of(new FieldIssue("file", "is required"))))
         .when(profileService)
-        .replaceAvatar(eq(caller), org.mockito.ArgumentMatchers.isNull());
+        .replaceAvatar(eq(7L), org.mockito.ArgumentMatchers.isNull());
 
     mvc.perform(
             multipart(HttpMethod.PUT, "/users/me/avatar")
@@ -207,8 +204,7 @@ class UserControllerTest {
   @Test
   void a_public_user_has_no_username_or_email() throws Exception {
     when(userService.loadUserById(9L))
-        .thenReturn(
-            new User().setUserId(9L).setUsername("bo99").setEmail("bo@x.com").setDisplayName("Bo"));
+        .thenReturn(new UserAccount(9L, "bo99", "bo@x.com", "Bo"));
     when(profileService.descriptionOf(9L)).thenReturn(null);
 
     mvc.perform(get("/users/9"))

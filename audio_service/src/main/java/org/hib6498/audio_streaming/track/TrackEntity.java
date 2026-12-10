@@ -1,5 +1,7 @@
 package org.hib6498.audio_streaming.track;
 
+import lombok.ToString;
+
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
@@ -14,6 +16,8 @@ import org.hibernate.annotations.CreationTimestamp;
 @Data
 @Accessors(chain = true)
 @EqualsAndHashCode(of = "trackId")
+// Not the artist rows: they point back at the track, and a log line must not load them.
+@ToString(exclude = "features")
 public class TrackEntity {
   @Id
   @SequenceGenerator(name = "tracks_seq", sequenceName = "tracks_track_id_seq", allocationSize = 50)

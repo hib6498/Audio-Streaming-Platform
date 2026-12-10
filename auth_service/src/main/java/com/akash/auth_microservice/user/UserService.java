@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -21,12 +20,14 @@ public class UserService implements UserDetailsService {
     this.userRepository = userRepository;
   }
 
-  public Optional<User> findUserById(Long id) {
-    return userRepository.findById(id);
+  public boolean exists(Long id) {
+    return userRepository.existsById(id);
   }
 
-  public User loadUserById(Long id) {
-    return findUserById(id)
+  public UserAccount loadUserById(Long id) {
+    return userRepository
+        .findById(id)
+        .map(UserAccount::of)
         .orElseThrow(() ->
             new ApiException(ErrorCode.USER_NOT_FOUND, ErrorCode.USER_NOT_FOUND.defaultDetail()));
   }
@@ -37,6 +38,7 @@ public class UserService implements UserDetailsService {
     String name = username.strip();
     return userRepository
         .findByUsernameOrEmail(name, name.toLowerCase(Locale.ROOT))
+        .map(user -> new AccountDetails(user.getUserId(), user.getUsername(), user.getPassword()))
         .orElseThrow(() -> new UsernameNotFoundException("No such user"));
   }
 
@@ -46,6 +48,7 @@ public class UserService implements UserDetailsService {
     for (User user : found) {
       remaining.remove(user.getUserId());
     }
-    return new UserLookupResult(found, new ArrayList<>(remaining));
+    return new UserLookupResult(
+        found.stream().map(UserAccount::of).toList(), new ArrayList<>(remaining));
   }
 }

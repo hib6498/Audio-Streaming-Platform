@@ -12,7 +12,7 @@ public class UserEventProducer {
     this.rabbitTemplate = rabbitTemplate;
   }
 
-  public void sendUserInfo(UserInfoDTO message) {
+  public void sendUserInfo(UserProfileChanged message) {
     rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, message);
   }
 }

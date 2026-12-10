@@ -152,6 +152,16 @@ class PlaylistServiceTest {
     verifyNoInteractions(playlistRepository);
   }
 
+  @Test
+  void creating_returns_the_id_of_the_new_playlist() {
+    when(playlistRepository.save(any()))
+        .thenAnswer(call -> ((PlaylistEntity) call.getArgument(0)).setPlaylistId(55L));
+
+    Long id = service.create(OWNER_ID, new CreatePlaylistRequest("Road trip", null));
+
+    assertThat(id).isEqualTo(55L);
+  }
+
   // ---------------------------------------------------------------- update
 
   @Test
@@ -160,9 +170,8 @@ class PlaylistServiceTest {
     PatchPlaylistRequest patch = new PatchPlaylistRequest();
     patch.setTitle("  Night drive ");
 
-    PlaylistEntity updated = service.update(PLAYLIST_ID, OWNER_ID, patch);
+    service.update(PLAYLIST_ID, OWNER_ID, patch);
 
-    assertThat(updated).isSameAs(playlist);
     assertThat(playlist.getTitle()).isEqualTo("Night drive");
     assertThat(playlist.getDescription()).isEqualTo("Long drives");
   }

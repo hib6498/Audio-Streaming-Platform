@@ -36,14 +36,8 @@ import org.junit.jupiter.api.Test;
  */
 class ModuleBoundariesTest {
   private static final Path SOURCES = Path.of("src/main/java/com/akash/auth_microservice");
-  /**
-   * auth_service's account is the security principal and the shape of the internal lookup, so
-   * these two classes still import the User entity. Phase 5 introduces a principal type of its
-   * own and removes both lines; nothing may be added here.
-   */
-  private static final Set<String> ALLOWED_FOR_NOW =
-      Set.of(
-          "UserJWTFilter.java imports user.User", "InternalController.java imports user.User");
+  /** None: every module in auth_service keeps its rows to itself. */
+  private static final Set<String> ALLOWED_FOR_NOW = Set.of();
 
   private static final Pattern IMPORT =
       Pattern.compile(

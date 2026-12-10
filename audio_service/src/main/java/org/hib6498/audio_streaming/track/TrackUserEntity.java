@@ -1,5 +1,7 @@
 package org.hib6498.audio_streaming.track;
 
+import lombok.ToString;
+
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -12,6 +14,8 @@ import lombok.experimental.Accessors;
 @Data
 @Table(name = "track_artists")
 @Accessors(chain = true)
+// Not the track: it lists its artist rows, which would list the track again.
+@ToString(exclude = "track")
 public class TrackUserEntity {
   @EmbeddedId private TrackUserKey key;
 

@@ -31,34 +31,35 @@ public class UserController {
   }
 
   @GetMapping("/me")
-  public MeResponse me(@AuthenticationPrincipal User user) {
-    return meOf(user, profileService.descriptionOf(user.getUserId()));
+  public MeResponse me(@AuthenticationPrincipal AuthenticatedUser principal) {
+    return meOf(userService.loadUserById(principal.userId()), profileService.descriptionOf(principal.userId()));
   }
 
   @PatchMapping("/me")
   public MeResponse updateMe(
-      @RequestBody PatchProfileRequest patch, @AuthenticationPrincipal User user) {
+      @RequestBody PatchProfileRequest patch, @AuthenticationPrincipal AuthenticatedUser principal) {
     if (!patch.hasDescription()) {
       throw new ValidationFailedException(
           List.of(new FieldIssue("body", "at least one of description is required")));
     }
-    return meOf(user, profileService.updateDescription(user, patch.description()));
+    String description = profileService.updateDescription(principal.userId(), patch.description());
+    return meOf(userService.loadUserById(principal.userId()), description);
   }
 
   @PutMapping(path = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<Void> replaceAvatar(
       @RequestPart(value = "file", required = false) MultipartFile file,
-      @AuthenticationPrincipal User user) {
-    profileService.replaceAvatar(user, file);
+      @AuthenticationPrincipal AuthenticatedUser principal) {
+    profileService.replaceAvatar(principal.userId(), file);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{userId}")
   public PublicUserResponse user(@PathVariable Long userId) {
-    User user = userService.loadUserById(userId);
+    UserAccount user = userService.loadUserById(userId);
     return new PublicUserResponse(
-        user.getUserId(),
-        user.getDisplayName(),
+        user.userId(),
+        user.displayName(),
         profileService.descriptionOf(userId),
         paths.avatar(userId));
   }
@@ -69,14 +70,14 @@ public class UserController {
     return ResponseEntity.ok().contentType(avatar.contentType()).body(avatar.resource());
   }
 
-  private MeResponse meOf(User user, String description) {
+  private MeResponse meOf(UserAccount user, String description) {
     return new MeResponse(
-        user.getUserId(),
-        user.getUsername(),
-        user.getEmail(),
-        user.getDisplayName(),
+        user.userId(),
+        user.username(),
+        user.email(),
+        user.displayName(),
         description,
-        paths.avatar(user.getUserId()));
+        paths.avatar(user.userId()));
   }
 
   public record MeResponse(

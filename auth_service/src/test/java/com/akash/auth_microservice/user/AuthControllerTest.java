@@ -73,14 +73,7 @@ class AuthControllerTest {
 
   @Test
   void registering_is_201_with_a_location_and_no_secrets_in_the_body() throws Exception {
-    User user =
-        new User()
-            .setUserId(7L)
-            .setUsername("ada")
-            .setEmail("ada@example.com")
-            .setDisplayName("Ada")
-            .setPassword("hashed")
-            .setCreatedAt(Timestamp.from(NOW));
+    RegisteredUser user = new RegisteredUser(7L, "ada", "Ada", NOW);
     when(authService.register("ada", "ada@example.com", "correct horse", "Ada")).thenReturn(user);
 
     mvc.perform(

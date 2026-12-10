@@ -39,8 +39,8 @@ public class TrackCommandController {
       @PathVariable Long trackId,
       @RequestBody PatchTrackRequest patch,
       @AuthenticationPrincipal AuthenticatedUser principal) {
-    TrackEntity track = trackService.updateTrack(trackId, principal.userId(), patch);
-    return queryService.toResponse(track, principal.userId());
+    trackService.updateTrack(trackId, principal.userId(), patch);
+    return queryService.get(trackId, principal.userId());
   }
 
   @PutMapping(path = "/{trackId}/artwork", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

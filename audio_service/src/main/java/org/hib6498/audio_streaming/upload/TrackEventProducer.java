@@ -1,7 +1,7 @@
 package org.hib6498.audio_streaming.upload;
 
 import org.hib6498.audio_streaming.configs.RabbitMQConfig;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 

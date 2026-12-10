@@ -68,7 +68,10 @@ public class RabbitMQConfig {
   public MessageConverter converter() {
     Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter();
     DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
-    typeMapper.setTrustedPackages("org.hib6498.audio_streaming.track.dtos");
+    // The type of an incoming message is the type its listener asks for (the default), never the
+    // class name in the __TypeId__ header: other services (and the worker) do not know our classes.
+    typeMapper.setTrustedPackages(
+        "org.hib6498.audio_streaming.upload.events", "org.hib6498.audio_streaming.user");
     converter.setJavaTypeMapper(typeMapper);
     return converter;
   }

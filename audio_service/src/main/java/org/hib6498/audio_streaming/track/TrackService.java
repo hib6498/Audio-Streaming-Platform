@@ -51,7 +51,7 @@ public class TrackService {
   }
 
   @Transactional
-  public TrackEntity updateTrack(Long trackId, Long callerId, PatchTrackRequest patch) {
+  public void updateTrack(Long trackId, Long callerId, PatchTrackRequest patch) {
     TrackEntity entity = requireOwned(trackId, callerId);
     Track track = TrackDomainMapper.toDomain(entity);
 
@@ -79,7 +79,6 @@ public class TrackService {
       updateFeaturesForTrack(entity, everyone, track.ownerId());
     }
     TrackDomainMapper.writeBack(track, entity);
-    return entity;
   }
 
   /** The distinct ids to feature, or an empty list with a problem added if any user is unknown. */

@@ -13,7 +13,7 @@ import com.akash.auth_microservice.config.JacksonConfig;
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ApiExceptionHandler;
 import com.akash.auth_microservice.exceptions.ErrorCode;
-import com.akash.auth_microservice.user.User;
+import com.akash.auth_microservice.user.UserAccount;
 import com.akash.auth_microservice.user.UserLookupResult;
 import com.akash.auth_microservice.user.UserService;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
@@ -51,8 +51,8 @@ class InternalControllerTest {
             .build();
   }
 
-  private static User user(long id, String name) {
-    return new User().setUserId(id).setUsername("u" + id).setDisplayName(name);
+  private static UserAccount user(long id, String name) {
+    return new UserAccount(id, "u" + id, "u" + id + "@example.com", name);
   }
 
   @Test

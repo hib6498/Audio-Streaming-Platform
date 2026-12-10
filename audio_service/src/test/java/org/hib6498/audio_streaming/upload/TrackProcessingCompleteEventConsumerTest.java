@@ -12,7 +12,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.track.TrackService;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,7 +34,7 @@ class TrackProcessingCompleteEventConsumerTest {
   @Test
   void success_marks_track_ready() {
     consumer.onTranscodeResult(
-        new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null));
+        new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null));
 
     verify(trackService).markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
     verify(trackService, never()).markTrackFailed(any(), any());
@@ -42,7 +42,7 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void failure_marks_track_failed_and_never_ready() {
-    consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad codec"));
+    consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad codec", null));
 
     verify(trackService).markTrackFailed(10L, "bad codec");
     verify(trackService, never()).markCompleteTrackUpload(any(), any());
@@ -50,7 +50,7 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void unknown_status_is_rejected_without_requeue() {
-    var message = new TrackProcessingCompleteEvent(10L, "k", "WHATEVER", null);
+    var message = new TrackProcessingCompleteEvent(10L, "k", "WHATEVER", null, null);
 
     assertThatThrownBy(() -> consumer.onTranscodeResult(message))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
@@ -59,7 +59,7 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void success_without_s3Key_is_rejected_without_requeue() {
-    var message = new TrackProcessingCompleteEvent(10L, null, "SUCCESS", null);
+    var message = new TrackProcessingCompleteEvent(10L, null, "SUCCESS", null, null);
 
     assertThatThrownBy(() -> consumer.onTranscodeResult(message))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
@@ -68,7 +68,7 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void message_without_trackId_is_rejected_without_requeue() {
-    var message = new TrackProcessingCompleteEvent(null, "k", "SUCCESS", null);
+    var message = new TrackProcessingCompleteEvent(null, "k", "SUCCESS", null, null);
 
     assertThatThrownBy(() -> consumer.onTranscodeResult(message))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
@@ -80,7 +80,7 @@ class TrackProcessingCompleteEventConsumerTest {
     doThrow(new NotFoundException("gone")).when(trackService).markTrackFailed(10L, "x");
 
     assertThatCode(() ->
-            consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "x")))
+            consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "x", null)))
         .doesNotThrowAnyException();
   }
 
@@ -90,9 +90,26 @@ class TrackProcessingCompleteEventConsumerTest {
         .when(trackService)
         .markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
 
-    var message = new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null);
+    var message = new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null);
 
     assertThatThrownBy(() -> consumer.onTranscodeResult(message))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+  }
+
+  @Test
+  void a_result_without_a_version_is_version_one() {
+    consumer.onTranscodeResult(
+        new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null));
+
+    verify(trackService).markCompleteTrackUpload(10L, "tracks/10/audio.ogg");
+  }
+
+  @Test
+  void a_result_from_a_newer_schema_is_rejected_not_guessed_at() {
+    var message = new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, 2);
+
+    assertThatThrownBy(() -> consumer.onTranscodeResult(message))
+        .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+    verifyNoInteractions(trackService);
   }
 }

@@ -49,10 +49,10 @@ public class UserService {
     Optional<UserInfoEntity> user = userInfoRepository.findById(userId);
     if (user.isPresent()) return UserRef.from(user.get(), paths);
 
-    UserInfoEntity requestedInfo = getUserInfoFromAuthService(userId);
+    UserSnapshot requestedInfo = getUserInfoFromAuthService(userId);
     if (Objects.isNull(requestedInfo)) throw new ForbiddenException("No user found");
 
-    return UserRef.from(userInfoRepository.save(requestedInfo), paths);
+    return UserRef.from(userInfoRepository.save(requestedInfo.toEntity()), paths);
   }
 
   /**
@@ -69,8 +69,8 @@ public class UserService {
     if (missing.isEmpty()) return known;
 
     ManyUsersResponseDTO fetched = getManyUserInfoFromAuthService(new ArrayList<>(missing));
-    userInfoRepository.saveAll(fetched.users());
-    fetched.users().forEach(user -> known.add(user.getUserId()));
+    userInfoRepository.saveAll(fetched.users().stream().map(UserSnapshot::toEntity).toList());
+    fetched.users().forEach(user -> known.add(user.userId()));
     return known;
   }
 
@@ -101,7 +101,7 @@ public class UserService {
         .block();
   }
 
-  public UserInfoEntity getUserInfoFromAuthService(Long userId) {
+  public UserSnapshot getUserInfoFromAuthService(Long userId) {
     Map<String, Long> pathParam = new HashMap<>(1);
     pathParam.put("id", userId);
 
@@ -109,9 +109,9 @@ public class UserService {
         .get()
         .uri("/internal/users/{id}", pathParam)
         .retrieve()
-        .bodyToMono(UserInfoEntity.class)
+        .bodyToMono(UserSnapshot.class)
         .block();
   }
 
-  public record ManyUsersResponseDTO(List<UserInfoEntity> users, List<Long> remaining) {}
+  public record ManyUsersResponseDTO(List<UserSnapshot> users, List<Long> remaining) {}
 }

@@ -26,17 +26,12 @@ public class PlaylistCommandController {
   private final PlaylistService playlistService;
   private final PlaylistQueryService queryService;
   private final UserService userService;
-  private final PlaylistResponseMapper mapper;
 
   public PlaylistCommandController(
-      PlaylistService playlistService,
-      PlaylistQueryService queryService,
-      UserService userService,
-      PlaylistResponseMapper mapper) {
+      PlaylistService playlistService, PlaylistQueryService queryService, UserService userService) {
     this.playlistService = playlistService;
     this.queryService = queryService;
     this.userService = userService;
-    this.mapper = mapper;
   }
 
   @PostMapping
@@ -46,9 +41,9 @@ public class PlaylistCommandController {
       HttpServletRequest http) {
     // Resolved before the service opens its transaction: this may call the auth service.
     UserRef owner = userService.ensureKnown(principal == null ? null : principal.userId());
-    PlaylistEntity created = playlistService.create(owner.userId(), request);
-    URI location = URI.create(http.getContextPath() + "/playlists/" + created.getPlaylistId());
-    return ResponseEntity.created(location).body(mapper.toResponse(created, owner));
+    Long playlistId = playlistService.create(owner.userId(), request);
+    URI location = URI.create(http.getContextPath() + "/playlists/" + playlistId);
+    return ResponseEntity.created(location).body(queryService.get(playlistId));
   }
 
   @PatchMapping("/{playlistId}")
@@ -56,7 +51,8 @@ public class PlaylistCommandController {
       @PathVariable Long playlistId,
       @RequestBody PatchPlaylistRequest patch,
       @AuthenticationPrincipal AuthenticatedUser principal) {
-    return queryService.toResponse(playlistService.update(playlistId, principal.userId(), patch));
+    playlistService.update(playlistId, principal.userId(), patch);
+    return queryService.get(playlistId);
   }
 
   @DeleteMapping("/{playlistId}")

@@ -40,16 +40,19 @@ public class ProfileService {
   public record Avatar(Resource resource, MediaType contentType) {}
 
   private final ProfileRepository profileRepository;
+  private final UserRepository userRepository;
   private final UserService userService;
   private final ObjectStorage storage;
   private final long maxAvatarBytes;
 
   public ProfileService(
       ProfileRepository profileRepository,
+      UserRepository userRepository,
       UserService userService,
       ObjectStorage storage,
       @Value("${uploads.avatar.max-size-bytes:5242880}") long maxAvatarBytes) {
     this.profileRepository = profileRepository;
+    this.userRepository = userRepository;
     this.userService = userService;
     this.storage = storage;
     this.maxAvatarBytes = maxAvatarBytes;
@@ -62,7 +65,7 @@ public class ProfileService {
 
   /** Null clears the description; a blank one is stored as none. */
   @Transactional
-  public String updateDescription(User user, String description) {
+  public String updateDescription(Long userId, String description) {
     String value = description == null ? null : description.strip();
     if (value != null && value.length() > MAX_DESCRIPTION_LENGTH) {
       throw new ValidationFailedException(
@@ -72,19 +75,18 @@ public class ProfileService {
     }
     if (value != null && value.isEmpty()) value = null;
 
-    profileOf(user).setDescription(value);
+    profileOf(userId).setDescription(value);
     return value;
   }
 
   @Transactional
-  public void replaceAvatar(User user, MultipartFile file) {
+  public void replaceAvatar(Long userId, MultipartFile file) {
     String contentType = validate(file);
-    Profile profile = profileOf(user);
+    Profile profile = profileOf(userId);
 
     String previous = profile.getProfilePic();
     StorageKey key =
-        StorageKeys.avatar(
-            user.getUserId(), UUID.randomUUID(), ImageSignature.extensionOf(contentType));
+        StorageKeys.avatar(userId, UUID.randomUUID(), ImageSignature.extensionOf(contentType));
     try (InputStream content = file.getInputStream()) {
       storage.put(key, content, file.getSize(), contentType);
     } catch (IOException e) {
@@ -129,10 +131,12 @@ public class ProfileService {
     }
   }
 
-  private Profile profileOf(User user) {
+  private Profile profileOf(Long userId) {
     return profileRepository
-        .findById(user.getUserId())
-        .orElseGet(() -> profileRepository.save(new Profile().setUser(user)));
+        .findById(userId)
+        .orElseGet(
+            () ->
+                profileRepository.save(new Profile().setUser(userRepository.getReferenceById(userId))));
   }
 
   /** Returns the real content type: the one that gets stored and served. */

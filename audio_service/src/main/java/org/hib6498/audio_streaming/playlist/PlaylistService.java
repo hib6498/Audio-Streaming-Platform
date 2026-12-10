@@ -42,18 +42,20 @@ public class PlaylistService {
   }
 
   @Transactional
-  public PlaylistEntity create(Long ownerId, CreatePlaylistRequest request) {
+  /** Returns the new playlist's id. */
+  public Long create(Long ownerId, CreatePlaylistRequest request) {
     List<FieldIssue> issues = new ArrayList<>();
     String title = validTitle(request.title(), issues);
     String description = validDescription(request.description(), issues);
     if (!issues.isEmpty()) throw new ValidationFailedException(issues);
 
-    return playlistRepository.save(
-        new PlaylistEntity().setTitle(title).setDescription(description).setOwnerId(ownerId));
+    return playlistRepository
+        .save(new PlaylistEntity().setTitle(title).setDescription(description).setOwnerId(ownerId))
+        .getPlaylistId();
   }
 
   @Transactional
-  public PlaylistEntity update(Long playlistId, Long callerId, PatchPlaylistRequest patch) {
+  public void update(Long playlistId, Long callerId, PatchPlaylistRequest patch) {
     PlaylistEntity playlist = requireOwned(playlistId, callerId);
 
     List<FieldIssue> issues = new ArrayList<>();
@@ -67,7 +69,6 @@ public class PlaylistService {
 
     if (patch.hasTitle()) playlist.setTitle(title);
     if (patch.hasDescription()) playlist.setDescription(description);
-    return playlist;
   }
 
   /** Removes the playlist and its entries, never the tracks. */

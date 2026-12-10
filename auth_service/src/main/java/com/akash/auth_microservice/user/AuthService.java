@@ -69,7 +69,8 @@ public class AuthService {
    * needs them (a transactional outbox is Phase 7).
    */
   @Transactional
-  public User register(String username, String email, String password, String displayName) {
+  public RegisteredUser register(
+      String username, String email, String password, String displayName) {
     List<FieldIssue> issues = new ArrayList<>();
     String name = username == null ? null : username.strip();
     String mail = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
@@ -95,9 +96,10 @@ public class AuthService {
     }
     profileRepository.save(new Profile().setUser(saved));
 
-    UserInfoDTO message = new UserInfoDTO(saved.getUserId(), shown, name, "");
+    UserProfileChanged message = UserProfileChanged.of(saved.getUserId(), name, shown);
     AfterCommit.run(() -> publishQuietly(message));
-    return saved;
+    return new RegisteredUser(
+        saved.getUserId(), saved.getUsername(), saved.getDisplayName(), saved.getCreatedAt().toInstant());
   }
 
   /** A wrong password and an unknown user are the same answer: INVALID_CREDENTIALS. */
@@ -112,8 +114,8 @@ public class AuthService {
     Authentication auth =
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(username.strip(), password));
-    User user = (User) auth.getPrincipal();
-    return sessionFor(user.getUserId(), refreshTokenService.issue(user.getUserId()));
+    AccountDetails account = (AccountDetails) auth.getPrincipal();
+    return sessionFor(account.userId(), refreshTokenService.issue(account.userId()));
   }
 
   /** Uses the refresh token up and starts the next session. */
@@ -175,7 +177,7 @@ public class AuthService {
     throw e;
   }
 
-  private void publishQuietly(UserInfoDTO message) {
+  private void publishQuietly(UserProfileChanged message) {
     try {
       producer.sendUserInfo(message);
     } catch (RuntimeException e) {

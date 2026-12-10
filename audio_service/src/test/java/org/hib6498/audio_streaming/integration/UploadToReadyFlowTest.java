@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 
@@ -140,7 +140,7 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
   void a_late_failure_never_downgrades_a_ready_track() {
     long trackId = publishTrack(ada, "Already ready");
 
-    workerFails(new TrackProcessEvent(trackId, null, null), "late duplicate failure");
+    workerFails(new TrackProcessEvent(trackId, null, null, null), "late duplicate failure");
     sleep(2000);
 
     Reply track = api.get("/tracks/" + trackId, null);
@@ -159,7 +159,7 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     jobsFor(trackId);
 
     rabbit.convertAndSend(
-        RESULTS_QUEUE, new TrackProcessingCompleteEvent(trackId, null, "SOMETHING_ELSE", null));
+        RESULTS_QUEUE, new TrackProcessingCompleteEvent(trackId, null, "SOMETHING_ELSE", null, null));
 
     Message dead = rabbit.receive("track.transcode.complete.dlq", 15_000);
     assertThat(dead).as("the poison message should be dead-lettered, not retried forever").isNotNull();
@@ -170,7 +170,7 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
   @Test
   void a_result_for_a_track_that_no_longer_exists_is_dropped_quietly() {
     rabbit.convertAndSend(
-        RESULTS_QUEUE, new TrackProcessingCompleteEvent(987654321L, "tracks/x/audio.ogg", "SUCCESS", null));
+        RESULTS_QUEUE, new TrackProcessingCompleteEvent(987654321L, "tracks/x/audio.ogg", "SUCCESS", null, null));
 
     // The service stays healthy and keeps consuming: a later real track still becomes READY.
     long trackId = publishTrack(ada, "After the ghost");

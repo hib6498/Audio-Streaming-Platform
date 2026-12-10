@@ -2,7 +2,7 @@ package com.akash.auth_microservice.audio_client;
 
 import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
-import com.akash.auth_microservice.user.User;
+import com.akash.auth_microservice.user.UserAccount;
 import com.akash.auth_microservice.user.UserInfoDTO;
 import com.akash.auth_microservice.user.UserLookupResult;
 import com.akash.auth_microservice.user.UserService;
@@ -62,8 +62,8 @@ public class InternalController {
   }
 
   /** The profile picture is no longer sent: avatars are addressed by user id. */
-  private static UserInfoDTO info(User user) {
-    return new UserInfoDTO(user.getUserId(), user.getDisplayName(), user.getUsername(), "");
+  private static UserInfoDTO info(UserAccount user) {
+    return new UserInfoDTO(user.userId(), user.displayName(), user.username(), "");
   }
 
   public record ClientLoginRequest(String id, String secret) {}

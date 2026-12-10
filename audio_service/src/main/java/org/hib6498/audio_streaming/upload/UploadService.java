@@ -13,7 +13,7 @@ import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.UploadTicket;
 import org.hib6498.audio_streaming.track.TrackService;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.hib6498.audio_streaming.upload.domain.UploadSession;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,7 +98,7 @@ public class UploadService {
       UploadSessionMapper.writeBack(session, upload);
       // A broker failure here rolls the change back, so the client can safely call again.
       trackEventProducer.sendTrackProcessEvent(
-          new TrackProcessEvent(trackId, session.objectKey(), StorageKeys.streamKey(trackId)));
+          TrackProcessEvent.of(trackId, session.objectKey(), StorageKeys.streamKey(trackId)));
     }
 
     return new CompleteUploadResponse(trackId, trackService.statusOf(trackId));

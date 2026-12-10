@@ -18,7 +18,7 @@ import com.akash.auth_microservice.audio_client.Service;
 import com.akash.auth_microservice.audio_client.ServiceDetailsService;
 import com.akash.auth_microservice.audio_client.ServiceRepository;
 import com.akash.auth_microservice.exceptions.ApiExceptionHandler;
-import com.akash.auth_microservice.user.User;
+import com.akash.auth_microservice.user.AuthenticatedUser;
 import com.akash.auth_microservice.user.UserService;
 import com.akash.auth_microservice.utils.JWTUtils;
 import com.auth0.jwt.exceptions.JWTVerificationException;
@@ -94,8 +94,8 @@ class SecurityRulesTest {
     @Bean
     UserService userService() {
       UserService service = mock(UserService.class);
-      when(service.findUserById(7L)).thenReturn(Optional.of(new User().setUserId(7L)));
-      when(service.findUserById(8L)).thenReturn(Optional.empty());
+      when(service.exists(7L)).thenReturn(true);
+      when(service.exists(8L)).thenReturn(false);
       return service;
     }
 
@@ -121,8 +121,8 @@ class SecurityRulesTest {
     @RequestMapping("/**")
     String whoAmI() {
       Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-      if (auth != null && auth.getPrincipal() instanceof User user)
-        return "user-" + user.getUserId();
+      if (auth != null && auth.getPrincipal() instanceof AuthenticatedUser user)
+        return "user-" + user.userId();
       if (auth != null && auth.getPrincipal() instanceof Service svc)
         return "service-" + svc.getClientId();
       return "anonymous";

@@ -1,5 +1,7 @@
 package org.hib6498.audio_streaming.playlist;
 
+import lombok.ToString;
+
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;
@@ -10,6 +12,7 @@ import lombok.experimental.Accessors;
 @Table(name = "playlist_track")
 @Data
 @Accessors(chain = true)
+@ToString(exclude = "playlist")
 public class PlaylistTrackEntity {
   @EmbeddedId private PlaylistTrackKey key;
 

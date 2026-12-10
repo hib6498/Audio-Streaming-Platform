@@ -12,8 +12,17 @@ from ffbprobe_utils import probe_audio, should_transcode
 
 logger = logging.getLogger(__name__)
 
+# The message contract (contracts/events/README.md). A job from a newer schema is rejected, never
+# guessed at; every result carries the version it follows.
+SCHEMA_VERSION = 1
+
 
 def validate_message(message: dict) -> tuple[str, str, str]:
+    # a job without a version is version 1
+    version = message.get("schemaVersion", SCHEMA_VERSION)
+    if isinstance(version, bool) or not isinstance(version, int) or version > SCHEMA_VERSION:
+        raise ValueError(f"Invalid message, unsupported schemaVersion: {version!r}")
+
     track_id = message.get("trackId")
     s3_key = message.get("s3Key")
     output_key = message.get("outputKey")
@@ -38,6 +47,8 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
 
     try:
         track_id, s3_key, output_key = validate_message(message)
+        # answered exactly as it came, so a JSON integer stays an integer
+        answer_id = message["trackId"]
     except ValueError as e:
         logger.error("Invalid message, discarding | error=%s", e)
         ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
@@ -86,7 +97,12 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
         _publish_result(
             ch,
             config.output_queue,
-            {"trackId": track_id, "s3Key": output_key, "status": "SUCCESS"},
+            {
+                "schemaVersion": SCHEMA_VERSION,
+                "trackId": answer_id,
+                "s3Key": output_key,
+                "status": "SUCCESS",
+            },
         )
 
         ch.basic_ack(delivery_tag=method.delivery_tag)
@@ -104,7 +120,12 @@ def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
         _publish_result(
             ch,
             config.output_queue,
-            {"trackId": track_id, "status": "FAILED", "error": str(e)},
+            {
+                "schemaVersion": SCHEMA_VERSION,
+                "trackId": answer_id,
+                "status": "FAILED",
+                "error": str(e),
+            },
         )
 
         # reject(not nack) without requeue — broken files won't recover on retry
@@ -127,10 +148,9 @@ def _publish_result(channel, queue: str, payload: dict):
         body=json.dumps(payload),
         properties=pika.BasicProperties(
             delivery_mode=2,
+            # No __TypeId__ header: the reader decides the type from the queue, and Java class
+            # names are not part of the contract.
             content_type="application/json",
-            headers={
-                "__TypeId__": "org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent"
-            },
         ),
     )
 

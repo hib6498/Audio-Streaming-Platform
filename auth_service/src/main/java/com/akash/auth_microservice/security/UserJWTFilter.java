@@ -2,7 +2,7 @@ package com.akash.auth_microservice.security;
 
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
-import com.akash.auth_microservice.user.User;
+import com.akash.auth_microservice.user.AuthenticatedUser;
 import com.akash.auth_microservice.user.UserService;
 import com.akash.auth_microservice.utils.JWTUtils;
 import jakarta.servlet.FilterChain;
@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
 import lombok.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -45,10 +46,13 @@ public class UserJWTFilter extends OncePerRequestFilter {
       return;
     }
 
-    User user;
+    AuthenticatedUser caller;
     try {
-      String userId = jwtUtils.validateTokenAndRetrieveId(jwt, JWTUtils.USER_SUBJECT);
-      user = userService.findUserById(parseId(userId)).orElseThrow(UserJWTFilter::invalidToken);
+      String subject = jwtUtils.validateTokenAndRetrieveId(jwt, JWTUtils.USER_SUBJECT);
+      Long userId = parseId(subject);
+      // A token for a user that no longer exists is as good as no token.
+      if (!userService.exists(userId)) throw invalidToken();
+      caller = new AuthenticatedUser(userId);
     } catch (Exception e) {
       // a token that was sent and is wrong ends the request, on public endpoints too
       SecurityContextHolder.clearContext();
@@ -58,7 +62,7 @@ public class UserJWTFilter extends OncePerRequestFilter {
 
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+            new UsernamePasswordAuthenticationToken(caller, null, List.of()));
     filterChain.doFilter(request, response);
   }
 

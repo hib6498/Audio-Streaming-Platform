@@ -108,7 +108,7 @@ public class TrackQueryService {
   }
 
   /** One track as a response, with its artists looked up in the user module. */
-  public TrackResponse toResponse(TrackEntity track, Long callerId) {
+  TrackResponse toResponse(TrackEntity track, Long callerId) {
     List<TrackUserEntity> features = track.getFeatures();
     Map<Long, UserRef> users = userService.refs(TrackDomainMapper.userIds(features));
     return mapper.toResponse(track, features, users, callerId);

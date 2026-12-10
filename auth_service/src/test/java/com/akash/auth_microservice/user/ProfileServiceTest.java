@@ -35,15 +35,16 @@ class ProfileServiceTest {
 
   @Mock ProfileRepository profileRepository;
   @Mock UserService userService;
+  @Mock UserRepository userRepository;
 
   InMemoryObjectStorage storage;
   ProfileService service;
-  final User user = new User().setUserId(7L);
+  final Long user = 7L;
 
   @BeforeEach
   void setUp() {
     storage = new InMemoryObjectStorage();
-    service = new ProfileService(profileRepository, userService, storage, 100);
+    service = new ProfileService(profileRepository, userRepository, userService, storage, 100);
   }
 
   private static MockMultipartFile file(String type, byte[] bytes) {
@@ -100,6 +101,7 @@ class ProfileServiceTest {
   @Test
   void a_user_without_a_profile_row_gets_one() {
     when(profileRepository.findById(7L)).thenReturn(Optional.empty());
+    when(userRepository.getReferenceById(7L)).thenReturn(new User().setUserId(7L));
     when(profileRepository.save(any(Profile.class))).thenAnswer(call -> call.getArgument(0));
 
     service.updateDescription(user, "Hi");
@@ -149,7 +151,7 @@ class ProfileServiceTest {
             throw new StorageException("store down", null);
           }
         };
-    ProfileService withFlakyStore = new ProfileService(profileRepository, userService, flaky, 100);
+    ProfileService withFlakyStore = new ProfileService(profileRepository, userRepository, userService, flaky, 100);
 
     withFlakyStore.replaceAvatar(user, file("image/png", PNG));
 

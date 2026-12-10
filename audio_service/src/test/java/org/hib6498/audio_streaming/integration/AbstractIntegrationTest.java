@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.hib6498.audio_streaming.user.UserInfoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.amqp.core.Message;
@@ -273,12 +273,12 @@ public abstract class AbstractIntegrationTest {
         RequestBody.fromBytes(transcoded));
     rabbit.convertAndSend(
         RESULTS_QUEUE,
-        new TrackProcessingCompleteEvent(job.trackId(), job.outputKey(), "SUCCESS", null));
+        new TrackProcessingCompleteEvent(job.trackId(), job.outputKey(), "SUCCESS", null, null));
   }
 
   protected void workerFails(TrackProcessEvent job, String error) {
     rabbit.convertAndSend(
-        RESULTS_QUEUE, new TrackProcessingCompleteEvent(job.trackId(), null, "FAILED", error));
+        RESULTS_QUEUE, new TrackProcessingCompleteEvent(job.trackId(), null, "FAILED", error, null));
   }
 
   protected void awaitTrackStatus(String token, long trackId, String status) {

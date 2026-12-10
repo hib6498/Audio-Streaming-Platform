@@ -68,7 +68,8 @@ class AuthServiceTest {
     when(userRepository.saveAndFlush(any()))
         .thenAnswer(call -> {
           User user = call.getArgument(0);
-          return user.setUserId(7L);
+          // the database sets the id and the creation time when the row is written
+          return user.setUserId(7L).setCreatedAt(java.sql.Timestamp.from(NOW));
         });
   }
 
@@ -76,7 +77,8 @@ class AuthServiceTest {
     when(userRepository.saveAndFlush(any()))
         .thenAnswer(call -> {
           User user = call.getArgument(0);
-          return user.setUserId(7L);
+          // the database sets the id and the creation time when the row is written
+          return user.setUserId(7L).setCreatedAt(java.sql.Timestamp.from(NOW));
         });
   }
 
@@ -100,7 +102,8 @@ class AuthServiceTest {
     stubUserSave();
     stubPasswordEncoding("correct horse");
 
-    User created = service.register("  ada  ", " Ada@Example.COM ", "correct horse", "  Ada L  ");
+    RegisteredUser created =
+        service.register("  ada  ", " Ada@Example.COM ", "correct horse", "  Ada L  ");
 
     ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
     verify(userRepository).saveAndFlush(saved.capture());
@@ -108,7 +111,9 @@ class AuthServiceTest {
     assertThat(saved.getValue().getEmail()).isEqualTo("ada@example.com");
     assertThat(saved.getValue().getDisplayName()).isEqualTo("Ada L");
     assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
-    assertThat(created.getUserId()).isEqualTo(7L);
+    assertThat(created.userId()).isEqualTo(7L);
+    assertThat(created.username()).isEqualTo("ada");
+    assertThat(created.displayName()).isEqualTo("Ada L");
     verify(profileRepository).save(any(Profile.class));
   }
 
@@ -118,7 +123,7 @@ class AuthServiceTest {
 
     service.register("ada", "ada@example.com", "correct horse", "Ada");
 
-    verify(producer).sendUserInfo(new UserInfoDTO(7L, "Ada", "ada", ""));
+    verify(producer).sendUserInfo(new UserProfileChanged(1, 7L, "ada", "Ada"));
   }
 
   @Test
@@ -126,9 +131,9 @@ class AuthServiceTest {
     saveAssignsId();
     doThrow(new IllegalStateException("broker down")).when(producer).sendUserInfo(any());
 
-    User created = service.register("ada", "ada@example.com", "correct horse", "Ada");
+    RegisteredUser created = service.register("ada", "ada@example.com", "correct horse", "Ada");
 
-    assertThat(created.getUserId()).isEqualTo(7L);
+    assertThat(created.userId()).isEqualTo(7L);
   }
 
   @Test
@@ -215,10 +220,10 @@ class AuthServiceTest {
 
   @Test
   void logging_in_returns_an_access_token_with_its_expiry_and_a_refresh_token() {
-    User user = new User().setUserId(7L);
+    AccountDetails account = new AccountDetails(7L, "ada", "hashed");
     IssuedRefreshToken refresh = new IssuedRefreshToken("refresh", NOW.plusSeconds(600));
     when(authenticationManager.authenticate(any()))
-        .thenReturn(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        .thenReturn(new UsernamePasswordAuthenticationToken(account, null, List.of()));
     when(jwtUtils.generateAccessToken(7L))
         .thenReturn(new AccessToken("access", NOW.plusSeconds(60)));
     when(refreshTokenService.issue(7L)).thenReturn(refresh);

@@ -4,7 +4,7 @@ import org.hib6498.audio_streaming.track.TrackService;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessingCompleteEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Service;
@@ -25,6 +25,15 @@ public class TrackProcessingCompleteEventConsumer {
   public void onTranscodeResult(TrackProcessingCompleteEvent message) {
     if (message.trackId() == null) {
       throw reject("Transcode result without trackId: " + message);
+    }
+    Integer version = message.schemaVersion();
+    if (version != null && version > TrackProcessingCompleteEvent.SCHEMA_VERSION) {
+      // A newer worker speaking a format we do not know: guessing could mark a track READY wrongly.
+      throw reject(
+          "Transcode result with unsupported schemaVersion "
+              + version
+              + " for track "
+              + message.trackId());
     }
     log.info(
         "Transcode result received | trackId={} | status={}", message.trackId(), message.status());

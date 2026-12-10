@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiException;
@@ -67,6 +69,7 @@ class TrackCommandControllerTest {
   private final TrackService trackService = mock(TrackService.class);
   private final TrackArtworkService artworkService = mock(TrackArtworkService.class);
   private final UserService userService = mock(UserService.class);
+  private final TrackRepository trackRepository = mock(TrackRepository.class);
   private final AuthenticatedUser caller = new AuthenticatedUser(7L);
 
   private MockMvc mvc;
@@ -84,7 +87,7 @@ class TrackCommandControllerTest {
                 9L, new UserRef(9L, "Bo", "/api/v1/users/9/avatar")));
     TrackQueryService queryService =
         new TrackQueryService(
-            mock(TrackRepository.class),
+            trackRepository,
             mock(TrackUserRepository.class),
             mock(ObjectStorage.class),
             new TrackResponseMapper(new ApiPaths("/api/v1")),
@@ -115,7 +118,7 @@ class TrackCommandControllerTest {
   @Test
   void updating_is_200_with_the_whole_track() throws Exception {
     signIn();
-    when(trackService.updateTrack(eq(42L), eq(7L), any())).thenReturn(updatedTrack());
+    when(trackRepository.findByIdWithFeatures(42L)).thenReturn(Optional.of(updatedTrack()));
 
     mvc.perform(
             patch("/tracks/42")
@@ -133,7 +136,7 @@ class TrackCommandControllerTest {
   @Test
   void an_absent_field_reaches_the_service_as_absent_and_a_null_one_as_present() throws Exception {
     signIn();
-    when(trackService.updateTrack(eq(42L), eq(7L), any())).thenReturn(updatedTrack());
+    when(trackRepository.findByIdWithFeatures(42L)).thenReturn(Optional.of(updatedTrack()));
 
     mvc.perform(patch("/tracks/42").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isOk());
@@ -166,10 +169,9 @@ class TrackCommandControllerTest {
   @Test
   void a_rule_violation_is_422_with_the_fields_named() throws Exception {
     signIn();
-    when(trackService.updateTrack(eq(42L), eq(7L), any()))
-        .thenThrow(
+    doThrow(
             new ValidationFailedException(
-                List.of(new FieldIssue("featuredArtistIds", "must not contain the owner"))));
+                List.of(new FieldIssue("featuredArtistIds", "must not contain the owner")))).when(trackService).updateTrack(eq(42L), eq(7L), any());
 
     mvc.perform(
             patch("/tracks/42")
@@ -184,8 +186,7 @@ class TrackCommandControllerTest {
   @Test
   void patching_someone_elses_published_track_is_403() throws Exception {
     signIn();
-    when(trackService.updateTrack(eq(42L), eq(7L), any()))
-        .thenThrow(new ForbiddenException("You do not own this track"));
+    doThrow(new ForbiddenException("You do not own this track")).when(trackService).updateTrack(eq(42L), eq(7L), any());
 
     mvc.perform(
             patch("/tracks/42")
@@ -198,8 +199,7 @@ class TrackCommandControllerTest {
   @Test
   void patching_a_track_that_does_not_exist_for_the_caller_is_404() throws Exception {
     signIn();
-    when(trackService.updateTrack(eq(42L), eq(7L), any()))
-        .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "no"));
+    doThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "no")).when(trackService).updateTrack(eq(42L), eq(7L), any());
 
     mvc.perform(
             patch("/tracks/42")

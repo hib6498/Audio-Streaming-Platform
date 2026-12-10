@@ -160,7 +160,7 @@ class ProcessMessageTest(unittest.TestCase):
         channel = self.run_message(self.job())
 
         self.assertEqual(
-            [{"trackId": "10", "s3Key": self.OUTPUT, "status": "SUCCESS"}],
+            [{"schemaVersion": 1, "trackId": 10, "s3Key": self.OUTPUT, "status": "SUCCESS"}],
             published_payloads(channel),
         )
         channel.basic_ack.assert_called_once_with(delivery_tag=7)
@@ -185,7 +185,7 @@ class ProcessMessageTest(unittest.TestCase):
         channel = self.run_message(self.job(), s3)
 
         self.assertEqual(
-            [{"trackId": "10", "status": "FAILED", "error": "boom"}],
+            [{"schemaVersion": 1, "trackId": 10, "status": "FAILED", "error": "boom"}],
             published_payloads(channel),
         )
         channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
@@ -200,6 +200,91 @@ class ProcessMessageTest(unittest.TestCase):
         call = channel.basic_publish.call_args
         self.assertEqual("", call.kwargs["exchange"])
         self.assertEqual("track.transcode.complete", call.kwargs["routing_key"])
+
+
+CONTRACTS = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "contracts", "events"
+)
+
+
+def golden(name: str) -> dict:
+    with open(os.path.join(CONTRACTS, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+class EventContractTest(unittest.TestCase):
+    """The messages, checked against the golden examples in contracts/events.
+
+    audio_service's tests read the same files, so a change here that it does not follow (or the
+    other way round) fails a test, not production. Rules: contracts/events/README.md.
+    """
+
+    def run_golden_job(self, job: dict, s3=None):
+        channel = MagicMock()
+        method = MagicMock()
+        method.delivery_tag = 7
+        s3 = s3 or MagicMock()
+        worker.process_message(
+            channel, method, MagicMock(), json.dumps(job).encode(), config=make_config(), s3=s3
+        )
+        return channel
+
+    def test_the_golden_request_is_accepted(self):
+        job = golden("track-transcode-requested.v1.json")
+
+        self.assertEqual(
+            ("42", "uploads/42/source", "tracks/42/audio.ogg"), worker.validate_message(job)
+        )
+
+    @patch("worker.transcode")
+    @patch("worker.should_transcode", return_value=True)
+    @patch("worker.probe_audio", return_value={"codec": "mp3"})
+    def test_the_success_answer_is_exactly_the_golden_message(self, _probe, _should, _transcode):
+        channel = self.run_golden_job(golden("track-transcode-requested.v1.json"))
+
+        self.assertEqual(
+            [golden("track-transcode-succeeded.v1.json")], published_payloads(channel)
+        )
+
+    def test_the_failure_answer_has_the_golden_shape(self):
+        s3 = MagicMock()
+        s3.download_file.side_effect = RuntimeError("ffmpeg exited with status 1")
+
+        channel = self.run_golden_job(golden("track-transcode-requested.v1.json"), s3)
+
+        self.assertEqual(
+            [golden("track-transcode-failed.v1.json")], published_payloads(channel)
+        )
+
+    def test_an_answer_names_no_java_class(self):
+        s3 = MagicMock()
+        s3.download_file.side_effect = RuntimeError("boom")
+
+        channel = self.run_golden_job(golden("track-transcode-requested.v1.json"), s3)
+
+        properties = channel.basic_publish.call_args.kwargs["properties"]
+        self.assertFalse(properties.headers)
+
+    def test_a_job_without_a_version_is_version_one(self):
+        job = golden("track-transcode-requested.v1.json")
+        del job["schemaVersion"]
+
+        self.assertEqual(3, len(worker.validate_message(job)))
+
+    def test_unknown_fields_in_a_job_are_ignored(self):
+        job = golden("track-transcode-requested.v1.json")
+        job["somethingNew"] = True
+
+        self.assertEqual(3, len(worker.validate_message(job)))
+
+    def test_a_job_from_a_newer_schema_is_rejected_not_guessed_at(self):
+        job = golden("track-transcode-requested.v1.json")
+        job["schemaVersion"] = 2
+
+        channel = self.run_golden_job(job)
+
+        channel.basic_reject.assert_called_once_with(delivery_tag=7, requeue=False)
+        channel.basic_publish.assert_not_called()
 
 
 if __name__ == "__main__":

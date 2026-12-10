@@ -13,6 +13,8 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import java.util.Map;
+import java.util.function.Supplier;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -31,6 +33,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.util.LinkedMultiValueMap;
@@ -60,6 +63,11 @@ class AuthFlowTest {
   static Path keysDir;
 
   static {
+    // Garage does not accept the SDK's default trailing request checksum, so checksums are only
+    // sent where the S3 protocol requires them. Must be set before the S3Client is built.
+    System.setProperty("aws.requestChecksumCalculation", "when_required");
+    System.setProperty("aws.responseChecksumValidation", "when_required");
+
     try {
       keysDir = Files.createTempDirectory("auth-it-keys");
       KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -108,7 +116,7 @@ class AuthFlowTest {
   @Autowired S3Client s3;
 
   private final TestRestTemplate rest =
-      new TestRestTemplate(new RestTemplateBuilder().requestFactory(JdkClientHttpRequestFactory::new));
+      new TestRestTemplate(new RestTemplateBuilder().requestFactory((Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
   private String base;
 
   @BeforeEach
@@ -116,7 +124,7 @@ class AuthFlowTest {
     base = "http://localhost:" + port + "/api/v1";
     // listen to the user events like audio_service does
     TopicExchange exchange = new TopicExchange("user.exchange");
-    Queue queue = new Queue(EVENTS_QUEUE, false, false, true);
+    Queue queue = new Queue(EVENTS_QUEUE, false, true, true);
     amqpAdmin.declareExchange(exchange);
     amqpAdmin.declareQueue(queue);
     amqpAdmin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("user.info"));

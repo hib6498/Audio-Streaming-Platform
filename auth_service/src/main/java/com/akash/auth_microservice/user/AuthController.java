@@ -2,7 +2,6 @@ package com.akash.auth_microservice.user;
 
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
-import com.akash.auth_microservice.user.RefreshCookies;
 import com.akash.auth_microservice.user.AuthService.Session;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -29,17 +28,14 @@ public class AuthController {
   @PostMapping("/register")
   public ResponseEntity<RegisterResponse> register(
       @RequestBody RegisterRequest request, HttpServletRequest http) {
-    User user =
+    RegisteredUser user =
         authService.register(
             request.username(), request.email(), request.password(), request.displayName());
-    URI location = URI.create(http.getContextPath() + "/users/" + user.getUserId());
+    URI location = URI.create(http.getContextPath() + "/users/" + user.userId());
     return ResponseEntity.created(location)
         .body(
             new RegisterResponse(
-                user.getUserId(),
-                user.getUsername(),
-                user.getDisplayName(),
-                user.getCreatedAt().toInstant()));
+                user.userId(), user.username(), user.displayName(), user.createdAt()));
   }
 
   @PostMapping("/login")

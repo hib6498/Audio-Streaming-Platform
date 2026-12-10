@@ -38,7 +38,7 @@ import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.upload.domain.UploadExpiredException;
 import org.hib6498.audio_streaming.upload.domain.UploadObjectMissingException;
-import org.hib6498.audio_streaming.track.dtos.TrackProcessEvent;
+import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -219,6 +219,7 @@ class UploadServiceTest {
     assertThat(captor.getValue().trackId()).isEqualTo(TRACK_ID);
     assertThat(captor.getValue().s3Key()).isEqualTo("uploads/42/source");
     assertThat(captor.getValue().outputKey()).isEqualTo("tracks/42/audio.ogg");
+    assertThat(captor.getValue().schemaVersion()).isEqualTo(TrackProcessEvent.SCHEMA_VERSION);
   }
 
   @Test

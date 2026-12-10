@@ -54,7 +54,7 @@ public class PlaylistQueryService {
   }
 
   /** One playlist as a response, with its owner looked up in the user module. */
-  public PlaylistResponse toResponse(PlaylistEntity playlist) {
+  PlaylistResponse toResponse(PlaylistEntity playlist) {
     Map<Long, UserRef> owners = userService.refs(ownerIdsOf(Set.of(playlist)));
     return mapper.toResponse(playlist, owners.get(playlist.getOwnerId()));
   }
