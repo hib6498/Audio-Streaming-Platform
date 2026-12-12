@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import com.akash.auth_microservice.outbox.OutboxWriter;
+import com.akash.auth_microservice.rabbitmq.RabbitMQConfig;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
@@ -46,7 +48,7 @@ class AuthServiceTest {
   @Mock AuthenticationManager authenticationManager;
   @Mock JWTUtils jwtUtils;
   @Mock RefreshTokenService refreshTokenService;
-  @Mock UserEventProducer producer;
+  @Mock OutboxWriter outbox;
 
   AuthService service;
 
@@ -60,7 +62,7 @@ class AuthServiceTest {
             authenticationManager,
             jwtUtils,
             refreshTokenService,
-            producer);
+            outbox);
   }
 
   private void saveAssignsId() {
@@ -123,17 +125,22 @@ class AuthServiceTest {
 
     service.register("ada", "ada@example.com", "correct horse", "Ada");
 
-    verify(producer).sendUserInfo(new UserProfileChanged(1, 7L, "ada", "Ada"));
+    verify(outbox)
+        .enqueue(
+            RabbitMQConfig.EXCHANGE,
+            RabbitMQConfig.ROUTING_KEY,
+            new UserProfileChanged(1, 7L, "ada", "Ada"));
   }
 
   @Test
-  void a_lost_event_does_not_undo_the_registration() {
+  void if_the_event_cannot_be_stored_the_registration_fails_with_it() {
     saveAssignsId();
-    doThrow(new IllegalStateException("broker down")).when(producer).sendUserInfo(any());
+    doThrow(new IllegalStateException("database error"))
+        .when(outbox)
+        .enqueue(any(), any(), any());
 
-    RegisteredUser created = service.register("ada", "ada@example.com", "correct horse", "Ada");
-
-    assertThat(created.userId()).isEqualTo(7L);
+    assertThatThrownBy(() -> service.register("ada", "ada@example.com", "correct horse", "Ada"))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -146,7 +153,7 @@ class AuthServiceTest {
                     .extracting(issue -> issue.field())
                     .containsExactly("username", "email", "password", "displayName"));
 
-    verifyNoInteractions(userRepository, profileRepository, producer);
+    verifyNoInteractions(userRepository, profileRepository, outbox);
   }
 
   @Test

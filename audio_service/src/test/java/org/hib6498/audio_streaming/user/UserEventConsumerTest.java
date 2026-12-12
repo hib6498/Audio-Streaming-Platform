@@ -53,4 +53,21 @@ class UserEventConsumerTest {
 
     verify(repository, never()).save(any());
   }
+
+  @Test
+  void the_correlation_id_is_in_the_logging_context_while_the_event_is_handled() {
+    org.mockito.Mockito.doAnswer(
+            call -> {
+              org.assertj.core.api.Assertions.assertThat(org.slf4j.MDC.get("correlationId"))
+                  .isEqualTo("signup-1");
+              return call.getArgument(0);
+            })
+        .when(repository)
+        .save(org.mockito.ArgumentMatchers.any());
+
+    consumer.saveUserInfo(new UserProfileChanged(1, 7L, "ada77", "Ada"), "signup-1");
+
+    org.mockito.Mockito.verify(repository).save(org.mockito.ArgumentMatchers.any());
+    org.assertj.core.api.Assertions.assertThat(org.slf4j.MDC.get("correlationId")).isNull();
+  }
 }

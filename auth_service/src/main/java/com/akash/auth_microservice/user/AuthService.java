@@ -4,10 +4,11 @@ import com.akash.auth_microservice.exceptions.ApiException;
 import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import com.akash.auth_microservice.outbox.OutboxWriter;
+import com.akash.auth_microservice.rabbitmq.RabbitMQConfig;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
-import com.akash.auth_microservice.utils.AfterCommit;
 import com.akash.auth_microservice.utils.JWTUtils;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
 import java.time.Instant;
@@ -44,7 +45,7 @@ public class AuthService {
   private final AuthenticationManager authenticationManager;
   private final JWTUtils jwtUtils;
   private final RefreshTokenService refreshTokenService;
-  private final UserEventProducer producer;
+  private final OutboxWriter outbox;
 
   public AuthService(
       UserRepository userRepository,
@@ -53,20 +54,21 @@ public class AuthService {
       @Qualifier("userAuthManager") AuthenticationManager authenticationManager,
       JWTUtils jwtUtils,
       RefreshTokenService refreshTokenService,
-      UserEventProducer producer) {
+      OutboxWriter outbox) {
     this.userRepository = userRepository;
     this.profileRepository = profileRepository;
     this.passwordEncoder = passwordEncoder;
     this.authenticationManager = authenticationManager;
     this.jwtUtils = jwtUtils;
     this.refreshTokenService = refreshTokenService;
-    this.producer = producer;
+    this.outbox = outbox;
   }
 
   /**
-   * Creates the user and its profile together, or neither. The event for audio_service goes out
-   * after the commit; if it is lost, audio_service fetches the user from here the first time it
-   * needs them (a transactional outbox is Phase 7).
+   * Creates the user and its profile together, or neither. The event for audio_service is written
+   * to the outbox in the same transaction, so a registered user always has its event, and the
+   * relay sends it once this has committed. If the event is ever late, audio_service fetches the
+   * user from here the first time it needs them.
    */
   @Transactional
   public RegisteredUser register(
@@ -97,7 +99,7 @@ public class AuthService {
     profileRepository.save(new Profile().setUser(saved));
 
     UserProfileChanged message = UserProfileChanged.of(saved.getUserId(), name, shown);
-    AfterCommit.run(() -> publishQuietly(message));
+    outbox.enqueue(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, message);
     return new RegisteredUser(
         saved.getUserId(), saved.getUsername(), saved.getDisplayName(), saved.getCreatedAt().toInstant());
   }
@@ -175,16 +177,5 @@ public class AuthService {
     if (text.contains("uq_users_email")) return taken(ErrorCode.EMAIL_TAKEN);
     if (text.contains("uq_users_username")) return taken(ErrorCode.USERNAME_TAKEN);
     throw e;
-  }
-
-  private void publishQuietly(UserProfileChanged message) {
-    try {
-      producer.sendUserInfo(message);
-    } catch (RuntimeException e) {
-      log.warn(
-          "Could not publish the new user {}; audio_service will fetch it on demand",
-          message.userId(),
-          e);
-    }
   }
 }

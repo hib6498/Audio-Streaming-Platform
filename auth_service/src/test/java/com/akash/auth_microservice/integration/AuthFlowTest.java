@@ -96,6 +96,8 @@ class AuthFlowTest {
     registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
     registry.add("spring.rabbitmq.username", () -> "guest");
     registry.add("spring.rabbitmq.password", () -> "guest");
+    // The outbox relay only calls a message sent once the broker has confirmed it.
+    registry.add("spring.rabbitmq.publisher-confirm-type", () -> "simple");
     registry.add("rsa.public-key", () -> keysDir.resolve("public.pem").toUri().toString());
     registry.add("rsa.private-key", () -> keysDir.resolve("private.pem").toUri().toString());
     registry.add("spring.cloud.aws.credentials.access-key", () -> GarageContainer.ACCESS_KEY);
@@ -114,6 +116,7 @@ class AuthFlowTest {
   @Autowired RabbitTemplate rabbit;
   @Autowired AmqpAdmin amqpAdmin;
   @Autowired S3Client s3;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   private final TestRestTemplate rest =
       new TestRestTemplate(new RestTemplateBuilder().requestFactory((Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
@@ -129,6 +132,70 @@ class AuthFlowTest {
     amqpAdmin.declareQueue(queue);
     amqpAdmin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("user.info"));
     amqpAdmin.purgeQueue(EVENTS_QUEUE);
+  }
+
+  @Test
+  void the_new_user_event_goes_through_the_outbox_and_carries_the_request_id() throws Exception {
+    String suffix = Long.toString(System.nanoTime(), 36);
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    headers.add("X-Correlation-Id", "signup-" + suffix);
+    String body =
+        JSON.writeValueAsString(
+            Map.of(
+                "username", "grace_" + suffix,
+                "email", "grace_" + suffix + "@example.com",
+                "password", "correct horse",
+                "displayName", "Grace"));
+
+    ResponseEntity<byte[]> registered =
+        rest.exchange(base + "/auth/register", HttpMethod.POST, new HttpEntity<>(body, headers), byte[].class);
+
+    assertThat(registered.getStatusCode().value()).isEqualTo(201);
+    assertThat(registered.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("signup-" + suffix);
+    long userId = JSON.readTree(registered.getBody()).get("userId").asLong();
+
+    Message event = rabbit.receive(EVENTS_QUEUE, 10_000);
+    assertThat(event).as("the relay should send the event").isNotNull();
+    assertThat(JSON.readTree(event.getBody()).get("userId").asLong()).isEqualTo(userId);
+    assertThat(event.getMessageProperties().getCorrelationId()).isEqualTo("signup-" + suffix);
+    assertThat(event.getMessageProperties().getMessageId()).startsWith("outbox-");
+
+    org.awaitility.Awaitility.await()
+        .atMost(java.time.Duration.ofSeconds(10))
+        .until(
+            () ->
+                jdbc.queryForObject(
+                    "SELECT count(*) FROM outbox_message WHERE published_at IS NOT NULL"
+                        + " AND correlation_id = ?",
+                    Long.class,
+                    "signup-" + suffix)
+                    == 1L);
+  }
+
+  @Test
+  void a_user_who_is_registered_always_has_an_event_waiting_even_if_it_is_not_sent_yet() {
+    String suffix = Long.toString(System.nanoTime(), 36);
+
+    Reply registered =
+        post(
+            "/auth/register",
+            null,
+            Map.of(
+                "username", "edsger_" + suffix,
+                "email", "edsger_" + suffix + "@example.com",
+                "password", "correct horse",
+                "displayName", "Edsger"));
+
+    assertThat(registered.status()).isEqualTo(201);
+    long userId = registered.json().get("userId").asLong();
+    // Whether or not a relay has sent it already, the row for this user exists.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM outbox_message WHERE (payload::jsonb ->> 'userId') = ?",
+                Long.class,
+                Long.toString(userId)))
+        .isEqualTo(1L);
   }
 
   @Test
