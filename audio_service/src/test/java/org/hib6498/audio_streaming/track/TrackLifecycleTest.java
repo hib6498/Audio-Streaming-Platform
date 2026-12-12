@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.Track;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** The calls the upload module makes on the catalog: draft, encoding, ready, failed. */
 @ExtendWith(MockitoExtension.class)
@@ -27,12 +31,14 @@ class TrackLifecycleTest {
 
   @Mock TrackRepository trackRepository;
   @Mock TrackUserService trackUserService;
+  @Mock ObjectStorage objectStorage;
+  @Mock ApplicationEventPublisher events;
 
   TrackLifecycle lifecycle;
 
   @BeforeEach
   void setUp() {
-    lifecycle = new TrackLifecycle(trackRepository, trackUserService);
+    lifecycle = new TrackLifecycle(trackRepository, trackUserService, objectStorage, events);
   }
 
   private TrackEntity stored(long id, TrackStatus status) {
@@ -183,5 +189,44 @@ class TrackLifecycleTest {
               e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRACK_NOT_FOUND));
     }
     assertThat(lifecycle.isOwner(99L, 1L)).isFalse();
+  }
+
+  // ---------------------------------------------------------------- discarding a draft
+
+  @Test
+  void a_draft_is_removed_with_everything_that_belongs_to_it() {
+    TrackEntity draft = stored(10L, TrackStatus.DRAFT).setCoverArtKey("artwork/tracks/10/a.png");
+
+    assertThat(lifecycle.discardDraft(10L)).isTrue();
+
+    verify(events).publishEvent(new TrackDeleted(10L));
+    verify(trackRepository).delete(draft);
+    // outside a transaction the files go at once
+    verify(objectStorage).delete(StorageKeys.uploadObject(10L));
+    verify(objectStorage).delete(StorageKeys.streamObject(10L));
+    verify(objectStorage).delete(StorageKey.assets("artwork/tracks/10/a.png"));
+  }
+
+  @Test
+  void a_track_that_is_past_draft_is_never_discarded() {
+    for (TrackStatus status :
+        List.of(TrackStatus.ENCODING, TrackStatus.READY, TrackStatus.FAILED)) {
+      stored(10L, status);
+
+      assertThat(lifecycle.discardDraft(10L)).isFalse();
+    }
+
+    verify(trackRepository, never()).delete(any());
+    verify(events, never()).publishEvent(any(Object.class));
+    verify(objectStorage, never()).delete(any());
+  }
+
+  @Test
+  void discarding_a_track_that_is_gone_changes_nothing() {
+    when(trackRepository.findByIdWithFeatures(99L)).thenReturn(Optional.empty());
+
+    assertThat(lifecycle.discardDraft(99L)).isFalse();
+
+    verify(trackRepository, never()).delete(any());
   }
 }

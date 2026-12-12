@@ -2,6 +2,8 @@ package org.hib6498.audio_streaming.upload;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -14,6 +16,7 @@ import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.BeforeEach;
+import org.slf4j.MDC;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -24,11 +27,12 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 class TrackProcessingCompleteEventConsumerTest {
 
   @Mock TrackLifecycle trackService;
+  @Mock UploadReconciliation reconciliation;
   TrackProcessingCompleteEventConsumer consumer;
 
   @BeforeEach
   void setUp() {
-    consumer = new TrackProcessingCompleteEventConsumer(trackService);
+    consumer = new TrackProcessingCompleteEventConsumer(trackService, reconciliation);
   }
 
   @Test
@@ -111,5 +115,67 @@ class TrackProcessingCompleteEventConsumerTest {
     assertThatThrownBy(() -> consumer.onTranscodeResult(message))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
     verifyNoInteractions(trackService);
+  }
+
+  // ---------------------------------------------------------------- bookkeeping and correlation
+
+  @Test
+  void a_taken_in_success_settles_the_upload() {
+    consumer.onTranscodeResult(
+        new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null));
+
+    verify(reconciliation).settle(10L);
+  }
+
+  @Test
+  void a_taken_in_failure_settles_the_upload() {
+    consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad", null));
+
+    verify(reconciliation).settle(10L);
+  }
+
+  @Test
+  void a_result_the_track_refuses_does_not_settle_anything() {
+    doThrow(new IllegalTrackTransitionException(10L, TrackStatus.DRAFT, "become ready"))
+        .when(trackService)
+        .markReady(10L, "tracks/10/audio.ogg");
+
+    assertThatThrownBy(
+            () ->
+                consumer.onTranscodeResult(
+                    new TrackProcessingCompleteEvent(
+                        10L, "tracks/10/audio.ogg", "SUCCESS", null, null)))
+        .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+
+    verifyNoInteractions(reconciliation);
+  }
+
+  @Test
+  void the_correlation_id_of_the_message_is_in_the_logging_context_while_it_is_handled() {
+    doAnswer(
+            call -> {
+              assertThat(MDC.get("correlationId")).isEqualTo("req-123");
+              return null;
+            })
+        .when(trackService)
+        .markReady(10L, "tracks/10/audio.ogg");
+
+    consumer.onTranscodeResult(
+        new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null),
+        "req-123");
+
+    verify(trackService).markReady(10L, "tracks/10/audio.ogg");
+    assertThat(MDC.get("correlationId")).as("forgotten afterwards").isNull();
+  }
+
+  @Test
+  void the_logging_context_is_cleared_even_when_the_result_is_rejected() {
+    assertThatThrownBy(
+            () ->
+                consumer.onTranscodeResult(
+                    new TrackProcessingCompleteEvent(null, null, "SUCCESS", null, null), "req-9"))
+        .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+
+    assertThat(MDC.get("correlationId")).isNull();
   }
 }

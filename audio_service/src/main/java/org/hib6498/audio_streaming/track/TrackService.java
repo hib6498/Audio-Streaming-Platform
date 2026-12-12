@@ -11,13 +11,10 @@ import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
-import org.hib6498.audio_streaming.store.StorageKey;
-import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.track.domain.Track;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserService;
-import org.hib6498.audio_streaming.utils.AfterCommit;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -139,26 +136,8 @@ public class TrackService {
     events.publishEvent(new TrackDeleted(trackId));
     trackRepository.delete(track);
 
-    // Files go only once the rows are really gone: a leftover file is harmless, a row that points
-    // at a deleted file is not.
-    AfterCommit.run(() -> removeStoredFiles(trackId, artwork));
-  }
-
-  /** Both audio keys are removed because which of them exists depends on how far it got. */
-  private void removeStoredFiles(Long trackId, String artwork) {
-    deleteQuietly(trackId, () -> objectStorage.delete(StorageKeys.uploadObject(trackId)));
-    deleteQuietly(trackId, () -> objectStorage.delete(StorageKeys.streamObject(trackId)));
-    if (artwork != null) {
-      deleteQuietly(trackId, () -> objectStorage.delete(StorageKey.assets(artwork)));
-    }
-  }
-
-  private static void deleteQuietly(Long trackId, Runnable deletion) {
-    try {
-      deletion.run();
-    } catch (RuntimeException e) {
-      log.warn("Could not delete a stored file of deleted track {}", trackId, e);
-    }
+    // Files go only once the rows are really gone.
+    TrackStoredFiles.removeAfterCommit(objectStorage, trackId, artwork);
   }
 
   private void replaceArtistRows(TrackEntity track, List<Long> userIds, Long ownerId) {

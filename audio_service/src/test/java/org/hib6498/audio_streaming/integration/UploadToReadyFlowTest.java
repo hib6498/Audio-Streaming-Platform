@@ -150,6 +150,71 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
   }
 
   @Test
+  void the_id_of_the_request_follows_the_job_to_the_queue() {
+    byte[] original = randomBytes(1024);
+    JsonNode upload = startUpload(ada, "Traced", original.length).json();
+    long trackId = upload.get("trackId").asLong();
+    assertThat(sendToStorage(upload, original)).isEqualTo(200);
+    org.springframework.http.HttpHeaders extra = new org.springframework.http.HttpHeaders();
+    extra.add("X-Correlation-Id", "flow-req-1");
+
+    Reply completed =
+        api.send(
+            org.springframework.http.HttpMethod.POST,
+            "/uploads/" + upload.get("uploadId").asLong() + "/complete",
+            ada,
+            null,
+            null,
+            extra);
+
+    assertThat(completed.status()).isEqualTo(202);
+    assertThat(completed.headers().getFirst("X-Correlation-Id")).isEqualTo("flow-req-1");
+    Message job = null;
+    long deadline = System.currentTimeMillis() + 15_000;
+    while (job == null && System.currentTimeMillis() < deadline) {
+      Message candidate = rabbit.receive(JOBS_QUEUE, 500);
+      if (candidate != null && bodyMentionsTrack(candidate, trackId)) job = candidate;
+    }
+    assertThat(job).as("the job should reach the queue").isNotNull();
+    assertThat(job.getMessageProperties().getCorrelationId()).isEqualTo("flow-req-1");
+  }
+
+  @Test
+  void a_request_without_an_id_is_given_one() {
+    Reply reply = api.get("/tracks?size=1", null);
+
+    assertThat(reply.headers().getFirst("X-Correlation-Id")).isNotBlank();
+  }
+
+  private static boolean bodyMentionsTrack(Message message, long trackId) {
+    try {
+      return JSON.readTree(message.getBody()).path("trackId").asLong() == trackId;
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  @Test
+  void a_result_delivered_twice_leaves_the_track_exactly_as_it_was() {
+    long trackId = publishTrack(ada, "Delivered twice");
+    JsonNode before = api.get("/tracks/" + trackId, null).json();
+
+    TrackProcessingCompleteEvent repeat =
+        new TrackProcessingCompleteEvent(
+            trackId, "tracks/" + trackId + "/audio.ogg", "SUCCESS", null, null);
+    rabbit.convertAndSend(RESULTS_QUEUE, repeat);
+    rabbit.convertAndSend(RESULTS_QUEUE, repeat);
+    sleep(2000);
+
+    Reply after = api.get("/tracks/" + trackId, null);
+    assertThat(after.status()).isEqualTo(200);
+    assertThat(after.json()).isEqualTo(before);
+    assertThat(rabbit.receive("track.transcode.complete.dlq", 500))
+        .as("a repeat is not an error: it must not be dead-lettered")
+        .isNull();
+  }
+
+  @Test
   void a_result_that_can_never_succeed_goes_to_the_dead_letter_queue_and_changes_nothing() {
     byte[] original = randomBytes(512);
     JsonNode upload = startUpload(ada, "Poison", original.length).json();

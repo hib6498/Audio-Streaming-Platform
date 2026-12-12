@@ -84,6 +84,8 @@ public abstract class AbstractIntegrationTest {
     registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
     registry.add("spring.rabbitmq.username", () -> "guest");
     registry.add("spring.rabbitmq.password", () -> "guest");
+    // The outbox relay only calls a message sent once the broker has confirmed it.
+    registry.add("spring.rabbitmq.publisher-confirm-type", () -> "simple");
 
     registry.add("spring.cloud.aws.credentials.access-key", () -> GarageContainer.ACCESS_KEY);
     registry.add("spring.cloud.aws.credentials.secret-key", () -> GarageContainer.SECRET_KEY);

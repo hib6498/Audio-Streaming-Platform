@@ -1,11 +1,14 @@
 package org.hib6498.audio_streaming.track;
 
 import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.track.domain.Track;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +23,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class TrackLifecycle {
   private final TrackRepository trackRepository;
   private final TrackUserService trackUserService;
+  private final ObjectStorage objectStorage;
+  private final ApplicationEventPublisher events;
 
-  public TrackLifecycle(TrackRepository trackRepository, TrackUserService trackUserService) {
+  public TrackLifecycle(
+      TrackRepository trackRepository,
+      TrackUserService trackUserService,
+      ObjectStorage objectStorage,
+      ApplicationEventPublisher events) {
     this.trackRepository = trackRepository;
     this.trackUserService = trackUserService;
+    this.objectStorage = objectStorage;
+    this.events = events;
   }
 
   /** A new DRAFT track and its owner, in the caller's transaction. Returns the new track's id. */
@@ -93,6 +104,24 @@ public class TrackLifecycle {
     }
     TrackDomainMapper.writeBack(track, entity);
     trackRepository.save(entity);
+  }
+
+  /**
+   * Removes a track that never got past DRAFT, with everything that belongs to it (the upload
+   * session, through the same event a delete uses, and the stored files once this has committed).
+   * Returns false, and changes nothing, when there is no such track or it is no longer a draft.
+   */
+  @Transactional
+  public boolean discardDraft(Long trackId) {
+    Optional<TrackEntity> found = trackRepository.findByIdWithFeatures(trackId);
+    if (found.isEmpty() || found.get().getTrackStatus() != TrackStatus.DRAFT) {
+      return false;
+    }
+    TrackEntity track = found.get();
+    events.publishEvent(new TrackDeleted(trackId));
+    trackRepository.delete(track);
+    TrackStoredFiles.removeAfterCommit(objectStorage, trackId, track.getCoverArtKey());
+    return true;
   }
 
   private TrackEntity load(Long trackId) {

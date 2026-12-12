@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "trackId": 42,
+  "status": "FAILED",
+  "error": "ffmpeg exited with status 1"
+}

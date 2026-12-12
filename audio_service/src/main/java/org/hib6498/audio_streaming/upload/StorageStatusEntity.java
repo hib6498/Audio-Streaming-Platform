@@ -45,4 +45,16 @@ public class StorageStatusEntity {
 
   @Column(name = "size_bytes", nullable = false)
   private Long sizeBytes;
+
+  /** When the client said it was done (the transcode job was queued then). */
+  @Column(name = "completed_at")
+  private Timestamp completedAt;
+
+  /** When the transcode answer was taken in. Empty while the track is still being encoded. */
+  @Column(name = "settled_at")
+  private Timestamp settledAt;
+
+  /** How many times the job was sent again because no answer came. */
+  @Column(name = "redispatches", nullable = false)
+  private int redispatches;
 }

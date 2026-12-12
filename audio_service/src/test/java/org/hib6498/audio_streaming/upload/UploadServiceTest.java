@@ -269,6 +269,9 @@ class UploadServiceTest {
     assertThat(response.trackId()).isEqualTo(TRACK_ID);
     assertThat(response.status()).isEqualTo(TrackStatus.ENCODING);
     assertThat(upload.getStatus()).isEqualTo(UploadStatus.COMPLETED);
+    assertThat(upload.getCompletedAt().toInstant())
+        .as("the time the job was queued, which the reconciler measures from")
+        .isEqualTo(NOW);
 
     ArgumentCaptor<TrackProcessEvent> captor = ArgumentCaptor.forClass(TrackProcessEvent.class);
     verify(publisher).publish(captor.capture());

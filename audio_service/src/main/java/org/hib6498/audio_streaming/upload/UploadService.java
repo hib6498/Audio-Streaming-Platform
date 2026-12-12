@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.upload;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -113,7 +114,9 @@ public class UploadService {
       // Refused by the track (409) when it is not a draft, which undoes everything in here.
       tracks.markEncoding(trackId);
       UploadSessionMapper.writeBack(session, upload);
-      // A broker failure here rolls the change back, so the client can safely call again.
+      upload.setCompletedAt(Timestamp.from(clock.instant()));
+      // Goes to the outbox, in this transaction: the job exists exactly when the track is ENCODING,
+      // and the relay sends it once this has committed (so the broker is not needed right now).
       jobs.publish(
           TrackProcessEvent.of(trackId, session.objectKey(), StorageKeys.streamKey(trackId)));
     }
