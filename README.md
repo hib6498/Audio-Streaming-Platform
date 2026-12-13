@@ -1,6 +1,6 @@
-# Audio Streaming Platform
+# Ripple (Audio Streaming Platform)
 
-A SoundCloud-inspired audio streaming platform. Artists sign up, upload tracks, and organise them into playlists; listeners browse artists and stream tracks.
+Ripple is an audio streaming platform. Artists sign up, upload tracks, and organise them into playlists; listeners browse artists and stream tracks.
 
 **What you can do with it**
 

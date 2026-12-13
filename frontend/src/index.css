@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Brand accent: water teal. Use `text-accent`, `bg-accent`, `border-accent`. */
+@theme {
+  --color-accent: #2dd4bf;
+}
+
 :root {
   font-family: Lexend, Helvetica, Arial, sans-serif;
   line-height: 1.5;
