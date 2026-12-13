@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import SoundcloudLogo from "@/components/SoundcloudLogo";
+import BrandMark from "@/components/BrandMark";
 import CloseButton from "@/components/CloseButton";
 import FileDragAndDrop from "./FileDragAndDrop";
 import LabelInput from "@/components/LabelInput";
@@ -73,8 +73,8 @@ const Upload = () => {
     <div>
       <section className="px-4 py-1.5 bg-black">
         <div className="flex items-center">
-          <SoundcloudLogo className="size-16" />
-          <h1 className="font-bold text-xl pt-2 px-2">
+          <BrandMark to="/" iconClassName="size-8" />
+          <h1 className="font-bold text-xl px-2">
             {file ? "Track info" : "Upload"}
           </h1>
           <CloseButton
@@ -114,7 +114,7 @@ const Upload = () => {
               {uploadStatus === "uploading" && (
                 <div className="flex items-center gap-2 mt-1">
                   <div className="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-orange-500 rounded-full animate-[progress_2s_ease-in-out_infinite]" />
+                    <div className="h-full bg-accent rounded-full animate-[progress_2s_ease-in-out_infinite]" />
                   </div>
                   <span className="text-xs text-white/50 shrink-0">
                     Uploading...

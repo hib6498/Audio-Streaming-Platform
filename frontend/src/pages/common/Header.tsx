@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import SoundcloudLogo from "@/components/SoundcloudLogo";
+import BrandMark from "@/components/BrandMark";
 import ActionButton from "@/components/ActionButton";
 import Search from "@/components/Search";
 import Avatar from "@/components/Avatar";
@@ -15,12 +15,16 @@ const Header: React.FC = () => {
 
   return (
     <div className="bg-black fixed max-h-20 top-0 right-0 left-0 z-20">
-      <div className="flex max-w-6xl shrink-0 justify-between px-5 mx-auto items-center">
-        <SoundcloudLogo className="size-20" redirect />
+      <div className="flex h-20 max-w-6xl shrink-0 justify-between gap-3 px-5 mx-auto items-center">
+        <BrandMark
+          to="/"
+          iconClassName="size-8"
+          textClassName="text-xl max-sm:sr-only"
+        />
         <Search />
         {!user ? (
           <ActionButton
-            className="px-5 w-fit"
+            className="px-5 w-fit whitespace-nowrap"
             onClick={() => navigate("/login")}
           >
             Log in

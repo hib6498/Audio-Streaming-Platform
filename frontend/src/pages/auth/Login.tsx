@@ -5,7 +5,7 @@ import { loginUser } from "@/services/authService";
 import type { LoginResponse, LoginInfo } from "@/types/authDTO.types";
 import LabelInput from "@/components/LabelInput";
 import Link from "@/components/Link";
-import SoundcloudLogo from "@/components/SoundcloudLogo";
+import BrandMark from "@/components/BrandMark";
 import ActionButton from "@/components/ActionButton";
 
 const Login: React.FC = () => {
@@ -36,7 +36,11 @@ const Login: React.FC = () => {
 
   return (
     <div className="flex flex-col w-full min-h-full items-center mt-15 content-center">
-      <SoundcloudLogo className={"size-48"} />
+      <BrandMark
+        className="flex-col mb-6"
+        iconClassName="size-24"
+        textClassName="text-3xl"
+      />
       <h1 className="text-5xl mx-auto text-center font-bold">Login</h1>
       <form
         action={loginRequest}
