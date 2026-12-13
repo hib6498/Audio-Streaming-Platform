@@ -29,3 +29,9 @@ REFRESH_TOKEN_EXPIRATION=<days>
 # Secure flag of the refresh cookie: true in production, false for plain-HTTP development.
 REFRESH_COOKIE_SECURE=<true|false>
 # REFRESH_KEY is no longer used: refresh tokens are random values, not signed JWTs.
+
+# The audio service signs in to this service with this id and secret (it has the same pair as
+# CLIENT_ID / CLIENT_SECRET). There is no default: the application does not start without a
+# secret of at least 32 characters. Generate one with: openssl rand -base64 32
+AUDIO_SERVICE_CLIENT_ID=audio-service
+AUDIO_SERVICE_CLIENT_SECRET=<generated secret, same value as audio_service's CLIENT_SECRET>

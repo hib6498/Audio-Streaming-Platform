@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -107,5 +108,26 @@ class UserQueriesTest {
     em.clear();
 
     assertThat(profileRepository.findById(ada.getUserId())).isEmpty();
+  }
+
+  @Test
+  void users_are_paged_by_id_after_a_given_id() {
+    User first = userRepository.saveAndFlush(user("page_a", "page_a@example.com"));
+    User second = userRepository.saveAndFlush(user("page_b", "page_b@example.com"));
+    User third = userRepository.saveAndFlush(user("page_c", "page_c@example.com"));
+
+    List<User> fromStart =
+        userRepository.findByUserIdGreaterThanOrderByUserIdAsc(
+            first.getUserId() - 1, PageRequest.of(0, 2));
+    List<User> afterSecond =
+        userRepository.findByUserIdGreaterThanOrderByUserIdAsc(
+            second.getUserId(), PageRequest.of(0, 10));
+    List<User> pastTheEnd =
+        userRepository.findByUserIdGreaterThanOrderByUserIdAsc(
+            third.getUserId(), PageRequest.of(0, 10));
+
+    assertThat(fromStart).extracting(User::getUsername).containsExactly("page_a", "page_b");
+    assertThat(afterSecond).extracting(User::getUsername).containsExactly("page_c");
+    assertThat(pastTheEnd).isEmpty();
   }
 }

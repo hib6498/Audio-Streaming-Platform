@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "algorithm": "RS256",
+  "issuer": "a-ms",
+  "userSubject": "User",
+  "serviceSubject": "service",
+  "idClaim": "id",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy0bStzm9KuCBTTjudpbB\nTcqdpyr5yYRCQUE2cOKPf7VA5U+Wk/+aVbHGHWHMrM77J89CgHzmObHyzq2YM3pM\nSjfUztFwwRx/J0vwIEoclQBuKynPDAgROw4Rqg3QcvBQWlfgKo12lPGoGBglrpR/\ns9uV/HW5wftOnGFr+ERiRcUCkSKBKeE81+0dO0MNJU9+DSdWWxY92EHnvCf+O4T+\nHiv5nr+PKWtKaeEQ5XhviEVmmihYFKDQK8/06eUsvrsuPrhGctZMxIWVryQgUhK/\nIIBED6YZKWmNU+GC2dSn264ny2od9opu7EcTO7cDp1jU4l7p1D5gBMUFRpThGqYt\nnwIDAQAB\n-----END PUBLIC KEY-----\n",
+  "tokens": {
+    "validUser": {
+      "description": "A user's access token",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVc2VyIiwiaXNzIjoiYS1tcyIsImlkIjoiNyIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.BegK2NZ2jSNse9CP4Y0IDkEDpmzYO8GtFmxhM2GUB0pPW3vRBKzpynkHGqKvppSXUgyeI6JlBej1gFvRS6gxGh_uW1dU96SiniyEXEkT2J1gsze1kC-McxrFhvUIbsYooJ6rNGGqaO2yPxIZG6jrwiqBOkjO_51U6oPQ7G1hyBIoQc43HtdnKUj_ilGaA_WCCIv4BNKV4KdMp9Wzwx2JBA86MNzqm9U4sTckAqbnYWEcRui3vM9ros7BqvT_AIPJR78B6JRNGHbVipOlxTbn6YXCMhBRPwoqY_vo81-s_6QiJUrcDyqlBHVJepoiqm7xCsZhE0nXhDKINjg41rTxSA",
+      "acceptedAs": "User",
+      "id": "7",
+      "rejection": null
+    },
+    "validService": {
+      "description": "A service token",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzZXJ2aWNlIiwiaXNzIjoiYS1tcyIsImlkIjoiYXVkaW8tc2VydmljZSIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.fSsz8YshbtHJsap-45Nm5m99BmzG3e5cDWks2w17Hxad3vEg8cvDDIi_LD44-l7eDM-ygYSYRWsceqoMpuaJ_w5_aGKks4zTOTTxoJcs8VMMjUI92HghvolSloOu9Ilg-5VYdOgzBHYlh6VelMPxStk3gpiTTk-MqwiZfnUaGr7WiteJ7CmqQk29fFKj37UrKQJlak59-VhgmUh_yPcDasHUaOBwiThewwK1yN29DLxM_NCk_7cptA32oXyEN55xWULcD_khFIsUfnbTHDlZ5p5HuV9qT4cq5H6JruRHO7HvwXHJ8IRjslugzUpxkZqQctcmhzJ4j31ev5OlGuHLmQ",
+      "acceptedAs": "service",
+      "id": "audio-service",
+      "rejection": null
+    },
+    "expiredUser": {
+      "description": "A user token that ran out",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVc2VyIiwiaXNzIjoiYS1tcyIsImlkIjoiNyIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo5NzgzMDcyMDB9.Tru5-19qTaIPmq-qKse8aIBPnQrsJcc464iDGQrGkMQXSLlZErVpie6wmQcuzqoZFoHNs943LRJwy4wyYpM8ZaMtBlVtIY3kT3oB3y5ev3bNkOo9Wbr8v4iTJEMTUzEEq8q0uWxopFeIK7t_tyKPbpmdPyIgJbBCVRcKB6ZIeDtoJhviDa4FcsNGohleuoGifRLJ_60_dyXXJWhL0CHdQcRfhBVPoxN4MFFL_-Q8WaG3Qpur_5GNRxSC9Hzt9TU5gHYBnhpIP-9deCw3GabHEpDGl4nRLmu43CAHxNZlMvlCxPEHncyjC_hhQwi4jgHispZhZokQLh_isx6QCkgcIg",
+      "acceptedAs": null,
+      "id": null,
+      "rejection": "expired"
+    },
+    "wrongIssuer": {
+      "description": "Signed by the right key, issued by someone else",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVc2VyIiwiaXNzIjoiZXZpbCIsImlkIjoiNyIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.RYbSn3NmfG49347tWVxdhZYDOx3lX-ecMVKdeLdJs6HPAtCf7XTxkU3ZIY0KLi1BHzKlBprQQTwh4S2bulzBULeTeA8ZP--ObcjuTtV5Lw0kcZE-rz3kuxSxspUc5mwswzhm-cL3MIG-FoVhH4TOjCGWmEfP0yUXnLcefjmQeZKhJ7Lj2DVw1vPlib_JuNahMsr6whM5d_-FjrXUotTFyK2WQ57tP4gx1wqKcCzxq8zk5swhAe-Ra-zmT_Au7HQ2m8OgNyzHsFA7s4CAH_sdul8DPGITmXYgru7wtE1S9d6DRIkizqqmyy6t6JWOFThM_bYUZ1CTHG0Q-s_brIqd_Q",
+      "acceptedAs": null,
+      "id": null,
+      "rejection": "invalid"
+    },
+    "wrongSubject": {
+      "description": "Neither a user nor a service token",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJBZG1pbiIsImlzcyI6ImEtbXMiLCJpZCI6IjciLCJpYXQiOjE1Nzc4MzY4MDAsImV4cCI6NDEwMjQ0NDgwMH0.mTQgC9eUki7f3nzhnqQEtUmfrzXH0ksUI1vfFvN1jb6vLXZoJoK83Bs4Q8LuNHV4WiNnChaC6HUW5jyFiGhbqhxP5FLsQWYBX2P8Yr3bymWjxyJORMoTUj863pYcSUYdSYL4AENvla84Fbzq4k4A_e_5HNUNoODxaYNYXUKEfBqYvPgrWQ2ZZH8XVapAjz2oJ3yFdfLDSP-GhKz1A9AxfPjR8MPhqUmD7LSXda4aKX82QripDkSjqMVtxXxsCrgJvL0YQZVxLSqjbFoF3fGtykbAHRW6lKjOuJdko3kaDpEOHKWksjIlQGeA9MW62pWemM2q9lbPD1DRewYfVzRlgA",
+      "acceptedAs": null,
+      "id": null,
+      "rejection": "invalid"
+    },
+    "wrongKey": {
+      "description": "Signed with another key",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVc2VyIiwiaXNzIjoiYS1tcyIsImlkIjoiNyIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.Y-Q_R4jDlzrEiYoPuewMTh_czrCVBFOxfkDUpGNQrQvojaFnbKXI1iXAKf6c3idZHl0QlAtlxtsG7LZmPBe-kPKKBG5K7xQRSEyh54WAl4ZSRhi8Wuas6JsDClkOjC0qKRO0AdvADQ7JKmM8G7VexBEejzX0ZEBfXNXb82Nj5TMIRi3XGCJXTYuGcMxV8-XwhzrkJN9h4mubhYGYVuVTH9I4t7gcINhbl5B_mCAoFbwWnP228yUyvGLs9emRnALYYEDAEOJ2-C_PZZZkLvfY1IP2H741gJkwmNVW7GFj4xxMvq0kJKF1e4g22O1kFP_oRCN_kcMaUL7s6kboIPkq4g",
+      "acceptedAs": null,
+      "id": null,
+      "rejection": "invalid"
+    },
+    "unsigned": {
+      "description": "alg none, no signature",
+      "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJVc2VyIiwiaXNzIjoiYS1tcyIsImlkIjoiNyIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.",
+      "acceptedAs": null,
+      "id": null,
+      "rejection": "invalid"
+    },
+    "tamperedPayload": {
+      "description": "A user token whose id was changed after signing",
+      "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVc2VyIiwiaXNzIjoiYS1tcyIsImlkIjoiOCIsImlhdCI6MTU3NzgzNjgwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.BegK2NZ2jSNse9CP4Y0IDkEDpmzYO8GtFmxhM2GUB0pPW3vRBKzpynkHGqKvppSXUgyeI6JlBej1gFvRS6gxGh_uW1dU96SiniyEXEkT2J1gsze1kC-McxrFhvUIbsYooJ6rNGGqaO2yPxIZG6jrwiqBOkjO_51U6oPQ7G1hyBIoQc43HtdnKUj_ilGaA_WCCIv4BNKV4KdMp9Wzwx2JBA86MNzqm9U4sTckAqbnYWEcRui3vM9ros7BqvT_AIPJR78B6JRNGHbVipOlxTbn6YXCMhBRPwoqY_vo81-s_6QiJUrcDyqlBHVJepoiqm7xCsZhE0nXhDKINjg41rTxSA",
+      "acceptedAs": null,
+      "id": null,
+      "rejection": "invalid"
+    }
+  }
+}

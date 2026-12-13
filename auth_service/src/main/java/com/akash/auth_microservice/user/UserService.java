@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -50,5 +51,19 @@ public class UserService implements UserDetailsService {
     }
     return new UserLookupResult(
         found.stream().map(UserAccount::of).toList(), new ArrayList<>(remaining));
+  }
+
+  /**
+   * Users with an id greater than {@code afterId}, in id order. Asks for one row more than the page
+   * holds, which is how it knows whether another page follows without a second query.
+   */
+  public UserPage loadUsersPage(long afterId, int limit) {
+    List<User> rows =
+        userRepository.findByUserIdGreaterThanOrderByUserIdAsc(
+            afterId, PageRequest.of(0, limit + 1));
+    boolean more = rows.size() > limit;
+    List<User> page = more ? rows.subList(0, limit) : rows;
+    Long nextAfterId = more ? page.get(page.size() - 1).getUserId() : null;
+    return new UserPage(page.stream().map(UserAccount::of).toList(), nextAfterId);
   }
 }

@@ -55,6 +55,7 @@ import software.amazon.awssdk.services.s3.model.S3Object;
 class AuthFlowTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final String EVENTS_QUEUE = "it-user-events";
+  private static final String SERVICE_SECRET = "integration-test-secret-0123456789abcdef";
   private static final String ASSETS_BUCKET = "music-store-assets";
 
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.4-bookworm");
@@ -109,6 +110,7 @@ class AuthFlowTest {
     registry.add("ACCESS_TOKEN_EXPIRATION", () -> "15");
     registry.add("REFRESH_TOKEN_EXPIRATION", () -> "7");
     registry.add("REFRESH_COOKIE_SECURE", () -> "false");
+    registry.add("AUDIO_SERVICE_CLIENT_SECRET", () -> SERVICE_SECRET);
     registry.add("server.servlet.context-path", () -> "/api/v1");
   }
 
@@ -127,7 +129,7 @@ class AuthFlowTest {
     base = "http://localhost:" + port + "/api/v1";
     // listen to the user events like audio_service does
     TopicExchange exchange = new TopicExchange("user.exchange");
-    Queue queue = new Queue(EVENTS_QUEUE, false, true, true);
+    Queue queue = new Queue(EVENTS_QUEUE, false, true, false);
     amqpAdmin.declareExchange(exchange);
     amqpAdmin.declareQueue(queue);
     amqpAdmin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("user.info"));
@@ -155,7 +157,7 @@ class AuthFlowTest {
     assertThat(registered.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("signup-" + suffix);
     long userId = JSON.readTree(registered.getBody()).get("userId").asLong();
 
-    Message event = rabbit.receive(EVENTS_QUEUE, 10_000);
+    Message event = eventFor(userId);
     assertThat(event).as("the relay should send the event").isNotNull();
     assertThat(JSON.readTree(event.getBody()).get("userId").asLong()).isEqualTo(userId);
     assertThat(event.getMessageProperties().getCorrelationId()).isEqualTo("signup-" + suffix);
@@ -214,7 +216,7 @@ class AuthFlowTest {
     assertThat(registered.json().has("email")).as("the email is never public").isFalse();
 
     // --- audio_service is told about the new user
-    Message event = rabbit.receive(EVENTS_QUEUE, 10_000);
+    Message event = eventFor(userId);
     assertThat(event).as("a user event must be published after registering").isNotNull();
     JsonNode payload = JSON.readTree(event.getBody());
     assertThat(payload.get("userId").asLong()).isEqualTo(userId);
@@ -318,6 +320,91 @@ class AuthFlowTest {
   private String lastUsername;
 
   /** Registers a fresh user and returns the id. The username is kept in {@code lastUsername}. */
+  @Test
+  void audio_service_signs_in_with_the_configured_secret_and_walks_the_user_list() {
+    long first = newUser();
+    long second = newUser();
+
+    // the secret that used to be in the source code is not a login any more
+    assertProblem(
+        post(
+            "/internal/service/login",
+            null,
+            Map.of("id", "audio-service", "secret", "WxHdcuRXtW/2QKoA6No99tMGaB4EYwq92YpOV70JeVs=")),
+        401,
+        "INVALID_CREDENTIALS");
+    Reply login =
+        post(
+            "/internal/service/login",
+            null,
+            Map.of("id", "audio-service", "secret", SERVICE_SECRET));
+    assertThat(login.status()).as(login.text()).isEqualTo(200);
+    String serviceToken = login.json().get("accessToken").asText();
+
+    assertProblem(get("/internal/users", null), 401, "UNAUTHENTICATED");
+
+    // one user at a time from just before the first new user: both are met, in order, no email
+    java.util.List<Long> seen = new java.util.ArrayList<>();
+    long afterId = first - 1;
+    for (int guard = 0; guard < 1000; guard++) {
+      Reply page = get("/internal/users?afterId=" + afterId + "&limit=1", serviceToken);
+      assertThat(page.status()).as(page.text()).isEqualTo(200);
+      var users = page.json().get("users");
+      assertThat(users.size()).isLessThanOrEqualTo(1);
+      for (var user : users) {
+        seen.add(user.get("userId").asLong());
+        assertThat(user.has("email")).isFalse();
+        assertThat(user.has("password")).isFalse();
+        assertThat(user.get("username").asText()).isNotBlank();
+      }
+      var next = page.json().get("nextAfterId");
+      if (next == null || next.isNull()) break;
+      assertThat(next.asLong()).isGreaterThan(afterId);
+      afterId = next.asLong();
+    }
+
+    assertThat(seen).contains(first, second);
+    assertThat(seen).isSorted();
+    assertThat(seen).doesNotHaveDuplicates();
+    assertThat(seen.indexOf(first)).isLessThan(seen.indexOf(second));
+  }
+
+  @Test
+  void the_user_list_refuses_a_bad_page_request_and_a_user_token() {
+    newUser();
+    String serviceToken =
+        post(
+                "/internal/service/login",
+                null,
+                Map.of("id", "audio-service", "secret", SERVICE_SECRET))
+            .json()
+            .get("accessToken")
+            .asText();
+
+    assertProblem(get("/internal/users?limit=0", serviceToken), 422, "VALIDATION_FAILED");
+    assertProblem(get("/internal/users?limit=101", serviceToken), 422, "VALIDATION_FAILED");
+    assertProblem(get("/internal/users?afterId=-1", serviceToken), 422, "VALIDATION_FAILED");
+
+    // a person's token is not a service token
+    String userToken = login(lastUsername, "correct horse");
+    assertProblem(get("/internal/users", userToken), 401, "TOKEN_INVALID");
+  }
+
+  /**
+   * The event for this user. The relay sends events a moment after the request, so an event of an
+   * earlier test's user can still arrive after this test's setUp has emptied the queue: skip those.
+   */
+  private Message eventFor(long userId) throws Exception {
+    long deadline = System.currentTimeMillis() + 10_000;
+    while (System.currentTimeMillis() < deadline) {
+      Message message = rabbit.receive(EVENTS_QUEUE, 500);
+      if (message != null && JSON.readTree(message.getBody()).get("userId").asLong() == userId) {
+        return message;
+      }
+    }
+    return null;
+  }
+
   private long newUser() {
     String suffix = Long.toString(System.nanoTime(), 36);
     lastUsername = "bo_" + suffix;

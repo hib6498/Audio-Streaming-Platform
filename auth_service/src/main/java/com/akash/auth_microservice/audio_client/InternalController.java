@@ -5,6 +5,7 @@ import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.user.UserAccount;
 import com.akash.auth_microservice.user.UserInfoDTO;
 import com.akash.auth_microservice.user.UserLookupResult;
+import com.akash.auth_microservice.user.UserPage;
 import com.akash.auth_microservice.user.UserService;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
 import java.time.Instant;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal")
 public class InternalController {
   static final int MAX_LOOKUP_IDS = 100;
+  static final int MAX_PAGE_SIZE = 100;
 
   private final ServiceAuthService serviceAuthService;
   private final UserService userService;
@@ -43,6 +46,26 @@ public class InternalController {
   @GetMapping("/users/{id}")
   public UserInfoDTO user(@PathVariable Long id) {
     return info(userService.loadUserById(id));
+  }
+
+  /**
+   * Every user, a page at a time, so a service can fill its copy of the users (API contract,
+   * section 6). Ascending id order; the next page starts at {@code nextAfterId}.
+   */
+  @GetMapping("/users")
+  public UserPageResponse users(
+      @RequestParam(defaultValue = "0") long afterId,
+      @RequestParam(defaultValue = "100") int limit) {
+    List<FieldIssue> issues = new java.util.ArrayList<>();
+    if (afterId < 0) issues.add(new FieldIssue("afterId", "must not be negative"));
+    if (limit < 1 || limit > MAX_PAGE_SIZE) {
+      issues.add(new FieldIssue("limit", "must be between 1 and " + MAX_PAGE_SIZE));
+    }
+    if (!issues.isEmpty()) throw new ValidationFailedException(issues);
+
+    UserPage page = userService.loadUsersPage(afterId, limit);
+    return new UserPageResponse(
+        page.users().stream().map(InternalController::info).toList(), page.nextAfterId());
   }
 
   @PostMapping("/users/lookup")
@@ -73,4 +96,6 @@ public class InternalController {
   public record ManyUsersRequest(List<Long> ids) {}
 
   public record ManyUsersResponse(List<UserInfoDTO> users, List<Long> remaining) {}
+
+  public record UserPageResponse(List<UserInfoDTO> users, Long nextAfterId) {}
 }

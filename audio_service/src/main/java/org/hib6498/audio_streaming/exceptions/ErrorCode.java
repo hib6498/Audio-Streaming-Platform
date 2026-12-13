@@ -27,6 +27,9 @@ public enum ErrorCode {
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This content type is not supported."),
   STORAGE_UNAVAILABLE(
       HttpStatus.SERVICE_UNAVAILABLE, "Object storage is temporarily unavailable. Try again."),
+  AUTH_UNAVAILABLE(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      "The user service is temporarily unavailable. Try again."),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
 
   private final HttpStatus status;

@@ -247,11 +247,15 @@ class SecurityRulesTest {
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     mvc.perform(post("/internal/users/lookup")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/internal/users")).andExpect(status().isUnauthorized());
   }
 
   @Test
   void a_service_token_opens_internal() throws Exception {
     mvc.perform(get("/internal/users/7").header("Authorization", bearer("svc")))
+        .andExpect(status().isOk())
+        .andExpect(content().string("service-audio"));
+    mvc.perform(get("/internal/users").header("Authorization", bearer("svc")))
         .andExpect(status().isOk())
         .andExpect(content().string("service-audio"));
   }

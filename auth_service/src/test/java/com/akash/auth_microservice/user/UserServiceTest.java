@@ -3,6 +3,7 @@ package com.akash.auth_microservice.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.akash.auth_microservice.exceptions.ApiException;
@@ -10,6 +11,7 @@ import com.akash.auth_microservice.exceptions.ErrorCode;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
@@ -99,5 +101,60 @@ class UserServiceTest {
 
     assertThat(result.users()).extracting(UserAccount::userId).containsExactly(7L);
     assertThat(result.remaining()).containsExactly(8L);
+  }
+
+  private static User user(long id) {
+    return new User()
+        .setUserId(id)
+        .setUsername("u" + id)
+        .setEmail("u" + id + "@example.com")
+        .setDisplayName("User " + id)
+        .setPassword("x");
+  }
+
+  @Test
+  void a_full_page_with_more_behind_it_points_at_the_next_one() {
+    // asked for limit + 1 rows: the extra one only proves there is more
+    when(repository.findByUserIdGreaterThanOrderByUserIdAsc(5L, PageRequest.of(0, 3)))
+        .thenReturn(List.of(user(6), user(7), user(8)));
+
+    UserPage page = service.loadUsersPage(5L, 2);
+
+    assertThat(page.users()).extracting(UserAccount::userId).containsExactly(6L, 7L);
+    assertThat(page.nextAfterId()).isEqualTo(7L);
+    verify(repository).findByUserIdGreaterThanOrderByUserIdAsc(5L, PageRequest.of(0, 3));
+  }
+
+  @Test
+  void a_page_that_is_exactly_full_with_nothing_behind_it_is_the_last() {
+    when(repository.findByUserIdGreaterThanOrderByUserIdAsc(5L, PageRequest.of(0, 3)))
+        .thenReturn(List.of(user(6), user(7)));
+
+    UserPage page = service.loadUsersPage(5L, 2);
+
+    assertThat(page.users()).hasSize(2);
+    assertThat(page.nextAfterId()).isNull();
+  }
+
+  @Test
+  void past_the_last_user_the_page_is_empty() {
+    when(repository.findByUserIdGreaterThanOrderByUserIdAsc(99L, PageRequest.of(0, 101)))
+        .thenReturn(List.of());
+
+    UserPage page = service.loadUsersPage(99L, 100);
+
+    assertThat(page.users()).isEmpty();
+    assertThat(page.nextAfterId()).isNull();
+  }
+
+  @Test
+  void a_page_never_carries_the_password_or_the_email_of_the_entity() {
+    when(repository.findByUserIdGreaterThanOrderByUserIdAsc(0L, PageRequest.of(0, 2)))
+        .thenReturn(List.of(user(1)));
+
+    UserPage page = service.loadUsersPage(0L, 1);
+
+    assertThat(page.toString()).doesNotContain("password");
+    assertThat(page.users().get(0)).isInstanceOf(UserAccount.class);
   }
 }

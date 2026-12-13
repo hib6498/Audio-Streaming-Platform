@@ -22,6 +22,7 @@ import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.hib6498.audio_streaming.user.UserInfoRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
@@ -59,6 +60,7 @@ public abstract class AbstractIntegrationTest {
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static final TestKeys KEYS = TestKeys.generate();
+  static final FakeAuthService AUTH = new FakeAuthService();
 
   static {
     System.setProperty("aws.requestChecksumCalculation", "when_required");
@@ -97,10 +99,16 @@ public abstract class AbstractIntegrationTest {
 
     registry.add("rsa.public-key", KEYS::publicKeyLocation);
     registry.add("server.servlet.context-path", () -> "/api/v1");
-    // The auth service is not part of these tests: any call to it must fail loudly.
-    registry.add("AUTH_SERVICE_BASE_URL", () -> "http://localhost:1");
-    registry.add("CLIENT_ID", () -> "audio-service");
-    registry.add("CLIENT_SECRET", () -> "not-used-in-tests");
+    // auth_service is played by FakeAuthService. It is NOT started unless a test starts it, so a
+    // call to it is refused, as an outage would be, and must fail loudly (503 AUTH_UNAVAILABLE).
+    registry.add("AUTH_SERVICE_BASE_URL", AUTH::baseUrl);
+    registry.add("CLIENT_ID", () -> FakeAuthService.CLIENT_ID);
+    registry.add("CLIENT_SECRET", () -> FakeAuthService.SECRET);
+    // Tests drive the backfill themselves, and a failed login must not make the next test wait.
+    registry.add("users.backfill.on-startup", () -> "false");
+    registry.add("users.backfill.cron", () -> "-");
+    registry.add("auth.client.login-failure-backoff", () -> "0s");
+    registry.add("auth.client.read-timeout", () -> "2s");
   }
 
   @LocalServerPort protected int port;
@@ -116,6 +124,13 @@ public abstract class AbstractIntegrationTest {
   @BeforeEach
   void createClient() {
     api = new ApiClient("http://localhost:" + port + "/api/v1");
+  }
+
+  /** auth_service is down again, and knows nobody, at the start of every test. */
+  @AfterEach
+  void authServiceGoesAway() {
+    AUTH.stop();
+    AUTH.clearUsers();
   }
 
   // ---------------------------------------------------------------- users and tokens

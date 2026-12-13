@@ -15,6 +15,7 @@ import com.akash.auth_microservice.exceptions.ApiExceptionHandler;
 import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.user.UserAccount;
 import com.akash.auth_microservice.user.UserLookupResult;
+import com.akash.auth_microservice.user.UserPage;
 import com.akash.auth_microservice.user.UserService;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -129,6 +130,47 @@ class InternalControllerTest {
               post("/internal/users/lookup").contentType(MediaType.APPLICATION_JSON).content(body))
           .andExpect(status().isUnprocessableEntity())
           .andExpect(jsonPath("$.errors[0].field").value("ids"));
+    }
+    verifyNoInteractions(userService);
+  }
+
+  @Test
+  void the_user_list_is_a_page_that_says_where_the_next_one_starts() throws Exception {
+    when(userService.loadUsersPage(6L, 2))
+        .thenReturn(new UserPage(List.of(user(7L, "Ada"), user(9L, "Bo")), 9L));
+
+    mvc.perform(get("/internal/users").param("afterId", "6").param("limit", "2"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.users.length()").value(2))
+        .andExpect(jsonPath("$.users[0].userId").value(7))
+        .andExpect(jsonPath("$.users[0].username").value("u7"))
+        .andExpect(jsonPath("$.users[0].displayName").value("Ada"))
+        .andExpect(jsonPath("$.users[0].profilePic").value(""))
+        .andExpect(jsonPath("$.users[0].email").doesNotExist())
+        .andExpect(jsonPath("$.nextAfterId").value(9));
+  }
+
+  @Test
+  void the_last_page_has_a_null_next_and_the_defaults_are_from_the_start_100_at_a_time()
+      throws Exception {
+    when(userService.loadUsersPage(0L, 100))
+        .thenReturn(new UserPage(List.of(user(7L, "Ada")), null));
+
+    mvc.perform(get("/internal/users"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.users.length()").value(1))
+        .andExpect(jsonPath("$.nextAfterId").value((Object) null));
+  }
+
+  @Test
+  void a_user_list_with_a_negative_start_or_a_bad_limit_is_422() throws Exception {
+    mvc.perform(get("/internal/users").param("afterId", "-1"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.errors[0].field").value("afterId"));
+    for (String limit : List.of("0", "-5", "101")) {
+      mvc.perform(get("/internal/users").param("limit", limit))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.errors[0].field").value("limit"));
     }
     verifyNoInteractions(userService);
   }

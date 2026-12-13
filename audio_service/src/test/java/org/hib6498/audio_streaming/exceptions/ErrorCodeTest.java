@@ -28,6 +28,7 @@ class ErrorCodeTest {
     assertThat(ErrorCode.UNSUPPORTED_MEDIA_TYPE.status())
         .isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     assertThat(ErrorCode.STORAGE_UNAVAILABLE.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    assertThat(ErrorCode.AUTH_UNAVAILABLE.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     assertThat(ErrorCode.INTERNAL_ERROR.status()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
