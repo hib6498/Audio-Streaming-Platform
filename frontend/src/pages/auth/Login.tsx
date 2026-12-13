@@ -28,8 +28,7 @@ const Login: React.FC = () => {
     try {
       const response = await mutateAsync(data);
       login(response.accessToken, "/");
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (_error) {
+    } catch {
       //
     }
   };

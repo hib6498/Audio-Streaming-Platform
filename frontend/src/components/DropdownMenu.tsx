@@ -30,7 +30,7 @@ const DropdownMenu: React.FC<DropdownMenuProps> = ({
 
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showDropdown]);
+  }, [showDropdown, setShowDropdown]);
 
   return (
     <div

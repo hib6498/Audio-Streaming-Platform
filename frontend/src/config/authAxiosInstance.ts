@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import { handleTokenRefresh } from "@/utils/tokenManager";
+import type { CustomInternalAxiosRequestConfig } from "@/types/CustomInternalAxiosRequestConfig";
 
 let logoutHandler: (() => void) | null = null;
 
@@ -24,12 +24,14 @@ instance.interceptors.request.use((config) => {
 
 instance.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError<any>) => {
+  async (error: AxiosError) => {
     if (!error.response || error.response.status !== 401) {
       return Promise.reject(error);
     }
 
-    const originalRequest = error.config as any;
+    const originalRequest = error.config as
+      | CustomInternalAxiosRequestConfig
+      | undefined;
     if (!originalRequest || originalRequest._retry) {
       logoutHandler?.();
       return Promise.reject(error);

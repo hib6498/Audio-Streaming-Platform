@@ -111,8 +111,7 @@ const TrackCard: React.FC<TrackCardProps> = ({
     try {
       if (!playlist) return;
       await createNewPlaylistCallback({ title: playlist });
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (_error) {
+    } catch {
       //
     } finally {
       setIsCreatingPlaylist(false);

@@ -16,7 +16,7 @@ const AddToPlaylistButton: React.FC<AddToPlaylistButtonProps> = ({
       const rect = ref.current.getBoundingClientRect();
       setRightOffset(document.documentElement.clientWidth - rect.right);
     }
-  }, []);
+  }, [setRightOffset]);
 
   return (
     <button

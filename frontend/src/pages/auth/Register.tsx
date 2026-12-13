@@ -30,7 +30,7 @@ const Register: React.FC = () => {
     try {
       await mutateAsync(data);
       navigate("/login");
-    } catch (_) {
+    } catch {
       //
     }
   };
