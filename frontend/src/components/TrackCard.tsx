@@ -8,6 +8,10 @@ import DropdownMenu from "./DropdownMenu";
 import usePlaylists from "@/hooks/usePlaylists";
 import useAuth from "@/hooks/useAuth";
 import Input from "./Input";
+import ConfirmDialog from "./ConfirmDialog";
+import TrackEditDialog from "./TrackEditDialog";
+import useRefreshTrackLists from "@/hooks/useRefreshTrackLists";
+import { deleteTrack } from "@/services/trackService";
 import tickSvg from "@/assets/tick.svg";
 import { cn } from "@sglara/cn";
 
@@ -73,8 +77,12 @@ const TrackCard: React.FC<TrackCardProps> = ({
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState<boolean>(false);
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [showEdit, setShowEdit] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const refreshTrackLists = useRefreshTrackLists();
 
   const isReady = track.status === "READY";
+  const isOwner = user?.userId === track.owner.userId;
 
   const addTo = async (playlistId: number) => {
     setIsBusy(true);
@@ -139,6 +147,26 @@ const TrackCard: React.FC<TrackCardProps> = ({
           {track.status === "DRAFT" && " · Waiting for the file"}
           {track.status === "ENCODING" && " · Processing"}
         </p>
+        {isOwner && (
+          <div className="flex gap-4 text-sm mt-1">
+            <button
+              type="button"
+              onClick={() => setShowEdit(true)}
+              aria-label={`Edit ${track.title}`}
+              className="underline underline-offset-4 opacity-70 hover:opacity-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDelete(true)}
+              aria-label={`Delete ${track.title}`}
+              className="underline underline-offset-4 text-red-400 opacity-80 hover:opacity-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
+            >
+              Delete
+            </button>
+          </div>
+        )}
         {track.status === "FAILED" && (
           <p className="text-red-400 text-sm">
             Processing failed
@@ -159,12 +187,27 @@ const TrackCard: React.FC<TrackCardProps> = ({
             type="button"
             aria-label={`Remove ${track.title} from this playlist`}
             onClick={() => removeFromPlaylistCallback()}
-            className="rounded-full size-8 opacity-0 group-hover:opacity-40 focus-visible:opacity-100 cursor-pointer duration-200 hover:opacity-80 hover:bg-gray-200/10 text-xl font-bold focus-visible:outline-2 focus-visible:outline-accent"
+            className="rounded-full size-8 opacity-0 pointer-coarse:opacity-60 group-hover:opacity-40 focus-visible:opacity-100 cursor-pointer duration-200 hover:opacity-80 hover:bg-gray-200/10 text-xl font-bold focus-visible:outline-2 focus-visible:outline-accent"
           >
             <span aria-hidden="true">-</span>
           </button>
         ) : undefined}
       </div>
+      {showEdit && (
+        <TrackEditDialog track={track} onClose={() => setShowEdit(false)} />
+      )}
+      {showDelete && (
+        <ConfirmDialog
+          title="Delete track"
+          message={`Delete "${track.title}"? It is removed from every playlist and its audio and artwork are deleted. This cannot be undone.`}
+          confirmLabel="Delete"
+          onConfirm={async () => {
+            await deleteTrack(track.trackId);
+            await refreshTrackLists();
+          }}
+          onClose={() => setShowDelete(false)}
+        />
+      )}
       {showDropdown && (
         <DropdownMenu
           className="max-w-60 mt-14 w-full flex flex-col items-center p-4 text-white/80"

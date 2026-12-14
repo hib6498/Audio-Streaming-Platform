@@ -1,9 +1,15 @@
-import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { resolveAudioUrl } from "@/api/urls";
 import { messageFor } from "@/api/errors";
-import { getPlaylist, getPlaylistTracks } from "@/services/playlistService";
+import {
+  deletePlaylist,
+  getPlaylist,
+  getPlaylistTracks,
+} from "@/services/playlistService";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import PlaylistEditDialog from "@/components/PlaylistEditDialog";
 import TrackCard from "@/components/TrackCard";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import usePagedQuery from "@/hooks/usePagedQuery";
@@ -18,6 +24,10 @@ const Playlist: React.FC = () => {
   const { play } = useMusicPlayer();
   const { removeFromPlaylist } = usePlaylists();
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [showEdit, setShowEdit] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const playlist = useQuery({
     queryKey: ["playlist", playlistId],
@@ -87,9 +97,49 @@ const Playlist: React.FC = () => {
                 {data.description}
               </p>
             )}
+            {isOwner && (
+              <div className="flex gap-4 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEdit(true)}
+                  className="bg-gray-950 px-3 py-1 underline underline-offset-4 cursor-pointer hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  Edit playlist
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDelete(true)}
+                  className="bg-gray-950 px-3 py-1 underline underline-offset-4 text-red-400 cursor-pointer hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  Delete playlist
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </section>
+
+      {showEdit && (
+        <PlaylistEditDialog playlist={data} onClose={() => setShowEdit(false)} />
+      )}
+      {showDelete && (
+        <ConfirmDialog
+          title="Delete playlist"
+          message={`Delete "${data.title}"? The tracks themselves are not deleted.`}
+          confirmLabel="Delete"
+          onConfirm={async () => {
+            await deletePlaylist(playlistId);
+            await Promise.all(
+              ["playlists", "playlists-of-user", "my-playlists"].map((key) =>
+                queryClient.invalidateQueries({ queryKey: [key] }),
+              ),
+            );
+            queryClient.removeQueries({ queryKey: ["playlist", playlistId] });
+            navigate(user ? `/user/${user.userId}` : "/");
+          }}
+          onClose={() => setShowDelete(false)}
+        />
+      )}
 
       <section className="my-4" aria-label="Tracks">
         {removeError && (

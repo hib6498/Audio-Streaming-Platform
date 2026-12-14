@@ -10,6 +10,7 @@ npm run dev         # dev server
 npm run lint        # ESLint
 npm run typecheck   # tsc -b
 npm run build       # typecheck + production build
+npm run test:e2e    # browser test against a fake backend that follows the contract
 ```
 
 ## Configuration
@@ -41,3 +42,17 @@ Notes:
 - After an avatar upload a `?v=` query is added once, because v1 sends no cache headers.
 - The search box is disabled: v1 has no search endpoint.
 - Uploads: `POST /uploads`, then `PUT` straight to storage with exactly the returned headers, then `POST /uploads/{id}/complete`, then poll `GET /tracks/{id}` until `READY` or `FAILED`. The audio file is checked (type, 200 MB) before the draft is created.
+
+## Browser test
+
+`npm run test:e2e` builds the app, serves it and drives it with Playwright against
+a fake backend that answers exactly as `API_CONTRACT.md` describes (success bodies
+and error codes). First time only: `npx playwright install chromium`.
+Set `E2E_SCREENSHOTS=./shots` to also save screenshots.
+
+## What the UI covers
+
+Register, login, refresh and logout; browse tracks, artists and playlists (paged);
+play; create playlists and add or remove tracks; edit or delete a playlist you own;
+upload a track, watch it process, edit its details and artwork, delete it; "My
+uploads" with a status filter; change your avatar and your description.

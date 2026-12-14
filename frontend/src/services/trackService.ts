@@ -111,7 +111,13 @@ const uploadArtwork = async (trackId: number, file: File): Promise<void> => {
   await audioApi.put(`/tracks/${trackId}/artwork`, body);
 };
 
+/** `DELETE /tracks/{id}`: owner only; removes playlist entries, audio and artwork. -> 204 */
+const deleteTrack = async (trackId: number): Promise<void> => {
+  await audioApi.delete(`/tracks/${trackId}`);
+};
+
 export {
+  deleteTrack,
   getTracks,
   getTrack,
   getTracksForUser,

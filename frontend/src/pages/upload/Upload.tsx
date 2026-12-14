@@ -14,41 +14,15 @@ import {
 } from "@/services/trackService";
 import {
   ARTWORK_TYPES,
-  MAX_FEATURED_ARTISTS,
   MAX_TITLE_LENGTH,
   checkArtworkFile,
+  parseArtistIds,
   titleFromFileName,
 } from "@/utils/uploadRules";
 import FileDragAndDrop from "./FileDragAndDrop";
 import useTrackUpload from "./useTrackUpload";
 
 const POLL_MS = 3000;
-
-/** Parses "9, 12" into ids. Returns a message when the list breaks a contract rule. */
-const parseArtistIds = (
-  raw: string,
-  ownerId: number | undefined,
-): { ids: number[]; error?: string } => {
-  const parts = raw
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => part !== "");
-  const ids = parts.map(Number);
-
-  if (ids.some((id) => !Number.isInteger(id) || id < 1)) {
-    return { ids: [], error: "Use whole numbers separated by commas." };
-  }
-  if (new Set(ids).size !== ids.length) {
-    return { ids: [], error: "Each artist id can only appear once." };
-  }
-  if (ids.length > MAX_FEATURED_ARTISTS) {
-    return { ids: [], error: `At most ${MAX_FEATURED_ARTISTS} featured artists.` };
-  }
-  if (ownerId !== undefined && ids.includes(ownerId)) {
-    return { ids: [], error: "You are already the owner of this track." };
-  }
-  return { ids };
-};
 
 const Upload: React.FC = () => {
   const navigate = useNavigate();

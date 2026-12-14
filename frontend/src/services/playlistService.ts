@@ -69,6 +69,23 @@ const createPlaylist = async (
   return data;
 };
 
+/** `PATCH /playlists/{id}`: owner only. `description: null` clears it. */
+const updatePlaylist = async (
+  playlistId: number,
+  changes: { title?: string; description?: string | null },
+): Promise<Playlist> => {
+  const { data } = await audioApi.patch<Playlist>(
+    `/playlists/${playlistId}`,
+    changes,
+  );
+  return data;
+};
+
+/** `DELETE /playlists/{id}`: owner only; the tracks themselves stay. -> 204 */
+const deletePlaylist = async (playlistId: number): Promise<void> => {
+  await audioApi.delete(`/playlists/${playlistId}`);
+};
+
 /** `PUT /playlists/{id}/tracks/{trackId}` -> 204 (also when already added). */
 const addToPlaylist = async (
   playlistId: number,
@@ -92,6 +109,8 @@ export {
   getPlaylistsForUser,
   getAllPlaylistsForUser,
   createPlaylist,
+  updatePlaylist,
+  deletePlaylist,
   addToPlaylist,
   removeTrackFromPlaylist,
 };

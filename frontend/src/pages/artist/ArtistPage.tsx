@@ -17,6 +17,7 @@ import { isValidImageSize } from "@/utils/imageUtils";
 import { type SelectedFile } from "./SelectedFile.type";
 import { getPlaylistsForUser } from "@/services/playlistService";
 import AlbumCard from "@/components/AlbumCard";
+import DescriptionEditor from "@/components/DescriptionEditor";
 
 const MIN_DIMENSION = 200;
 
@@ -145,6 +146,7 @@ const ArtistPage: React.FC = () => {
                   {user.description}
                 </p>
               )}
+              {isOwner && <DescriptionEditor description={user.description} />}
             </div>
           </div>
         </div>

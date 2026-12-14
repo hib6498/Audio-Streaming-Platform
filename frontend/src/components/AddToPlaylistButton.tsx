@@ -28,7 +28,7 @@ const AddToPlaylistButton: React.FC<AddToPlaylistButtonProps> = ({
       aria-label="Add to playlist"
       aria-haspopup="true"
       aria-expanded={expanded}
-      className="rounded-full flex items-center justify-center size-8 opacity-0 group-hover:opacity-40 focus-visible:opacity-100 cursor-pointer duration-200 hover:opacity-80 hover:bg-gray-200/10 text-xl font-bold focus-visible:outline-2 focus-visible:outline-accent"
+      className="rounded-full flex items-center justify-center size-8 opacity-0 pointer-coarse:opacity-60 group-hover:opacity-40 focus-visible:opacity-100 cursor-pointer duration-200 hover:opacity-80 hover:bg-gray-200/10 text-xl font-bold focus-visible:outline-2 focus-visible:outline-accent"
     >
       <span aria-hidden="true" className="text-center box-content leading-0">
         +

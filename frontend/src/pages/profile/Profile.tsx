@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
+import DescriptionEditor from "@/components/DescriptionEditor";
 import { resolveAuthUrl } from "@/api/urls";
 import Layover from "@/components/Layover";
 import PhotoPreview from "../artist/PhotoPreview";
@@ -116,6 +117,7 @@ const Profile: React.FC = () => {
                 {user.description}
               </p>
             )}
+            <DescriptionEditor description={user.description} />
           </div>
         </div>
       </section>
