@@ -1,16 +1,42 @@
 import { useRef, useState, useEffect, type ReactNode } from "react";
-import { type TrackInfo } from "@/types/track.types";
-import MusicPlayerContext from "./MusicPlayerContext";
-
+import type { Track } from "@/api/types";
+import { messageFor } from "@/api/errors";
 import { getTrackStreamUrl } from "@/services/trackService";
+import MusicPlayerContext from "./MusicPlayerContext";
 
 export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   const audioRef = useRef<HTMLAudioElement>(new Audio());
-  const [track, setTrack] = useState<TrackInfo | null>(null);
+  const trackRef = useRef<Track | null>(null);
+  /** When the current stream URL stops working (it lives about 20 minutes). */
+  const expiresAtRef = useRef<number>(0);
+  const retriedRef = useRef(false);
+
+  const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolumeState] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Fetches a fresh URL for the current track and keeps the position. */
+  const refreshStream = async (resume: boolean) => {
+    const current = trackRef.current;
+    if (!current) return;
+    const a = audioRef.current;
+    const position = a.currentTime;
+    const { url, expiresAt } = await getTrackStreamUrl(current.trackId);
+    expiresAtRef.current = Date.parse(expiresAt);
+    a.src = url;
+    a.load();
+    a.addEventListener(
+      "loadedmetadata",
+      () => {
+        a.currentTime = position;
+        if (resume) void a.play().catch(() => undefined);
+      },
+      { once: true },
+    );
+  };
 
   useEffect(() => {
     const a = audioRef.current;
@@ -23,12 +49,22 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       setPlaying(false);
       setCurrentTime(0);
     };
+    const onError = () => {
+      // Most likely the stream link expired: try once with a fresh one.
+      if (!trackRef.current || retriedRef.current) {
+        setError("Playback failed.");
+        return;
+      }
+      retriedRef.current = true;
+      refreshStream(true).catch((e) => setError(messageFor(e, "Playback failed.")));
+    };
 
     a.addEventListener("play", onPlay);
     a.addEventListener("pause", onPause);
     a.addEventListener("loadedmetadata", onMeta);
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("ended", onEnd);
+    a.addEventListener("error", onError);
 
     return () => {
       a.removeEventListener("play", onPlay);
@@ -36,32 +72,45 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       a.removeEventListener("loadedmetadata", onMeta);
       a.removeEventListener("timeupdate", onTime);
       a.removeEventListener("ended", onEnd);
+      a.removeEventListener("error", onError);
       a.pause();
     };
+    // refreshStream only reads refs and the stable audio element.
   }, []);
 
-  const loadTrack = (newTrack: TrackInfo, streamUrl: string) => {
+  const play = async (next: Track): Promise<void> => {
     const a = audioRef.current;
-    a.pause();
-    a.src = streamUrl;
-    a.load();
-    setTrack(newTrack);
-    setCurrentTime(0);
-    setDuration(0);
-    setPlaying(false);
-  };
-
-  const play = async (track: TrackInfo, trackId: number) => {
-    if (track && trackId) {
-      const url = await getTrackStreamUrl(trackId);
-      loadTrack(track, url);
+    setError(null);
+    try {
+      const { url, expiresAt } = await getTrackStreamUrl(next.trackId);
+      a.pause();
+      a.src = url;
+      a.load();
+      trackRef.current = next;
+      expiresAtRef.current = Date.parse(expiresAt);
+      retriedRef.current = false;
+      setTrack(next);
+      setCurrentTime(0);
+      setDuration(0);
+      setPlaying(false);
+      await a.play();
+    } catch (e) {
+      setError(messageFor(e, "Could not play this track."));
     }
-    audioRef.current.play();
   };
 
   const pause = () => audioRef.current.pause();
 
-  const toggle = () => (playing ? pause() : audioRef.current.play());
+  const toggle = () => {
+    const a = audioRef.current;
+    if (playing) return a.pause();
+    setError(null);
+    if (Date.now() >= expiresAtRef.current - 5_000 && trackRef.current) {
+      refreshStream(true).catch((e) => setError(messageFor(e, "Playback failed.")));
+      return;
+    }
+    a.play().catch(() => setError("Playback failed."));
+  };
 
   const seek = (seconds: number) => {
     audioRef.current.currentTime = seconds;
@@ -81,12 +130,12 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
         currentTime,
         duration,
         volume,
+        error,
         play,
         pause,
         toggle,
         seek,
         setVolume,
-        loadTrack,
       }}
     >
       {children}

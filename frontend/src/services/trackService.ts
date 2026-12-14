@@ -1,103 +1,125 @@
-import { instance as audioAxiosInstance } from "@/config/trackAxiosInstance";
-import type {
-  TrackInfo,
-  TrackPresignedPutRequest,
-  TrackPresignedPutResponse,
-  TracksForArtist,
-  TrackUploadCompleteEvent,
-  UpdateTrackMetadataRequest,
-  // TrackUploadDTO,
-} from "@/types/track.types";
 import axios from "axios";
+import { audioApi } from "@/api/client";
+import type {
+  CompleteUploadResponse,
+  Page,
+  StreamUrl,
+  Track,
+  TrackStatus,
+  UploadSession,
+} from "@/api/types";
 
-// const uploadTrack = async (track: TrackUploadDTO) => {
-//   const { data } = await audioAxiosInstance.post("/track/upload", track, {
-//     headers: { "Content-Type": "multipart/form-data" },
-//   });
-//   console.dir(data);
-// };
+/** `GET /tracks`: READY tracks, newest first. */
+const getTracks = async (page = 0, size = 20): Promise<Page<Track>> => {
+  const { data } = await audioApi.get<Page<Track>>("/tracks", {
+    params: { page, size },
+  });
+  return data;
+};
 
-const getTracksForArtists = async (
+/** `GET /tracks/{id}`: public for READY, owner only otherwise. */
+const getTrack = async (trackId: number): Promise<Track> => {
+  const { data } = await audioApi.get<Track>(`/tracks/${trackId}`);
+  return data;
+};
+
+/** `GET /users/{id}/tracks`: READY tracks where the user is owner or featured. */
+const getTracksForUser = async (
   userId: number,
-): Promise<TracksForArtist[]> => {
-  const { data } = await audioAxiosInstance.get<TracksForArtist[]>(
-    `/user/${userId}/discography`,
+  page = 0,
+  size = 20,
+): Promise<Page<Track>> => {
+  const { data } = await audioApi.get<Page<Track>>(`/users/${userId}/tracks`, {
+    params: { page, size },
+  });
+  return data;
+};
+
+/** `GET /me/tracks`: the caller's own tracks in every status. */
+const getMyTracks = async (
+  status: TrackStatus | "",
+  page = 0,
+  size = 20,
+): Promise<Page<Track>> => {
+  const { data } = await audioApi.get<Page<Track>>("/me/tracks", {
+    params: { page, size, ...(status ? { status } : {}) },
+  });
+  return data;
+};
+
+/** `GET /tracks/{id}/stream-url`: a bearer link valid for about 20 minutes. */
+const getTrackStreamUrl = async (trackId: number): Promise<StreamUrl> => {
+  const { data } = await audioApi.get<StreamUrl>(
+    `/tracks/${trackId}/stream-url`,
   );
   return data;
 };
 
-const getAllTracks = async (): Promise<TracksForArtist[]> => {
-  const { data } =
-    await audioAxiosInstance.get<TracksForArtist[]>("/track/all");
+/** `POST /uploads`: creates a draft track and a short-lived upload URL. */
+const createUpload = async (body: {
+  title: string;
+  contentType: string;
+  sizeBytes: number;
+}): Promise<UploadSession> => {
+  const { data } = await audioApi.post<UploadSession>("/uploads", body);
   return data;
 };
 
-const getTrack = async (trackId: number): Promise<TrackInfo> => {
-  const { data } = await audioAxiosInstance.get<TrackInfo>(`/track/${trackId}`);
-  return data;
-};
-
-const getTrackStreamUrl = async (trackId: number): Promise<string> => {
-  const { data } = await audioAxiosInstance.get<string>(
-    `track/${trackId}/stream-url`,
-  );
-  return data;
-};
-
-const getPresignedPutUrl = async (
-  trackName: TrackPresignedPutRequest,
-): Promise<TrackPresignedPutResponse> => {
-  const { data } = await audioAxiosInstance.post<TrackPresignedPutResponse>(
-    "/track/upload/presigned-url",
-    trackName,
-  );
-  return data;
-};
-
-const markTrackCompleteEvent = async (
-  body: TrackUploadCompleteEvent,
-): Promise<void> => {
-  return (await audioAxiosInstance.post<void>("/track/upload/complete", body))
-    .data;
-};
-
-const uploadTrack = async (
-  trackId: number,
-  uploadId: number,
-  s3Url: string,
+/**
+ * Sends the file straight to object storage.
+ *
+ * Uses a bare axios call on purpose: the URL is signed, so it must not carry
+ * our Authorization header, and it must send exactly the headers the server
+ * listed and a body of exactly `sizeBytes` bytes.
+ */
+const putToStorage = async (
+  session: UploadSession,
   file: File,
+  onProgress: (fraction: number) => void,
 ): Promise<void> => {
-  return await axios
-    .put<void>(s3Url, file, {
-      headers: { "Content-Type": file.type },
-      onUploadProgress: () => {},
-    })
-    .then(() => markTrackCompleteEvent({ trackId, uploadId }));
+  await axios.put(session.uploadUrl, file, {
+    headers: session.headers,
+    onUploadProgress: (event) => {
+      if (event.total) onProgress(event.loaded / event.total);
+    },
+  });
 };
 
-const updateTrackMetadata = async (
-  request: UpdateTrackMetadataRequest,
-  id: number,
-): Promise<TrackInfo> => {
-  const formData = new FormData();
-  formData.append("trackName", request.trackName);
-  if (request.coverArt) formData.append("coverArt", request.coverArt);
-  request.featureIds.forEach((id) => formData.append("featureIds", String(id)));
-
-  const { data } = await audioAxiosInstance.put<TrackInfo>(
-    `/track/${id}`,
-    formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+/** `POST /uploads/{id}/complete` -> 202. Safe to repeat. */
+const completeUpload = async (
+  uploadId: number,
+): Promise<CompleteUploadResponse> => {
+  const { data } = await audioApi.post<CompleteUploadResponse>(
+    `/uploads/${uploadId}/complete`,
   );
   return data;
+};
+
+/** `PATCH /tracks/{id}`: owner only; send only what should change. */
+const updateTrack = async (
+  trackId: number,
+  changes: { title?: string; featuredArtistIds?: number[] },
+): Promise<Track> => {
+  const { data } = await audioApi.patch<Track>(`/tracks/${trackId}`, changes);
+  return data;
+};
+
+/** `PUT /tracks/{id}/artwork`: multipart, one part named `file`. -> 204 */
+const uploadArtwork = async (trackId: number, file: File): Promise<void> => {
+  const body = new FormData();
+  body.append("file", file);
+  await audioApi.put(`/tracks/${trackId}/artwork`, body);
 };
 
 export {
-  uploadTrack,
-  updateTrackMetadata,
-  getTracksForArtists,
-  getAllTracks,
-  getPresignedPutUrl,
+  getTracks,
   getTrack,
+  getTracksForUser,
+  getMyTracks,
   getTrackStreamUrl,
+  createUpload,
+  putToStorage,
+  completeUpload,
+  updateTrack,
+  uploadArtwork,
 };

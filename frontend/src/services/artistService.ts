@@ -1,19 +1,15 @@
-import { instance as audioAxiosInstance } from "@/config/trackAxiosInstance";
-import { instance as authAxiosInstance } from "@/config/authAxiosInstance";
-import type { User } from "@/types/auth.type";
-import { changeProfilePicUrl } from "@/utils/userUtils";
+import { audioApi, authApi } from "@/api/client";
+import type { Page, PublicUser, UserRef } from "@/api/types";
 
-const getArtists = async (): Promise<User[]> => {
-  const { data } = await audioAxiosInstance.get<User[]>("/user/all");
-
-  data.forEach((user) => changeProfilePicUrl(user));
+const getArtists = async (page = 0, size = 20): Promise<Page<UserRef>> => {
+  const { data } = await audioApi.get<Page<UserRef>>("/artists", {
+    params: { page, size },
+  });
   return data;
 };
 
-const getArtist = async (id: number): Promise<User> => {
-  const { data } = await authAxiosInstance.get<User>(`/user/${id}`);
-
-  changeProfilePicUrl(data);
+const getArtist = async (id: number): Promise<PublicUser> => {
+  const { data } = await authApi.get<PublicUser>(`/users/${id}`);
   return data;
 };
 

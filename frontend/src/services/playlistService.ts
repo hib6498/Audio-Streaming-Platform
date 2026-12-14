@@ -1,62 +1,97 @@
-import { instance as audioAxiosInstance } from "@/config/trackAxiosInstance";
-import {
-  type CreatePlaylistRequest,
-  type PlaylistInfo,
-  type PlaylistInfoWithTracks,
-} from "@/types/playlist.types";
+import { audioApi } from "@/api/client";
+import type { Page, Playlist, Track } from "@/api/types";
 
-const getAllPlaylists = async () => {
-  const { data } =
-    await audioAxiosInstance.get<PlaylistInfo[]>("/playlist/all");
+const MAX_PAGE_SIZE = 100;
+
+/** `GET /playlists` */
+const getPlaylists = async (page = 0, size = 20): Promise<Page<Playlist>> => {
+  const { data } = await audioApi.get<Page<Playlist>>("/playlists", {
+    params: { page, size },
+  });
   return data;
 };
 
-const getPlaylist = async (playlistId: number) => {
-  const { data } = await audioAxiosInstance.get<PlaylistInfoWithTracks>(
-    `/playlist/${playlistId}`,
+/** `GET /playlists/{id}`: metadata only. */
+const getPlaylist = async (playlistId: number): Promise<Playlist> => {
+  const { data } = await audioApi.get<Playlist>(`/playlists/${playlistId}`);
+  return data;
+};
+
+/** `GET /playlists/{id}/tracks`: READY tracks in the order they were added. */
+const getPlaylistTracks = async (
+  playlistId: number,
+  page = 0,
+  size = 20,
+): Promise<Page<Track>> => {
+  const { data } = await audioApi.get<Page<Track>>(
+    `/playlists/${playlistId}/tracks`,
+    { params: { page, size } },
   );
   return data;
 };
 
-const getPlaylistsForUser = async (userId: number): Promise<PlaylistInfo[]> => {
-  const { data } = await audioAxiosInstance.get<PlaylistInfo[]>(
-    `/user/${userId}/playlists`,
+/** `GET /users/{id}/playlists` */
+const getPlaylistsForUser = async (
+  userId: number,
+  page = 0,
+  size = 20,
+): Promise<Page<Playlist>> => {
+  const { data } = await audioApi.get<Page<Playlist>>(
+    `/users/${userId}/playlists`,
+    { params: { page, size } },
   );
   return data;
 };
 
+/** Every playlist of a user (all pages), for the "Add to playlist" picker. */
+const getAllPlaylistsForUser = async (userId: number): Promise<Playlist[]> => {
+  const all: Playlist[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await getPlaylistsForUser(userId, page, MAX_PAGE_SIZE);
+    all.push(...result.items);
+    totalPages = result.totalPages;
+    page += 1;
+  }
+  return all;
+};
+
+/** `POST /playlists` -> 201 with the new playlist. */
 const createPlaylist = async (
-  request: CreatePlaylistRequest,
-): Promise<PlaylistInfo> => {
-  const { data } = await audioAxiosInstance.post<PlaylistInfo>(
-    "/playlist/new",
-    request,
-  );
+  title: string,
+  description?: string,
+): Promise<Playlist> => {
+  const { data } = await audioApi.post<Playlist>("/playlists", {
+    title,
+    ...(description ? { description } : {}),
+  });
   return data;
 };
 
-const addToPlaylist = async (playlistId: number, trackId: number) => {
-  const { data } = await audioAxiosInstance.put<PlaylistInfoWithTracks>(
-    `/playlist/${playlistId}/tracks/${trackId}`,
-  );
-  return data;
+/** `PUT /playlists/{id}/tracks/{trackId}` -> 204 (also when already added). */
+const addToPlaylist = async (
+  playlistId: number,
+  trackId: number,
+): Promise<void> => {
+  await audioApi.put(`/playlists/${playlistId}/tracks/${trackId}`);
 };
 
+/** `DELETE /playlists/{id}/tracks/{trackId}` -> 204. */
 const removeTrackFromPlaylist = async (
   playlistId: number,
   trackId: number,
-): Promise<PlaylistInfoWithTracks> => {
-  const { data } = await audioAxiosInstance.delete<PlaylistInfoWithTracks>(
-    `playlist/${playlistId}/tracks/${trackId}`,
-  );
-  return data;
+): Promise<void> => {
+  await audioApi.delete(`/playlists/${playlistId}/tracks/${trackId}`);
 };
 
 export {
-  getAllPlaylists,
+  getPlaylists,
   getPlaylist,
-  createPlaylist,
+  getPlaylistTracks,
   getPlaylistsForUser,
+  getAllPlaylistsForUser,
+  createPlaylist,
   addToPlaylist,
-  removeTrackFromPlaylist
+  removeTrackFromPlaylist,
 };

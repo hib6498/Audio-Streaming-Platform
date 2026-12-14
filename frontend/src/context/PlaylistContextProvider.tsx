@@ -1,14 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import PlaylistContext from "./PlaylistContext";
-import type {
-  PlaylistInfo,
-  PlaylistInfoWithTracks,
-} from "@/types/playlist.types";
 import {
-  createPlaylist,
-  getPlaylistsForUser,
   addToPlaylist,
-  removeTrackFromPlaylist
+  createPlaylist,
+  getAllPlaylistsForUser,
+  removeTrackFromPlaylist,
 } from "@/services/playlistService";
 import useAuth from "@/hooks/useAuth";
 
@@ -16,31 +13,44 @@ const PlaylistContextProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { user } = useAuth();
-  const [playlists, setPlaylists] = useState<PlaylistInfo[]>([]);
+  const queryClient = useQueryClient();
+  const userId = user?.userId;
 
-  useEffect(() => {
-    if (user)
-      getPlaylistsForUser(user?.userId).then((res) => setPlaylists(res));
-  }, [user]);
+  const { data } = useQuery({
+    queryKey: ["my-playlists", userId],
+    queryFn: () => getAllPlaylistsForUser(userId as number),
+    enabled: userId !== undefined,
+  });
+  const playlists = useMemo(() => (userId === undefined ? [] : (data ?? [])), [userId, data]);
 
-  const removeFromPlaylist = async (playlistId: number, trackId: number): Promise<void> => {
-    await removeTrackFromPlaylist(playlistId, trackId);
-  }
+  const createNewPlaylist = useCallback(
+    async (title: string): Promise<void> => {
+      await createPlaylist(title);
+      await queryClient.invalidateQueries({ queryKey: ["my-playlists"] });
+      await queryClient.invalidateQueries({ queryKey: ["playlists-of-user"] });
+    },
+    [queryClient],
+  );
 
-  const createNewPlaylist = async (playlistTitle: string): Promise<void> => {
-    const newPlaylist = await createPlaylist({ title: playlistTitle });
-    setPlaylists((prev) => prev.concat([newPlaylist]));
-  };
+  const addTrackToPlaylist = useCallback(
+    async (playlistId: number, trackId: number): Promise<void> => {
+      await addToPlaylist(playlistId, trackId);
+      await queryClient.invalidateQueries({
+        queryKey: ["playlist-tracks", playlistId],
+      });
+    },
+    [queryClient],
+  );
 
-  const addTrackToPlaylist = async (
-    playlistId: number,
-    trackId: number,
-  ): Promise<PlaylistInfoWithTracks | null> => {
-    const playlist = playlists.find((playlist) => playlist.id === playlistId);
-    if (!playlist) return null;
-
-    return await addToPlaylist(playlistId, trackId);
-  };
+  const removeFromPlaylist = useCallback(
+    async (playlistId: number, trackId: number): Promise<void> => {
+      await removeTrackFromPlaylist(playlistId, trackId);
+      await queryClient.invalidateQueries({
+        queryKey: ["playlist-tracks", playlistId],
+      });
+    },
+    [queryClient],
+  );
 
   return (
     <PlaylistContext.Provider

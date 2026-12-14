@@ -1,44 +1,66 @@
-import useMusicPlayer from "@/hooks/useMusicPlayer";
-import { useQueryClient } from "@tanstack/react-query";
-import { getPlaylist } from "@/services/playlistService";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import type { PlaylistInfoWithTracks } from "@/types/playlist.types";
+import { useState } from "react";
+import { resolveAudioUrl } from "@/api/urls";
+import { messageFor } from "@/api/errors";
+import { getPlaylist, getPlaylistTracks } from "@/services/playlistService";
 import TrackCard from "@/components/TrackCard";
+import LoadMoreButton from "@/components/LoadMoreButton";
+import usePagedQuery from "@/hooks/usePagedQuery";
+import useMusicPlayer from "@/hooks/useMusicPlayer";
 import useAuth from "@/hooks/useAuth";
 import usePlaylists from "@/hooks/usePlaylists";
 
 const Playlist: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const playlistId = Number(id);
   const { user } = useAuth();
   const { play } = useMusicPlayer();
   const { removeFromPlaylist } = usePlaylists();
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
-  const {
-    data: playlist,
-    isLoading: isPlaylistLoading,
-    isError,
-  } = useQuery<PlaylistInfoWithTracks>({
-    queryKey: ["playlist", id],
-    queryFn: ({ queryKey }) =>
-      getPlaylist(Number.parseInt(queryKey[1] as string)),
+  const playlist = useQuery({
+    queryKey: ["playlist", playlistId],
+    queryFn: () => getPlaylist(playlistId),
+    enabled: Number.isInteger(playlistId),
+    retry: false,
   });
 
-  const queryClient = useQueryClient();
+  const tracks = usePagedQuery(
+    ["playlist-tracks", playlistId],
+    (page) => getPlaylistTracks(playlistId, page),
+    playlist.isSuccess,
+  );
 
-  const removeFromPlaylistCallback = async (trackId: number) => {
-    if (!id) return;
-    await removeFromPlaylist(id as unknown as number, trackId);
-    queryClient.invalidateQueries({ queryKey: ["playlist", id] });
+  if (playlist.isLoading) return <p className="p-4">Loading...</p>;
+  if (playlist.isError || !playlist.data) {
+    return (
+      <p role="alert" className="p-4">
+        {messageFor(playlist.error, "Could not load this playlist.")}
+      </p>
+    );
+  }
+
+  const data = playlist.data;
+  const artwork = resolveAudioUrl(data.artworkUrl);
+  const isOwner = data.owner.userId === user?.userId;
+
+  const remove = async (trackId: number) => {
+    setRemoveError(null);
+    try {
+      await removeFromPlaylist(playlistId, trackId);
+    } catch (error) {
+      setRemoveError(messageFor(error, "Could not remove the track."));
+    }
   };
 
   return (
     <article className="max-w-6xl mx-auto px-4">
       <section className="relative flex items-center gap-12 px-5 py-8 overflow-hidden">
         <div
-          className="absolute inset-0 z-0 bg-red-100"
+          className="absolute inset-0 z-0 bg-gray-800"
           style={{
-            backgroundImage: `url(${playlist?.coverArt})`,
+            backgroundImage: `url(${artwork})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}
@@ -47,41 +69,59 @@ const Playlist: React.FC = () => {
         </div>
         <div className="absolute inset-0 bg-black/70 z-0"></div>
         <div className="relative z-10 flex items-center gap-12">
-          <div className="relative w-fit group">
-            <img
-              src={playlist?.coverArt}
-              className="size-44 border-white/20 border rounded-sm"
-            />
-          </div>
+          <img
+            src={artwork}
+            alt=""
+            className="size-44 border-white/20 border rounded-sm"
+          />
           <div>
-            <p className="px-3 bg-gray-950 mb-2">Playlist</p>
+            <p className="px-3 bg-gray-950 mb-2 w-fit">Playlist</p>
             <h1 className="bg-gray-950 text-2xl font-bold w-fit px-3">
-              {playlist?.title}
+              {data.title}
             </h1>
-            <h1 className="bg-gray-950 font-semibold opacity-85 px-3 w-fit">
-              {playlist?.userInfo.displayName}
-            </h1>
+            <p className="bg-gray-950 font-semibold opacity-85 px-3 w-fit">
+              {data.owner.displayName}
+            </p>
+            {data.description && (
+              <p className="bg-gray-950 opacity-85 px-3 w-fit max-w-prose">
+                {data.description}
+              </p>
+            )}
           </div>
         </div>
       </section>
 
-      {playlist && !isPlaylistLoading && (
-        <section className="my-4">
-          {playlist.tracks.map((track) => (
-            <TrackCard
-              playTrack={() => play(track, track.trackId)}
-              trackId={track.trackId}
-              removeFromPlaylistCallback={
-                playlist.userInfo.userId === user?.userId
-                  ? () => removeFromPlaylistCallback(track.trackId)
-                  : undefined
-              }
-              trackInfo={track}
-            />
-          ))}
-        </section>
-      )}
-      {isError && <p>Error occured</p>}
+      <section className="my-4" aria-label="Tracks">
+        {removeError && (
+          <p role="alert" className="text-red-400 mb-2">
+            {removeError}
+          </p>
+        )}
+        {tracks.isLoading && <p>Loading...</p>}
+        {tracks.isError && (
+          <p role="alert">Could not load the tracks of this playlist.</p>
+        )}
+        {tracks.isSuccess && tracks.items.length === 0 && (
+          <p className="opacity-70">This playlist has no tracks yet.</p>
+        )}
+        {tracks.items.map((track) => (
+          <TrackCard
+            key={track.trackId}
+            track={track}
+            playTrack={() => void play(track)}
+            removeFromPlaylistCallback={
+              isOwner ? () => remove(track.trackId) : undefined
+            }
+          />
+        ))}
+        <div className="flex">
+          <LoadMoreButton
+            hasNextPage={tracks.hasNextPage}
+            isFetching={tracks.isFetchingNextPage}
+            onClick={() => void tracks.fetchNextPage()}
+          />
+        </div>
+      </section>
     </article>
   );
 };

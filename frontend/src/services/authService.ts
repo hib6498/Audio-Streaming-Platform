@@ -1,58 +1,36 @@
-import { instance as axiosInstance } from "../config/authAxiosInstance";
-import type { User } from "../types/auth.type";
+import { authApi } from "@/api/client";
 import type {
-  LoginResponse,
-  LoginInfo,
-  RegisterInfo,
+  CurrentUser,
   RegisterResponse,
-  RefreshTokenResponse,
-} from "../types/authDTO.types";
+  TokenResponse,
+} from "@/api/types";
+import type { LoginInfo, RegisterInfo } from "@/types/authDTO.types";
 
-const baseURL = import.meta.env.VITE_AUTH_API_BASE_URL;
-
-const registerUser = async (
-  registerInfo: RegisterInfo,
-): Promise<RegisterResponse> => {
-  const { data } = await axiosInstance.post<RegisterResponse>(
-    "/user/register",
-    registerInfo,
+const registerUser = async (info: RegisterInfo): Promise<RegisterResponse> => {
+  const { data } = await authApi.post<RegisterResponse>(
+    "/auth/register",
+    info,
   );
   return data;
 };
 
-const loginUser = async (loginInfo: LoginInfo): Promise<LoginResponse> => {
-  const { data } = await axiosInstance.post<LoginResponse>(
-    "/user/login",
-    loginInfo,
-    { withCredentials: true },
-  );
-
+const loginUser = async (info: LoginInfo): Promise<TokenResponse> => {
+  const { data } = await authApi.post<TokenResponse>("/auth/login", info);
   return data;
 };
 
-const refreshToken = async (): Promise<RefreshTokenResponse> => {
-  //fetch used to prevent infinite loop in interceptors
-  const response = await fetch(`${baseURL}/user/refresh`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error("Failed to refresh token");
+/** Revokes the refresh cookie. Logging out must never fail, so errors are swallowed. */
+const logoutUser = async (): Promise<void> => {
+  try {
+    await authApi.post("/auth/logout");
+  } catch {
+    // The local session is cleared either way.
   }
+};
 
-  const data: RefreshTokenResponse = await response.json();
-
-  localStorage.setItem("aT", data.accessToken);
+const getCurrentUser = async (): Promise<CurrentUser> => {
+  const { data } = await authApi.get<CurrentUser>("/users/me");
   return data;
 };
 
-const getUser = async (): Promise<User> => {
-  const { data } = await axiosInstance.get<User>("/user/me");
-  return data;
-};
-
-export { loginUser, registerUser, getUser, refreshToken };
+export { registerUser, loginUser, logoutUser, getCurrentUser };

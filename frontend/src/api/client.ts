@@ -1,0 +1,75 @@
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { AUDIO_BASE_URL, AUTH_BASE_URL } from "./urls";
+import {
+  getAccessToken,
+  notifySessionLost,
+  refreshAccessToken,
+} from "./session";
+import { getProblem } from "./errors";
+
+interface RetryableConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+/** Codes where one refresh-and-retry can help (contract section 1, Authentication). */
+const REFRESHABLE = new Set(["TOKEN_EXPIRED", "TOKEN_INVALID", "UNAUTHENTICATED"]);
+
+/** `/auth/*` never reads Authorization and must never trigger a refresh. */
+const isAuthPath = (url: string | undefined): boolean =>
+  !!url && /^\/?auth\//.test(url);
+
+export const createApiClient = (
+  baseURL: string,
+  withCredentials: boolean,
+): AxiosInstance => {
+  const instance = axios.create({ baseURL, withCredentials });
+
+  instance.interceptors.request.use((config) => {
+    const token = getAccessToken();
+    if (token && !isAuthPath(config.url)) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
+
+  instance.interceptors.response.use(
+    (response) => response,
+    async (error: AxiosError) => {
+      const original = error.config as RetryableConfig | undefined;
+      const { status, code } = getProblem(error);
+
+      const canRefresh =
+        status === 401 &&
+        REFRESHABLE.has(code) &&
+        !!original &&
+        !original._retry &&
+        !isAuthPath(original.url);
+
+      if (!canRefresh) return Promise.reject(error);
+
+      original._retry = true;
+      try {
+        const { accessToken } = await refreshAccessToken();
+        original.headers.Authorization = `Bearer ${accessToken}`;
+      } catch {
+        // The session is gone. Public endpoints still work without a token, so
+        // retry once anonymously; login-only endpoints will answer 401 again.
+        notifySessionLost();
+        delete original.headers.Authorization;
+      }
+      return instance(original);
+    },
+  );
+
+  return instance;
+};
+
+/** auth_service: needs the refresh cookie, so credentials are sent. */
+export const authApi = createApiClient(AUTH_BASE_URL, true);
+
+/** audio_service: bearer token only, no cookies. */
+export const audioApi = createApiClient(AUDIO_BASE_URL, false);

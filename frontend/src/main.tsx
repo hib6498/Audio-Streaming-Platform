@@ -12,16 +12,16 @@ const queryClient = new QueryClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthContextProvider>
-        <PlaylistContextProvider>
-          <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthContextProvider>
+          <PlaylistContextProvider>
             <MusicPlayerProvider>
               <App />
             </MusicPlayerProvider>
-          </QueryClientProvider>
-        </PlaylistContextProvider>
-      </AuthContextProvider>
-    </BrowserRouter>
+          </PlaylistContextProvider>
+        </AuthContextProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
   </StrictMode>,
 );

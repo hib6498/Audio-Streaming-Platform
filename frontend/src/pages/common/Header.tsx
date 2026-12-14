@@ -41,13 +41,22 @@ const Header: React.FC = () => {
             <Avatar
               setDropDownRightBound={(val: number) => setRightOffset(val)}
               user={user}
+              label="Account menu"
               callback={() => {
                 setShowProfileDropdown((prev) => !prev);
               }}
             ></Avatar>
             {showProfileDropdown && (
               <div
-                onBlurCapture={() => setShowProfileDropdown(false)}
+                onBlur={(e) => {
+                  // Close only when focus leaves the menu, not when it moves inside it.
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    setShowProfileDropdown(false);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setShowProfileDropdown(false);
+                }}
                 className="absolute min-w-50 rounded-md top-20 bg-black border border-white/50 p-4"
                 style={{
                   right: `${document.documentElement.clientWidth - rightOffset}px`,
@@ -57,14 +66,29 @@ const Header: React.FC = () => {
                 <hr className="mt-2" />
                 <div className="my-3">
                   <button
+                    type="button"
                     className="font-semibold hover:opacity-85 cursor-pointer w-full text-left"
-                    onClick={() => navigate(`/user/${user.userId}`)}
+                    onClick={() => {
+                      setShowProfileDropdown(false);
+                      navigate(`/user/${user.userId}`);
+                    }}
                   >
                     Profile
+                  </button>
+                  <button
+                    type="button"
+                    className="font-semibold hover:opacity-85 cursor-pointer w-full text-left mt-2"
+                    onClick={() => {
+                      setShowProfileDropdown(false);
+                      navigate("/uploads");
+                    }}
+                  >
+                    My uploads
                   </button>
                 </div>
                 <hr className="opacity-40 mb-1" />
                 <button
+                  type="button"
                   onClick={logout}
                   className="text-red-400 hover:bg-gray-900 w-full py-1 rounded-sm duration-200 cursor-pointer"
                 >

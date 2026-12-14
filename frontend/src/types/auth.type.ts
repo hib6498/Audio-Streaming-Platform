@@ -1,16 +1,14 @@
-interface User {
-  userId: number,
-  username: string;
-  email: string;
-  displayName: string;
-  profilePic: string;
-}
+import type { CurrentUser } from "@/api/types";
 
 interface AuthContextType {
-  user: User | null;
-  setUser: (user: User) => void;
+  user: CurrentUser | null;
+  /** `false` until the first session check (cached login, silent refresh) has finished. */
+  isReady: boolean;
+  setUser: (user: CurrentUser | null) => void;
   login: (token: string, navigateTo: string | null) => Promise<void>;
   logout: () => void;
+  /** Call after a new avatar was saved so every <Avatar> shows it. */
+  avatarUpdated: () => void;
 }
 
-export type { User, AuthContextType };
+export type { AuthContextType };

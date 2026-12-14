@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 
 interface LinkProps {
   url: string;
@@ -6,15 +6,13 @@ interface LinkProps {
 }
 
 const Link = ({ url, children }: LinkProps) => {
-  const navigate = useNavigate();
-
   return (
-    <span
-      onClick={() => navigate(url)}
-      className="underline text-blue-400 underline-offset-4 cursor-pointer hover:text-blue-300"
+    <RouterLink
+      to={url}
+      className="underline text-blue-400 underline-offset-4 hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
     >
       {children}
-    </span>
+    </RouterLink>
   );
 };
 

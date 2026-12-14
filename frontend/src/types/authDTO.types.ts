@@ -1,10 +1,7 @@
 interface LoginInfo {
+  /** Username or email address. */
   username: string;
   password: string;
-}
-
-interface LoginResponse {
-  accessToken: string;
 }
 
 interface RegisterInfo {
@@ -12,23 +9,6 @@ interface RegisterInfo {
   displayName: string;
   email: string;
   password: string;
-  confirmPassword: string;
 }
 
-interface RegisterResponse {
-  username: string;
-  email: string;
-  createdAt: number;
-}
-
-interface RefreshTokenResponse {
-  accessToken: string;
-}
-
-export type {
-  LoginInfo,
-  LoginResponse,
-  RegisterInfo,
-  RegisterResponse,
-  RefreshTokenResponse,
-};
+export type { LoginInfo, RegisterInfo };

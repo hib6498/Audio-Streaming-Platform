@@ -1,34 +1,11 @@
-import type { TrackInfo, TrackUserInfo } from "./track.types";
+import type { Playlist } from "@/api/types";
 
 interface PlaylistContextType {
-  playlists: PlaylistInfo[];
-  createNewPlaylist: (playlistTitle: string) => Promise<void>;
-  addTrackToPlaylist: (
-    playlistId: number,
-    trackId: number,
-  ) => Promise<PlaylistInfoWithTracks | null>;
+  /** Every playlist of the logged-in user, newest first. Empty when logged out. */
+  playlists: Playlist[];
+  createNewPlaylist: (title: string) => Promise<void>;
+  addTrackToPlaylist: (playlistId: number, trackId: number) => Promise<void>;
   removeFromPlaylist: (playlistId: number, trackId: number) => Promise<void>;
 }
 
-interface PlaylistInfo {
-  id: number;
-  title: string;
-  userInfo: TrackUserInfo;
-  coverArt: string;
-}
-
-interface PlaylistInfoWithTracks extends PlaylistInfo {
-  createdAt: EpochTimeStamp;
-  tracks: TrackInfo[];
-}
-
-interface CreatePlaylistRequest {
-  title: string;
-}
-
-export type {
-  PlaylistInfo,
-  PlaylistInfoWithTracks,
-  CreatePlaylistRequest,
-  PlaylistContextType,
-};
+export type { PlaylistContextType };

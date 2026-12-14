@@ -2,85 +2,76 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { cn } from "@sglara/cn";
 import ActionButton from "@/components/ActionButton";
 import uploadImg from "@/assets/upload.svg";
-import { getPresignedPutUrl, uploadTrack } from "@/services/trackService";
-import { type TrackPresignedPutResponse } from "@/types/track.types";
+import { AUDIO_TYPES, checkAudioFile } from "@/utils/uploadRules";
 
-interface FileDragAndDropPropTypes {
-  file: File | null;
-  setFile: React.Dispatch<React.SetStateAction<File | null>>;
-  onFileReady: (
-    file: File,
-    uploadPromise: Promise<void>,
-    uploadContextData: TrackPresignedPutResponse
-  ) => void;
+interface FileDragAndDropProps {
+  /** Called with a file that passed the contract's type and size checks. */
+  onFileSelected: (file: File) => void;
 }
 
-const FileDragAndDrop: React.FC<FileDragAndDropPropTypes> = ({
-  file,
-  setFile,
-  onFileReady,
-}) => {
+const FileDragAndDrop: React.FC<FileDragAndDropProps> = ({ onFileSelected }) => {
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const ref = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const processFile = async (selectedFile: File) => {
-    setFile(selectedFile);
-    const data = await getPresignedPutUrl({ trackName: selectedFile.name });
-
-    // let it run in background
-    const uploadPromise = uploadTrack(
-      data.trackId,
-      data.uploadId,
-      data.s3Url,
-      selectedFile,
-    );
-
-    onFileReady(selectedFile, uploadPromise, data);
+  const accept = (file: File | undefined) => {
+    if (!file) return;
+    const problem = checkAudioFile(file);
+    setError(problem);
+    if (!problem) onFileSelected(file);
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
-    const dropped = e.dataTransfer.files[0];
-    if (dropped) processFile(dropped);
+    accept(e.dataTransfer.files[0]);
   };
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => e.preventDefault();
-
-  const onFileLoad = (e: ChangeEvent<HTMLInputElement>) => {
-    const selected = e.currentTarget.files?.[0];
-    if (selected) processFile(selected);
+  const onInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    accept(e.currentTarget.files?.[0]);
+    e.currentTarget.value = "";
   };
 
   return (
-    <div
-      onClick={() => ref.current?.click()}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
-      onDragEnter={() => setIsDragging(true)}
-      onDragLeave={() => setIsDragging(false)}
-      className={cn(
-        "border-dashed border-2 border-white/30 hover:border-white rounded-xl my-4 flex flex-col items-center py-10 duration-200 cursor-pointer",
-        isDragging && "opacity-50",
+    <div>
+      <div
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={handleDrop}
+        onDragEnter={() => setIsDragging(true)}
+        onDragLeave={() => setIsDragging(false)}
+        className={cn(
+          "border-dashed border-2 border-white/30 rounded-xl my-4 flex flex-col items-center py-10 px-4 duration-200",
+          isDragging && "border-white opacity-50",
+        )}
+      >
+        <span className="invert-100">
+          <img src={uploadImg} alt="" />
+        </span>
+        <p className="font-bold my-8 text-center">
+          Drag and drop an audio file to get started
+        </p>
+        <ActionButton
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="w-fit px-4 text-md"
+        >
+          Choose file
+        </ActionButton>
+        <input
+          ref={inputRef}
+          type="file"
+          name="upload"
+          accept={AUDIO_TYPES.join(",")}
+          aria-label="Audio file"
+          onChange={onInputChange}
+          hidden
+        />
+      </div>
+      {error && (
+        <p role="alert" className="text-red-400">
+          {error}
+        </p>
       )}
-    >
-      <span className="invert-100">
-        <img src={uploadImg} alt="Upload image" />
-      </span>
-      <p className="font-bold my-8">
-        {file ? file.name : "Drag and drop audio files to get started"}
-      </p>
-      <ActionButton type="button" className="w-fit px-4 text-md">
-        {file ? "Replace File" : "Choose file"}
-      </ActionButton>
-      <input
-        ref={ref}
-        type="file"
-        name="upload"
-        id="file-upload"
-        onChange={onFileLoad}
-        hidden
-      />
     </div>
   );
 };

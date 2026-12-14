@@ -1,9 +1,8 @@
-import { instance as authAxiosInstance } from "@/config/authAxiosInstance";
-import { type UpdateProfileInfo } from "@/types/profile.types";
+import { authApi } from "@/api/client";
 
-export const updateProfile = async (data: UpdateProfileInfo): Promise<void> => {
-  authAxiosInstance.post<void>("/user/update/profile-pic", data, {
-    headers: { "Content-Type": "multipart/form-data" },
-    withCredentials: true,
-  });
+/** `PUT /users/me/avatar`: multipart, one part named `file`. */
+export const updateAvatar = async (file: File): Promise<void> => {
+  const body = new FormData();
+  body.append("file", file);
+  await authApi.put("/users/me/avatar", body);
 };

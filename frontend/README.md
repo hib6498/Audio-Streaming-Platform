@@ -1,73 +1,43 @@
-# React + TypeScript + Vite
+# Ripple frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite + Tailwind CSS (v4) + TanStack Query.
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev         # dev server
+npm run lint        # ESLint
+npm run typecheck   # tsc -b
+npm run build       # typecheck + production build
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Configuration
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Copy `.env.example` to `.env`:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+| Variable | Meaning |
+|---|---|
+| `VITE_AUTH_API_BASE_URL` | `auth_service` base, including `/api/v1` |
+| `VITE_AUDIO_API_BASE_URL` | `audio_service` base, including `/api/v1` |
+
+## API Contract v1
+
+The client follows `API_CONTRACT.md`. Where things live:
+
+| Folder / file | Job |
+|---|---|
+| `src/api/types.ts` | Types for every request and response (`Page<T>`, `Track`, `Playlist`, `UserRef`, ...) |
+| `src/api/client.ts` | One axios factory for both services: bearer token, refresh-and-retry on `TOKEN_EXPIRED`, never for `/auth/*` |
+| `src/api/session.ts` | Access token storage and the single shared refresh (the refresh token is single use) |
+| `src/api/errors.ts` | `getProblem`, `messageFor`, `fieldErrors`: branch on the error `code`, never on `detail` |
+| `src/api/urls.ts` | `resolveAuthUrl` / `resolveAudioUrl` for `avatarUrl` / `artworkUrl` (server-relative paths) |
+| `src/hooks/usePagedQuery.ts` | Loads the page envelope with a "Load more" button |
+| `src/services/*` | One function per endpoint |
+
+Notes:
+
+- Image URLs are used as the server gives them; only the origin is added.
+- After an avatar upload a `?v=` query is added once, because v1 sends no cache headers.
+- The search box is disabled: v1 has no search endpoint.
+- Uploads: `POST /uploads`, then `PUT` straight to storage with exactly the returned headers, then `POST /uploads/{id}/complete`, then poll `GET /tracks/{id}` until `READY` or `FAILED`. The audio file is checked (type, 200 MB) before the draft is created.

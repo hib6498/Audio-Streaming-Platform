@@ -1,18 +1,19 @@
 import { createContext } from "react";
-import { type TrackInfo } from "@/types/track.types";
+import type { Track } from "@/api/types";
 
 interface MusicPlayerContextType {
-  track: TrackInfo | null;
+  track: Track | null;
   playing: boolean;
   currentTime: number;
   duration: number;
   volume: number;
-  play: (track: TrackInfo, trackId: number) => void;
+  /** Set when a stream URL could not be fetched or playback failed. */
+  error: string | null;
+  play: (track: Track) => Promise<void>;
   pause: () => void;
   toggle: () => void;
   seek: (seconds: number) => void;
   setVolume: (vol: number) => void;
-  loadTrack: (track: TrackInfo, streamUrl: string) => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | null>(null);

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { resolveAuthUrl } from "@/api/urls";
 import Layover from "@/components/Layover";
 import PhotoPreview from "../artist/PhotoPreview";
 import useAuth from "@/hooks/useAuth";
@@ -9,7 +10,7 @@ import { type SelectedFile } from "../artist/SelectedFile.type";
 const MIN_DIMENSION = 200;
 
 const Profile: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isReady } = useAuth();
   const [showLayover, setShowLayover] = useState(false);
   const [imageSrc, setImageSrc] = useState<SelectedFile | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,7 +42,8 @@ const Profile: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  if (!user) return <div>loading...</div>;
+  if (!isReady) return <p className="p-4">Loading...</p>;
+  if (!user) return <p className="p-4">Log in to see your profile.</p>;
 
   return (
     <>
@@ -66,7 +68,7 @@ const Profile: React.FC = () => {
           <div
             className="absolute inset-0 -z-2"
             style={{
-              backgroundImage: `url(${user.profilePic})`,
+              backgroundImage: `url(${resolveAuthUrl(user.avatarUrl)})`,
               backgroundSize: "cover",
               backgroundPosition: "center",
             }}
@@ -76,14 +78,15 @@ const Profile: React.FC = () => {
           <div className="absolute inset-0 bg-black/70 -z-1"></div>
           <div className="relative z-10 flex items-center gap-12">
             <div className="relative w-fit group">
-              <Avatar user={user} size="large" />
+              <Avatar user={user} size="large" withHover={false} />
 
-              <div className="hidden group-hover:flex absolute inset-0 overflow-clip justify-center">
+              <div className="flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 duration-200 absolute inset-0 overflow-clip justify-center">
                 <div className="absolute opacity-40 z-1 bg-red-50 size-full rounded-full"></div>
                 <input
                   type="file"
-                  accept=".jpg, .jpeg, .png"
-                  name="profilePi"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Choose a new profile picture"
+                  name="avatar"
                   className="size-px col-fit"
                   onChange={selectImage}
                   ref={inputRef}
@@ -103,11 +106,16 @@ const Profile: React.FC = () => {
 
           <div>
             <h1 className="bg-gray-950 text-2xl font-bold w-fit px-3">
-              {user.username}
-            </h1>
-            <h1 className="bg-gray-950 font-semibold opacity-85 px-3 w-fit">
               {user.displayName}
             </h1>
+            <p className="bg-gray-950 font-semibold opacity-85 px-3 w-fit">
+              @{user.username}
+            </p>
+            {user.description && (
+              <p className="bg-gray-950 opacity-85 px-3 w-fit max-w-prose">
+                {user.description}
+              </p>
+            )}
           </div>
         </div>
       </section>

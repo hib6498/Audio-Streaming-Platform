@@ -1,17 +1,25 @@
 import searchIcon from "@/assets/search-white.png";
 
+/**
+ * API Contract v1 has no search endpoint, so the box is shown but disabled
+ * instead of pretending to work. Wire it up when the endpoint exists.
+ */
 const Search: React.FC = () => {
   return (
-    <div className="relative grow max-w-84">
+    <div className="relative grow min-w-0 max-w-84">
       <input
-        type="text"
+        type="search"
         placeholder="Search"
-        className="border py-2 px-4 rounded-full w-full hover:not-focus:outline"
+        title="Search (coming soon)"
+        aria-label="Search (coming soon)"
+        disabled
+        className="border py-2 pl-4 pr-12 rounded-full w-full min-w-0 disabled:opacity-50 disabled:cursor-not-allowed"
       />
       <img
         src={searchIcon}
-        className="size-7 absolute top-1.5 right-4 opacity-70 hover:opacity-100 cursor-pointer"
-        alt="Search icon"
+        className="size-7 absolute top-1.5 right-4 opacity-40 pointer-events-none"
+        alt=""
+        aria-hidden="true"
       />
     </div>
   );

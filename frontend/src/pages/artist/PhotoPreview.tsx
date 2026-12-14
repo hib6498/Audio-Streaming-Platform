@@ -3,8 +3,6 @@
 import { useRef, useState, type ReactEventHandler } from "react";
 import ReactCrop, { type Crop, type PixelCrop } from "react-image-crop";
 import { convertToPixelCrop } from "react-image-crop";
-import { useMutation } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import "react-image-crop/dist/ReactCrop.css";
 import ActionButton from "@/components/ActionButton";
 
@@ -14,15 +12,16 @@ import { blobToFile } from "@/utils/blobUtils";
 import { cn } from "@sglara/cn";
 import { generateCenteredCrop } from "@/utils/imageUtils";
 import { type SelectedFile } from "./SelectedFile.type";
-import { type UpdateProfileInfo } from "@/types/profile.types";
-
-import { updateProfile } from "@/services/profileService";
+import { updateAvatar } from "@/services/profileService";
+import { messageFor } from "@/api/errors";
+import useAuth from "@/hooks/useAuth";
 
 const MIN_DIMENSION = 400;
 
 interface PhotoPreviewProps {
   image: SelectedFile;
-  onUpdate: CallableFunction;
+  /** Called after the avatar was saved on the server. */
+  onUpdate: () => void;
 }
 
 const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
@@ -32,13 +31,9 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
   const canvasPreviewRef = useRef<HTMLCanvasElement>(null);
   const [croppedBlob, setCroppedBlob] = useState<Blob | null>(null);
 
-  const { mutateAsync, isPending, isError } = useMutation<
-    void,
-    AxiosError,
-    UpdateProfileInfo
-  >({
-    mutationFn: updateProfile,
-  });
+  const { avatarUpdated } = useAuth();
+  const [isPending, setIsPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   //the actual image painted will have smaller dimensions compared to original so
   //this will set the minimum width of 200px x 200px crop relative to painted image in browser
@@ -91,20 +86,23 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
   };
 
   const updateProfileAvatar = async () => {
-    await (async () => {
-      try {
-        if (!croppedBlob) throw new Error("Cropped image not loaded");
-        //compress if new image was selected
-        const compressedFile = await compressImage(
-          blobToFile(croppedBlob, image.name),
-        );
-        //api call
-        mutateAsync({ file: blobToFile(compressedFile, image.name) });
-        onUpdate();
-      } catch (_) {
-        //
-      }
-    })();
+    if (!croppedBlob) {
+      setErrorMessage("Crop the image first.");
+      return;
+    }
+    setIsPending(true);
+    setErrorMessage(null);
+    try {
+      // The server accepts up to 5 MB; compressing keeps uploads small.
+      const compressed = await compressImage(blobToFile(croppedBlob, image.name));
+      await updateAvatar(blobToFile(compressed, image.name));
+      avatarUpdated();
+      onUpdate();
+    } catch (error) {
+      setErrorMessage(messageFor(error, "Could not save the picture."));
+    } finally {
+      setIsPending(false);
+    }
   };
 
   return (
@@ -183,12 +181,16 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
       <ActionButton
         type="button"
         onClick={updateProfileAvatar}
-        disabled={!crop}
+        disabled={!crop || isPending}
         className="w-fit px-6 disabled:opacity-50 ml-auto"
       >
         {isPending ? "Saving..." : "Save"}
       </ActionButton>
-      {isError && <p>Failed</p>}
+      {errorMessage && (
+        <p role="alert" className="text-red-400 mt-2">
+          {errorMessage}
+        </p>
+      )}
     </div>
   );
 };
