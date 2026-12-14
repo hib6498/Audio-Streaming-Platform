@@ -165,7 +165,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     ErrorCode fallback = ErrorCode.forStatus(statusCode);
     if (statusCode.is5xxServerError()) {
-      problem.setDetail(fallback.defaultDetail());
+      // our own handlers already chose a code (AUTH_UNAVAILABLE, STORAGE_UNAVAILABLE...): use its
+      // sentence. Only an error Spring made has no code yet and gets the one for its status.
+      ErrorCode own = codeOf(problem);
+      problem.setDetail((own != null ? own : fallback).defaultDetail());
     }
     if (problem.getProperties() == null || !problem.getProperties().containsKey("code")) {
       problem.setProperty("code", fallback.name());
@@ -184,6 +187,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
     responseHeaders.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
     return super.handleExceptionInternal(ex, problem, responseHeaders, statusCode, request);
+  }
+
+  /** The code one of our own handlers put on this problem, or null if there is none yet. */
+  private static ErrorCode codeOf(ProblemDetail problem) {
+    Map<String, Object> properties = problem.getProperties();
+    Object name = properties == null ? null : properties.get("code");
+    if (!(name instanceof String)) return null;
+    try {
+      return ErrorCode.valueOf((String) name);
+    } catch (IllegalArgumentException unknown) {
+      return null;
+    }
   }
 
   private ResponseEntity<Object> problem(

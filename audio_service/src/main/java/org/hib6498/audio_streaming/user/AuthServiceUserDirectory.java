@@ -39,6 +39,7 @@ import org.springframework.web.client.RestClientResponseException;
 @Component
 public class AuthServiceUserDirectory implements UserDirectory {
   private static final int MAX_ATTEMPTS = 2;
+
   /** The most ids auth_service's lookup accepts in one call. */
   static final int LOOKUP_LIMIT = 100;
 
@@ -59,27 +60,32 @@ public class AuthServiceUserDirectory implements UserDirectory {
 
   @Override
   public Optional<UserSnapshot> find(long userId) {
-    UserSnapshot snapshot =
+    Optional<UserSnapshot> answer =
         call(
             "user " + userId,
             token -> {
               try {
-                return client
-                    .get()
-                    .uri("/internal/users/{id}", userId)
-                    .headers(headers -> headers.setBearerAuth(token))
-                    .retrieve()
-                    .body(UserSnapshot.class);
+                UserSnapshot body =
+                    client
+                        .get()
+                        .uri("/internal/users/{id}", userId)
+                        .headers(headers -> headers.setBearerAuth(token))
+                        .retrieve()
+                        .body(UserSnapshot.class);
+                if (body == null) {
+                  // a 200 with nothing in it is not "no such user": that is a 404 with a code
+                  throw new AuthUnavailableException("auth_service answered with no user record.");
+                }
+                return Optional.of(body);
               } catch (HttpClientErrorException.NotFound e) {
-                if (saysUserNotFound(e)) return null;
+                if (saysUserNotFound(e)) return Optional.<UserSnapshot>empty();
                 throw e; // a 404 from the wrong place: handled as a misconfiguration
               }
             });
-    if (snapshot == null) return Optional.empty();
-    if (!snapshot.isStorable()) {
+    if (answer.isPresent() && !answer.get().isStorable()) {
       throw new AuthUnavailableException("auth_service sent a user record that cannot be stored.");
     }
-    return Optional.of(snapshot);
+    return answer;
   }
 
   @Override

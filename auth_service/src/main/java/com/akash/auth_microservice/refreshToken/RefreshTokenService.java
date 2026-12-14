@@ -82,6 +82,12 @@ public class RefreshTokenService {
     repository.findById(hash(token)).ifPresent(repository::delete);
   }
 
+  /** Expired and used-up tokens are of no use to anyone. */
+  @Transactional
+  public void deleteUnusable() {
+    repository.deleteUnusable(Timestamp.from(clock.instant()));
+  }
+
   /** The user a rotation was for, and the token that replaces the one just used. */
   public record Rotation(Long userId, IssuedRefreshToken token) {}
 

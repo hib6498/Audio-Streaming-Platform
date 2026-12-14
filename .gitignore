@@ -7,3 +7,6 @@ data
 bruno
 docs
 *.yml
+
+# CI workflows are not configuration to hide
+!.github/workflows/*.yml
