@@ -23,6 +23,13 @@ repositories {
     mavenCentral()
 }
 
+dependencyManagement {
+    imports {
+        // the line that matches Spring Boot 3.5; the 2.x line is for Boot 4
+        mavenBom 'org.springframework.modulith:spring-modulith-bom:1.4.3'
+    }
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.cloud:spring-cloud-starter-config:4.3.4'
@@ -42,6 +49,8 @@ dependencies {
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'org.testcontainers:rabbitmq'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // module structure check; it brings ArchUnit, which the architecture tests use directly
+    testImplementation 'org.springframework.modulith:spring-modulith-core'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
