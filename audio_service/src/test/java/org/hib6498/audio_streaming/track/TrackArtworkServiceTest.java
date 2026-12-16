@@ -28,6 +28,7 @@ import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StoredObject;
+import org.hib6498.audio_streaming.utils.ImageCaching;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -338,7 +339,7 @@ class TrackArtworkServiceTest {
               return Optional.empty();
             });
 
-    service.get(TRACK_ID, null);
+    service.get(TRACK_ID, null).served(); // the file is fetched only when it is needed
 
     assertThat(tx.started()).isZero();
   }
@@ -359,7 +360,7 @@ class TrackArtworkServiceTest {
   }
 
   private static TrackQueryService.ArtworkRef ref(String key, String contentType) {
-    return new TrackQueryService.ArtworkRef(key, contentType);
+    return new TrackQueryService.ArtworkRef(key, contentType, true);
   }
 
   private static TrackEntity track(String coverArt, String coverArtContentType) {
@@ -369,5 +370,49 @@ class TrackArtworkServiceTest {
         .setTrackStatus(TrackStatus.READY)
         .setCoverArtKey(coverArt)
         .setCoverArtContentType(coverArtContentType);
+  }
+
+  @Test
+  void the_tag_comes_from_the_storage_key_and_nothing_is_read_until_the_image_is_asked_for() {
+    when(trackQueryService.artworkOf(TRACK_ID, null))
+        .thenReturn(ref("artwork/tracks/10/a.png", "image/png"));
+
+    TrackArtworkService.Artwork artwork = service.get(TRACK_ID, null);
+
+    assertThat(artwork.etag()).isEqualTo(ImageCaching.etagOf("artwork/tracks/10/a.png"));
+    assertThat(artwork.publicToAll()).isTrue();
+    verifyNoInteractions(objectStorage); // a request that already has this tag never reads storage
+  }
+
+  @Test
+  void a_new_upload_has_a_new_tag() {
+    when(trackQueryService.artworkOf(TRACK_ID, null))
+        .thenReturn(ref("artwork/tracks/10/a.png", "image/png"))
+        .thenReturn(ref("artwork/tracks/10/b.png", "image/png"));
+
+    String before = service.get(TRACK_ID, null).etag();
+    String after = service.get(TRACK_ID, null).etag();
+
+    assertThat(after).isNotEqualTo(before);
+  }
+
+  @Test
+  void the_built_in_artwork_has_one_tag_and_reads_no_storage() {
+    when(trackQueryService.artworkOf(TRACK_ID, null)).thenReturn(ref(null, null));
+
+    TrackArtworkService.Artwork first = service.get(TRACK_ID, null);
+    TrackArtworkService.Artwork second = service.get(TRACK_ID, null);
+
+    assertThat(first.etag()).isEqualTo(second.etag());
+    assertThat(first.resource().exists()).isTrue();
+    verifyNoInteractions(objectStorage);
+  }
+
+  @Test
+  void whether_everyone_may_cache_it_comes_from_the_track() {
+    when(trackQueryService.artworkOf(TRACK_ID, OWNER_ID))
+        .thenReturn(new TrackQueryService.ArtworkRef("artwork/tracks/10/a.png", "image/png", false));
+
+    assertThat(service.get(TRACK_ID, OWNER_ID).publicToAll()).isFalse();
   }
 }

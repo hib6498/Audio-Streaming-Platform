@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.playlist;
 
+import org.hib6498.audio_streaming.utils.ImageCaching;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -13,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlaylistArtworkService {
   private static final Resource DEFAULT_ARTWORK = new ClassPathResource("static/playlist-nobg.png");
+
+  /** Change the name when the built-in image changes, so browsers fetch the new one. */
+  public static final String ETAG = ImageCaching.etagOf("default:playlist-artwork:v1");
 
   public record Artwork(Resource resource, MediaType contentType) {}
 

@@ -186,6 +186,7 @@ class TrackQueryControllerTest {
 
     mvc.perform(get("/tracks/42/stream-url"))
         .andExpect(status().isOk())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"))
         .andExpect(
             jsonPath("$.url")
                 .value("http://localhost:3900/music-store/tracks/42/audio.ogg?X-Amz-Signature=abc"))

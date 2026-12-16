@@ -10,6 +10,7 @@ import com.akash.auth_microservice.store.StorageKey;
 import com.akash.auth_microservice.store.StorageKeys;
 import com.akash.auth_microservice.store.StoredObject;
 import com.akash.auth_microservice.utils.AfterCommit;
+import com.akash.auth_microservice.utils.ImageCaching;
 import com.akash.auth_microservice.utils.ImageSignature;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
@@ -36,8 +38,35 @@ public class ProfileService {
   private static final List<String> ALLOWED_TYPES =
       List.of("image/jpeg", "image/png", "image/webp");
 
-  /** The image to send and what kind it is. */
-  public record Avatar(Resource resource, MediaType contentType) {}
+  private static final ImageCaching.Served DEFAULT_SERVED =
+      new ImageCaching.Served(DEFAULT_AVATAR, MediaType.IMAGE_PNG);
+  /** Change the name when the built-in image changes, so browsers fetch the new one. */
+  private static final String DEFAULT_ETAG = ImageCaching.etagOf("default:avatar:v1");
+
+  /**
+   * A user's avatar. Its tag is known from the database alone; the image is fetched from storage
+   * only when {@link #served()} is called, so a request that already has the current avatar never
+   * causes a storage read, and the read happens after the transaction is over.
+   */
+  public record Avatar(String etag, Supplier<ImageCaching.Served> content) {
+    public ImageCaching.Served served() {
+      return content.get();
+    }
+
+    public Resource resource() {
+      return served().resource();
+    }
+
+    public MediaType contentType() {
+      return served().contentType();
+    }
+
+    /** An avatar whose image is already in hand. */
+    public static Avatar fixed(String etag, Resource resource, MediaType type) {
+      ImageCaching.Served served = new ImageCaching.Served(resource, type);
+      return new Avatar(etag, () -> served);
+    }
+  }
 
   private final ProfileRepository profileRepository;
   private final UserRepository userRepository;
@@ -104,14 +133,18 @@ public class ProfileService {
     userService.loadUserById(userId);
     Optional<String> stored =
         profileRepository.findById(userId).map(Profile::getProfilePic).filter(n -> !n.isBlank());
-    if (stored.isPresent()) {
-      Optional<byte[]> image = read(stored.get());
-      if (image.isPresent()) {
-        return new Avatar(new ByteArrayResource(image.get()), mediaTypeOf(stored.get()));
-      }
-      log.warn("Avatar {} of user {} is missing; serving the default", stored.get(), userId);
+    if (stored.isEmpty()) return new Avatar(DEFAULT_ETAG, () -> DEFAULT_SERVED);
+    String path = stored.get();
+    return new Avatar(ImageCaching.etagOf(path), ImageCaching.once(() -> load(userId, path)));
+  }
+
+  private ImageCaching.Served load(Long userId, String path) {
+    Optional<byte[]> image = read(path);
+    if (image.isPresent()) {
+      return new ImageCaching.Served(new ByteArrayResource(image.get()), mediaTypeOf(path));
     }
-    return new Avatar(DEFAULT_AVATAR, MediaType.IMAGE_PNG);
+    log.warn("Avatar {} of user {} is missing; serving the default", path, userId);
+    return DEFAULT_SERVED;
   }
 
   /** Avatars are small (limited by {@code uploads.avatar.max-size-bytes}), so they are read whole. */

@@ -230,8 +230,8 @@ class UserControllerTest {
   void the_avatar_is_the_image_with_its_content_type() throws Exception {
     when(profileService.avatarOf(9L))
         .thenReturn(
-            new ProfileService.Avatar(
-                new ByteArrayResource(new byte[] {1, 2, 3}), MediaType.IMAGE_PNG));
+            ProfileService.Avatar.fixed(
+                "\"v1\"", new ByteArrayResource(new byte[] {1, 2, 3}), MediaType.IMAGE_PNG));
 
     mvc.perform(get("/users/9/avatar"))
         .andExpect(status().isOk())
@@ -247,5 +247,45 @@ class UserControllerTest {
     mvc.perform(get("/users/9/avatar"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+  }
+
+  @Test
+  void the_avatar_has_a_tag_and_may_be_cached_by_everyone() throws Exception {
+    when(profileService.avatarOf(9L))
+        .thenReturn(
+            ProfileService.Avatar.fixed(
+                "\"v1\"", new ByteArrayResource(new byte[] {1}), MediaType.IMAGE_PNG));
+
+    mvc.perform(get("/users/9/avatar"))
+        .andExpect(status().isOk())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("ETag", "\"v1\""))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
+  }
+
+  @Test
+  void a_request_that_already_has_the_current_avatar_gets_304_and_the_image_is_not_read()
+      throws Exception {
+    when(profileService.avatarOf(9L))
+        .thenReturn(
+            new ProfileService.Avatar(
+                "\"v1\"",
+                () -> {
+                  throw new AssertionError("the image must not be read for a 304");
+                }));
+
+    mvc.perform(get("/users/9/avatar").header("If-None-Match", "\"v1\""))
+        .andExpect(status().isNotModified())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("ETag", "\"v1\""))
+        .andExpect(content().bytes(new byte[0]));
+  }
+
+  @Test
+  void the_avatar_of_an_unknown_user_is_404_even_if_the_request_sends_a_tag() throws Exception {
+    when(profileService.avatarOf(9L))
+        .thenThrow(new ApiException(ErrorCode.USER_NOT_FOUND, "missing"));
+
+    mvc.perform(get("/users/9/avatar").header("If-None-Match", "*"))
+        .andExpect(status().isNotFound());
   }
 }

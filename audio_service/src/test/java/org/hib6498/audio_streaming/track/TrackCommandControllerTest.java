@@ -278,7 +278,9 @@ class TrackCommandControllerTest {
       throws Exception {
     when(artworkService.get(eq(42L), isNull()))
         .thenReturn(
-            new TrackArtworkService.Artwork(
+            TrackArtworkService.Artwork.fixed(
+                "\"v1\"",
+                true,
                 new ByteArrayResource(new byte[] {9, 8, 7}),
                 MediaType.parseMediaType("image/webp")));
 
@@ -343,5 +345,74 @@ class TrackCommandControllerTest {
                 TrackUserEntity.of(track, 7L, TrackRole.OWNER),
                 TrackUserEntity.of(track, 9L, TrackRole.FEATURE))));
     return track;
+  }
+
+  @Test
+  void artwork_of_a_published_track_has_a_tag_and_may_be_cached_by_everyone() throws Exception {
+    when(artworkService.get(eq(42L), isNull()))
+        .thenReturn(
+            TrackArtworkService.Artwork.fixed(
+                "\"v1\"", true, new ByteArrayResource(new byte[] {1}), MediaType.IMAGE_PNG));
+
+    mvc.perform(get("/tracks/42/artwork"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"v1\""))
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
+  }
+
+  @Test
+  void artwork_of_a_track_that_is_not_published_is_never_kept_without_asking() throws Exception {
+    signIn();
+    when(artworkService.get(42L, 7L))
+        .thenReturn(
+            TrackArtworkService.Artwork.fixed(
+                "\"d1\"", false, new ByteArrayResource(new byte[] {1}), MediaType.IMAGE_PNG));
+
+    mvc.perform(get("/tracks/42/artwork"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-cache")))
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("private")));
+  }
+
+  @Test
+  void a_request_that_already_has_the_current_artwork_gets_304_and_the_image_is_not_read()
+      throws Exception {
+    when(artworkService.get(eq(42L), isNull()))
+        .thenReturn(
+            new TrackArtworkService.Artwork(
+                "\"v1\"",
+                true,
+                () -> {
+                  throw new AssertionError("the image must not be read for a 304");
+                }));
+
+    mvc.perform(get("/tracks/42/artwork").header("If-None-Match", "\"v1\""))
+        .andExpect(status().isNotModified())
+        .andExpect(header().string("ETag", "\"v1\""))
+        .andExpect(content().bytes(new byte[0]));
+  }
+
+  @Test
+  void a_request_with_an_older_tag_gets_the_image() throws Exception {
+    when(artworkService.get(eq(42L), isNull()))
+        .thenReturn(
+            TrackArtworkService.Artwork.fixed(
+                "\"v2\"", true, new ByteArrayResource(new byte[] {5}), MediaType.IMAGE_PNG));
+
+    mvc.perform(get("/tracks/42/artwork").header("If-None-Match", "\"v1\""))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"v2\""))
+        .andExpect(content().bytes(new byte[] {5}));
+  }
+
+  @Test
+  void a_track_the_caller_may_not_see_is_404_even_if_they_send_a_tag() throws Exception {
+    signIn();
+    when(artworkService.get(42L, 7L))
+        .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "no"));
+
+    mvc.perform(get("/tracks/42/artwork").header("If-None-Match", "*"))
+        .andExpect(status().isNotFound());
   }
 }

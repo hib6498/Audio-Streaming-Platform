@@ -4,6 +4,9 @@ import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.hib6498.audio_streaming.utils.ImageCaching;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,8 +39,15 @@ public class PlaylistQueryController {
   }
 
   @GetMapping("/{playlistId}/artwork")
-  public ResponseEntity<Resource> artwork(@PathVariable Long playlistId) {
-    PlaylistArtworkService.Artwork artwork = artworkService.get(playlistId);
-    return ResponseEntity.ok().contentType(artwork.contentType()).body(artwork.resource());
+  public ResponseEntity<Resource> artwork(
+      @PathVariable Long playlistId, @RequestHeader HttpHeaders requestHeaders) {
+    PlaylistArtworkService.Artwork artwork = artworkService.get(playlistId); // 404 if unknown
+    if (ImageCaching.notModified(requestHeaders, PlaylistArtworkService.ETAG)) {
+      return ImageCaching.notModifiedResponse(PlaylistArtworkService.ETAG, true);
+    }
+    return ImageCaching.ok(
+        PlaylistArtworkService.ETAG,
+        true,
+        new ImageCaching.Served(artwork.resource(), artwork.contentType()));
   }
 }

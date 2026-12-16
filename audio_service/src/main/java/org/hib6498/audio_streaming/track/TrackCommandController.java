@@ -4,6 +4,9 @@ import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.hib6498.audio_streaming.utils.ImageCaching;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -48,10 +51,15 @@ public class TrackCommandController {
 
   @GetMapping("/{trackId}/artwork")
   public ResponseEntity<Resource> artwork(
-      @PathVariable Long trackId, @AuthenticationPrincipal AuthenticatedUser principal) {
+      @PathVariable Long trackId,
+      @RequestHeader HttpHeaders requestHeaders,
+      @AuthenticationPrincipal AuthenticatedUser principal) {
     TrackArtworkService.Artwork artwork =
         artworkService.get(trackId, principal == null ? null : principal.userId());
-    return ResponseEntity.ok().contentType(artwork.contentType()).body(artwork.resource());
+    if (ImageCaching.notModified(requestHeaders, artwork.etag())) {
+      return ImageCaching.notModifiedResponse(artwork.etag(), artwork.publicToAll());
+    }
+    return ImageCaching.ok(artwork.etag(), artwork.publicToAll(), artwork.served());
   }
 
   @DeleteMapping("/{trackId}")

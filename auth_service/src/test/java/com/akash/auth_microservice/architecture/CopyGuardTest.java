@@ -33,6 +33,7 @@ class CopyGuardTest {
   private static final String[][] MAIN_COPIES = {
     {"utils/AfterCommit.java", "utils/AfterCommit.java"},
     {"utils/ImageSignature.java", "utils/ImageSignature.java"},
+    {"utils/ImageCaching.java", "utils/ImageCaching.java"},
     {"exceptions/ApiException.java", "exceptions/ApiException.java"},
     {"exceptions/ValidationFailedException.java", "exceptions/ValidationFailedException.java"},
     {"security/ApiSecurityErrorHandler.java", "security/ApiSecurityErrorHandler.java"},
@@ -51,6 +52,7 @@ class CopyGuardTest {
   /** The same, under src/test/java/{package}. */
   private static final String[][] TEST_COPIES = {
     {"architecture/ArchitectureRules.java", "architecture/ArchitectureRules.java"},
+    {"utils/ImageCachingTest.java", "utils/ImageCachingTest.java"},
   };
 
   private final Path ownService = Path.of("").toAbsolutePath();

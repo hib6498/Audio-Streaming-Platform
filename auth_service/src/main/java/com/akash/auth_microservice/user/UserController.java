@@ -4,6 +4,9 @@ import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import java.util.List;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.akash.auth_microservice.utils.ImageCaching;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -65,9 +68,13 @@ public class UserController {
   }
 
   @GetMapping("/{userId}/avatar")
-  public ResponseEntity<Resource> avatar(@PathVariable Long userId) {
-    ProfileService.Avatar avatar = profileService.avatarOf(userId);
-    return ResponseEntity.ok().contentType(avatar.contentType()).body(avatar.resource());
+  public ResponseEntity<Resource> avatar(
+      @PathVariable Long userId, @RequestHeader HttpHeaders requestHeaders) {
+    ProfileService.Avatar avatar = profileService.avatarOf(userId); // 404 if unknown
+    if (ImageCaching.notModified(requestHeaders, avatar.etag())) {
+      return ImageCaching.notModifiedResponse(avatar.etag(), true);
+    }
+    return ImageCaching.ok(avatar.etag(), true, avatar.served());
   }
 
   private MeResponse meOf(UserAccount user, String description) {

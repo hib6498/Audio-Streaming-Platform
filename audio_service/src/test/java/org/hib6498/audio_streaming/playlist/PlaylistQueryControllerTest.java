@@ -170,4 +170,38 @@ class PlaylistQueryControllerTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("PLAYLIST_NOT_FOUND"));
   }
+
+  @Test
+  void the_playlist_artwork_has_a_tag_and_may_be_cached_by_everyone() throws Exception {
+    when(artworkService.get(5L))
+        .thenReturn(
+            new PlaylistArtworkService.Artwork(
+                new ByteArrayResource(new byte[] {1, 2, 3}), MediaType.IMAGE_PNG));
+
+    mvc.perform(get("/playlists/5/artwork"))
+        .andExpect(status().isOk())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("ETag", PlaylistArtworkService.ETAG))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
+  }
+
+  @Test
+  void a_request_that_already_has_the_playlist_artwork_gets_304_without_a_body() throws Exception {
+    when(artworkService.get(5L))
+        .thenReturn(
+            new PlaylistArtworkService.Artwork(
+                new ByteArrayResource(new byte[] {1, 2, 3}), MediaType.IMAGE_PNG));
+
+    mvc.perform(get("/playlists/5/artwork").header("If-None-Match", PlaylistArtworkService.ETAG))
+        .andExpect(status().isNotModified())
+        .andExpect(content().bytes(new byte[0]));
+  }
+
+  @Test
+  void a_missing_playlist_is_404_even_if_the_request_sends_a_tag() throws Exception {
+    when(artworkService.get(5L)).thenThrow(playlistNotFound());
+
+    mvc.perform(get("/playlists/5/artwork").header("If-None-Match", "*"))
+        .andExpect(status().isNotFound());
+  }
 }

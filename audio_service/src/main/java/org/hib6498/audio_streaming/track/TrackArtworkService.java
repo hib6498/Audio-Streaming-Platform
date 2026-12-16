@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
@@ -16,6 +17,7 @@ import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.StoredObject;
+import org.hib6498.audio_streaming.utils.ImageCaching;
 import org.hib6498.audio_streaming.utils.ImageSignature;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
@@ -31,7 +33,35 @@ public class TrackArtworkService {
   private static final Resource DEFAULT_ARTWORK =
       new ClassPathResource("static/music-note-nobg.png");
 
-  public record Artwork(Resource resource, MediaType contentType) {}
+  private static final ImageCaching.Served DEFAULT_SERVED =
+      new ImageCaching.Served(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
+  /** Change the name when the built-in image changes, so browsers fetch the new one. */
+  private static final String DEFAULT_ETAG = ImageCaching.etagOf("default:track-artwork:v1");
+
+  /**
+   * A track's artwork: its tag and who may cache it are known from the database alone; the image
+   * itself is fetched from storage only when {@link #served()} is called, so a request that
+   * already has the current image never causes a storage read.
+   */
+  public record Artwork(String etag, boolean publicToAll, Supplier<ImageCaching.Served> content) {
+    public ImageCaching.Served served() {
+      return content.get();
+    }
+
+    public Resource resource() {
+      return served().resource();
+    }
+
+    public MediaType contentType() {
+      return served().contentType();
+    }
+
+    /** An artwork whose image is already in hand. */
+    public static Artwork fixed(String etag, boolean publicToAll, Resource resource, MediaType type) {
+      ImageCaching.Served served = new ImageCaching.Served(resource, type);
+      return new Artwork(etag, publicToAll, () -> served);
+    }
+  }
 
   private final TrackService trackService;
   private final TrackQueryService trackQueryService;
@@ -59,14 +89,22 @@ public class TrackArtworkService {
   public Artwork get(Long trackId, Long callerId) {
     TrackQueryService.ArtworkRef ref = trackQueryService.artworkOf(trackId, callerId);
     if (ref.key() == null) {
-      return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
+      return new Artwork(DEFAULT_ETAG, ref.publicToAll(), () -> DEFAULT_SERVED);
     }
+    return new Artwork(
+        ImageCaching.etagOf(ref.key()),
+        ref.publicToAll(),
+        ImageCaching.once(() -> load(trackId, ref)));
+  }
+
+  private ImageCaching.Served load(Long trackId, TrackQueryService.ArtworkRef ref) {
     Optional<byte[]> stored = read(StorageKey.assets(ref.key()));
     if (stored.isEmpty()) {
       log.warn("Artwork {} of track {} is missing from storage; serving the default", ref.key(), trackId);
-      return new Artwork(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
+      return DEFAULT_SERVED;
     }
-    return new Artwork(new ByteArrayResource(stored.get()), MediaType.parseMediaType(ref.contentType()));
+    return new ImageCaching.Served(
+        new ByteArrayResource(stored.get()), MediaType.parseMediaType(ref.contentType()));
   }
 
   /**

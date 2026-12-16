@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.akash.auth_microservice.exceptions.ApiException;
@@ -14,6 +15,10 @@ import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.store.InMemoryObjectStorage;
 import com.akash.auth_microservice.store.StorageKey;
 import java.io.ByteArrayInputStream;
+import com.akash.auth_microservice.utils.ImageCaching;
+import java.util.List;
+import com.akash.auth_microservice.store.StoredObject;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -269,5 +274,45 @@ class ProfileServiceTest {
 
     assertThat(apiFailure(() -> service.avatarOf(7L)).getCode())
         .isEqualTo(ErrorCode.USER_NOT_FOUND);
+  }
+
+  @Test
+  void the_avatar_tag_comes_from_the_stored_path_and_the_image_is_read_only_when_asked_for() {
+    AtomicInteger reads = new AtomicInteger();
+    InMemoryObjectStorage counting =
+        new InMemoryObjectStorage() {
+          @Override
+          public Optional<StoredObject> get(StorageKey key) {
+            reads.incrementAndGet();
+            return super.get(key);
+          }
+        };
+    ProfileService counted =
+        new ProfileService(profileRepository, userRepository, userService, counting, 100);
+    when(profileRepository.findById(7L))
+        .thenReturn(Optional.of(new Profile().setProfilePic("avatars/users/7/a.png")));
+
+    ProfileService.Avatar avatar = counted.avatarOf(7L);
+
+    assertThat(avatar.etag()).isEqualTo(ImageCaching.etagOf("avatars/users/7/a.png"));
+    assertThat(reads).as("a request that has this tag never reads storage").hasValue(0);
+
+    avatar.served();
+    avatar.served(); // asked twice, read once
+    assertThat(reads).hasValue(1);
+  }
+
+  @Test
+  void a_new_avatar_has_a_new_tag_and_the_default_has_one_of_its_own() {
+    when(profileRepository.findById(7L))
+        .thenReturn(Optional.of(new Profile().setProfilePic("avatars/users/7/a.png")))
+        .thenReturn(Optional.of(new Profile().setProfilePic("avatars/users/7/b.png")))
+        .thenReturn(Optional.of(new Profile()));
+
+    String first = service.avatarOf(7L).etag();
+    String second = service.avatarOf(7L).etag();
+    String builtIn = service.avatarOf(7L).etag();
+
+    assertThat(List.of(first, second, builtIn)).doesNotHaveDuplicates();
   }
 }
