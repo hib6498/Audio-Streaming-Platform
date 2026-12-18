@@ -1,8 +1,10 @@
 from dataclasses import dataclass
 import os
 import contextvars
+import json
 import logging
 import sys
+import time
 import boto3
 from botocore.config import Config
 from dotenv import load_dotenv
@@ -23,6 +25,8 @@ class WorkerConfig:
     prefetch_count: int
     max_reconnect_attempts: int
     reconnect_delay_seconds: int
+    # Where the worker says it is alive (see health.py); the container's health check reads it.
+    heartbeat_file: str = "/tmp/transcoder-heartbeat"
 
     @staticmethod
     def from_env() -> "WorkerConfig":
@@ -44,6 +48,7 @@ class WorkerConfig:
             prefetch_count=int(os.getenv("PREFETCH_COUNT", "1")),
             max_reconnect_attempts=int(os.getenv("MAX_RECONNECT_ATTEMPTS", "10")),
             reconnect_delay_seconds=int(os.getenv("RECONNECT_DELAY_SECONDS", "5")),
+            heartbeat_file=os.getenv("HEARTBEAT_FILE", "/tmp/transcoder-heartbeat"),
         )
 
 
@@ -58,16 +63,45 @@ class _CorrelationFilter(logging.Filter):
         return True
 
 
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line, with the same field names the Java services use (ECS), so one
+    log search works across all three programs: @timestamp, log.level, log.logger, message,
+    correlationId, service.name, and error.stack_trace when there is an exception."""
+
+    def __init__(self, service_name: str = "transcoder"):
+        super().__init__()
+        self.service_name = service_name
+
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "@timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(record.created))
+            + f".{int(record.msecs):03d}Z",
+            "log.level": record.levelname,
+            "log.logger": record.name,
+            "message": record.getMessage(),
+            "correlationId": getattr(record, "correlation_id", "-"),
+            "service.name": self.service_name,
+        }
+        if record.exc_info:
+            entry["error.stack_trace"] = self.formatException(record.exc_info)
+        return json.dumps(entry, ensure_ascii=False)
+
+
+def build_formatter(log_format: str) -> logging.Formatter:
+    if log_format.lower() == "json":
+        return JsonFormatter()
+    return logging.Formatter(
+        fmt="%(asctime)s | %(levelname)-8s | %(correlation_id)s | %(name)s | %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S",
+    )
+
+
 def setup_logging():
     log_level = os.getenv("LOG_LEVEL", "INFO").upper()
     handler = logging.StreamHandler(sys.stdout)
     handler.addFilter(_CorrelationFilter())
-    handler.setFormatter(
-        logging.Formatter(
-            fmt="%(asctime)s | %(levelname)-8s | %(correlation_id)s | %(name)s | %(message)s",
-            datefmt="%Y-%m-%dT%H:%M:%S",
-        )
-    )
+    # LOG_FORMAT=json for a deployment that collects logs; the readable line is the default
+    handler.setFormatter(build_formatter(os.getenv("LOG_FORMAT", "text")))
     logging.getLogger().setLevel(log_level)
     logging.getLogger().addHandler(handler)
     logging.getLogger("pika").setLevel(logging.WARNING)

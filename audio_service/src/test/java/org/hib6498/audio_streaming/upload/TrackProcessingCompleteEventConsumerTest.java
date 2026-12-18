@@ -124,14 +124,14 @@ class TrackProcessingCompleteEventConsumerTest {
     consumer.onTranscodeResult(
         new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null));
 
-    verify(reconciliation).settle(10L);
+    verify(reconciliation).settle(10L, EncodingMetrics.SUCCEEDED);
   }
 
   @Test
   void a_taken_in_failure_settles_the_upload() {
     consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad", null));
 
-    verify(reconciliation).settle(10L);
+    verify(reconciliation).settle(10L, EncodingMetrics.FAILED);
   }
 
   @Test

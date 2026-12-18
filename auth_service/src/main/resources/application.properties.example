@@ -35,3 +35,17 @@ REFRESH_COOKIE_SECURE=<true|false>
 # secret of at least 32 characters. Generate one with: openssl rand -base64 32
 AUDIO_SERVICE_CLIENT_ID=audio-service
 AUDIO_SERVICE_CLIENT_SECRET=<generated secret, same value as audio_service's CLIENT_SECRET>
+
+# --- Operations (Phase 11; see OPERATIONS.md) ---
+# Operational endpoints on a port of their own: no token there, and not published to users.
+management.server.port=8081
+management.endpoints.web.exposure.include=health,info,prometheus
+management.endpoint.health.probes.enabled=true
+# routing decisions look at the database only; the broker and the store are in the "dependencies" group
+management.endpoint.health.group.readiness.include=readinessState,db
+management.endpoint.health.group.dependencies.include=db,rabbit,storage
+# a health check must not hang: bound the broker and the pool
+spring.rabbitmq.connection-timeout=5s
+spring.datasource.hikari.connection-timeout=5000
+# logs as one JSON object per line (the correlation id is a field); remove for readable lines
+logging.structured.format.console=ecs

@@ -40,4 +40,13 @@ public interface StorageStatusRepository extends JpaRepository<StorageStatusEnti
           + " ORDER BY s.id")
   List<Long> findPendingExpiredBefore(
       @Param("status") UploadStatus status, @Param("before") Timestamp before, Pageable page);
+
+  /** For the metrics: uploads in this status whose answer has not been taken in. */
+  @Query("SELECT count(s) FROM StorageStatusEntity s WHERE s.status = :status AND s.settledAt IS NULL")
+  long countUnsettled(@Param("status") UploadStatus status);
+
+  /** For the metrics: when the oldest of those was completed, or null if there is none. */
+  @Query(
+      "SELECT min(s.completedAt) FROM StorageStatusEntity s WHERE s.status = :status AND s.settledAt IS NULL")
+  Timestamp oldestUnsettledCompletedAt(@Param("status") UploadStatus status);
 }

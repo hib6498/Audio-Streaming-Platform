@@ -15,8 +15,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Keeps the copies that audio_service and auth_service share identical (D-033: no shared library,
- * so a guard instead). Each file listed below exists in both services and must have the same
+ * Keeps the copies that audio_service and auth_service share identical. Each file listed below exists in both services and must have the same
  * content, apart from the package line and the application's own package name. Edit one without
  * the other and this test fails in both services. A second test finds identical copies that are not
  * listed yet, so a new duplicate cannot slip in unguarded.
@@ -43,6 +42,8 @@ class CopyGuardTest {
     {"outbox/OutboxRelay.java", "outbox/OutboxRelay.java"},
     {"outbox/OutboxRepository.java", "outbox/OutboxRepository.java"},
     {"outbox/OutboxWriter.java", "outbox/OutboxWriter.java"},
+    {"outbox/OutboxMetrics.java", "outbox/OutboxMetrics.java"},
+    {"security/ManagementAccess.java", "security/ManagementAccess.java"},
     {"configs/ClockConfig.java", "config/ClockConfig.java"},
     {"configs/CorrelationIdFilter.java", "config/CorrelationIdFilter.java"},
     {"configs/JacksonConfig.java", "config/JacksonConfig.java"},
@@ -53,6 +54,8 @@ class CopyGuardTest {
   private static final String[][] TEST_COPIES = {
     {"architecture/ArchitectureRules.java", "architecture/ArchitectureRules.java"},
     {"utils/ImageCachingTest.java", "utils/ImageCachingTest.java"},
+    {"outbox/OutboxMetricsTest.java", "outbox/OutboxMetricsTest.java"},
+    {"security/ManagementAccessTest.java", "security/ManagementAccessTest.java"},
   };
 
   private final Path ownService = Path.of("").toAbsolutePath();

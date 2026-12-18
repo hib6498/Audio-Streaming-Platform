@@ -109,6 +109,12 @@ public abstract class AbstractIntegrationTest {
     registry.add("users.backfill.cron", () -> "-");
     registry.add("auth.client.login-failure-backoff", () -> "0s");
     registry.add("auth.client.read-timeout", () -> "2s");
+
+    // Operational endpoints (Phase 11): the same settings a deployment uses, except the port.
+    registry.add("management.endpoints.web.exposure.include", () -> "health,info,prometheus");
+    registry.add("management.endpoint.health.probes.enabled", () -> "true");
+    registry.add("management.endpoint.health.group.readiness.include", () -> "readinessState,db");
+    registry.add("management.endpoint.health.group.dependencies.include", () -> "db,rabbit,storage");
   }
 
   @LocalServerPort protected int port;

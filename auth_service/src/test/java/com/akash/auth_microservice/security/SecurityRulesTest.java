@@ -294,4 +294,18 @@ class SecurityRulesTest {
     mvc.perform(get("/users/9").header("Origin", "http://localhost:5173"))
         .andExpect(header().string("Access-Control-Expose-Headers", "Location"));
   }
+
+  // ---------- operational endpoints (D-090) ----------
+
+  @Test
+  void the_health_status_is_open_on_the_application_port() throws Exception {
+    mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
+  }
+
+  @Test
+  void the_metrics_are_closed_on_the_application_port() throws Exception {
+    mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+  }
 }

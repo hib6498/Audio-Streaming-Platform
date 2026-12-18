@@ -8,6 +8,7 @@ import pika.exceptions
 from botocore.exceptions import ClientError
 
 from config import WorkerConfig, build_s3_client, correlation_id, setup_logging
+from health import Heartbeat
 from ffmpeg_utils import transcode, strip_metadata
 from ffbprobe_utils import probe_audio, should_transcode
 
@@ -37,15 +38,21 @@ def validate_message(message: dict) -> tuple[str, str, str]:
     return str(track_id), str(s3_key), str(output_key)
 
 
-def process_message(ch, method, properties, body, *, config: WorkerConfig, s3):
+def process_message(ch, method, properties, body, *, config: WorkerConfig, s3, heartbeat=None):
     # The id of the request that caused this job travels in the message's properties; it goes into
     # every log line and back out on the answer.
     cid = getattr(properties, "correlation_id", None) if properties is not None else None
     token = correlation_id.set(cid or "-")
+    # A transcode can take minutes without the I/O loop running: say "busy", so a quiet heartbeat
+    # during a job is not taken for a dead worker (health.py).
+    if heartbeat is not None:
+        heartbeat.beat("busy")
     try:
         _process(ch, method, body, cid, config=config, s3=s3)
     finally:
         correlation_id.reset(token)
+        if heartbeat is not None:
+            heartbeat.beat("idle")
 
 
 def _process(ch, method, body, cid, *, config: WorkerConfig, s3):
@@ -211,6 +218,21 @@ def prepare_channel(channel, config: WorkerConfig):
     channel.basic_qos(prefetch_count=config.prefetch_count)
 
 
+HEARTBEAT_INTERVAL_SECONDS = 30
+
+
+def _keep_beating(connection, heartbeat: Heartbeat):
+    """Writes the heartbeat now and every 30 s while the connection is being served. The timer
+    runs inside the connection's I/O loop, so it stops when the loop stops: a worker that is stuck
+    (not busy: stuck) goes quiet and its health check fails."""
+
+    def tick():
+        heartbeat.beat("idle")
+        connection.call_later(HEARTBEAT_INTERVAL_SECONDS, tick)
+
+    tick()
+
+
 def _close_quietly(connection):
     try:
         if connection is not None and connection.is_open:
@@ -226,6 +248,7 @@ def main():
     s3 = build_s3_client(config)
 
     logger.info("Worker starting | queue=%s", config.input_queue)
+    heartbeat = Heartbeat(config.heartbeat_file)
 
     while True:
         connection = None
@@ -236,9 +259,10 @@ def main():
             channel.basic_consume(
                 queue=config.input_queue,
                 on_message_callback=lambda ch, method, props, body: process_message(
-                    ch, method, props, body, config=config, s3=s3
+                    ch, method, props, body, config=config, s3=s3, heartbeat=heartbeat
                 ),
             )
+            _keep_beating(connection, heartbeat)
 
             logger.info("Worker ready | queue=%s", config.input_queue)
             channel.start_consuming()

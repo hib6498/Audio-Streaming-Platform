@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -103,7 +104,8 @@ public class SecurityConfig {
 
   @Bean
   @Order(2)
-  public SecurityFilterChain userFilterChain(HttpSecurity http) throws Exception {
+  public SecurityFilterChain userFilterChain(HttpSecurity http, Environment environment)
+      throws Exception {
     return http.csrf(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
@@ -114,6 +116,12 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth ->
             auth.requestMatchers("/error")
                 .permitAll()
+                // operational endpoints (D-090): open on a management port of their own, only the
+                // health status on this one
+                .requestMatchers(ManagementAccess.open(environment))
+                .permitAll()
+                .requestMatchers(ManagementAccess.closed())
+                .denyAll()
                 // /users/me would also match the public /users/*, so it comes first
                 .requestMatchers("/users/me", "/users/me/**")
                 .authenticated()

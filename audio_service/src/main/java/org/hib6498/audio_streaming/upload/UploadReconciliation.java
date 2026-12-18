@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
 import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
@@ -49,6 +50,7 @@ public class UploadReconciliation {
   private final TranscodeJobPublisher jobs;
   private final Clock clock;
   private final TransactionTemplate transaction;
+  private final EncodingMetrics metrics;
   private final Duration encodingTimeout;
   private final int maxRedispatches;
   private final Duration abandonedAfter;
@@ -61,6 +63,7 @@ public class UploadReconciliation {
       TranscodeJobPublisher jobs,
       Clock clock,
       TransactionTemplate transaction,
+      EncodingMetrics metrics,
       @Value("${uploads.encoding-timeout-minutes:30}") long encodingTimeoutMinutes,
       @Value("${uploads.max-redispatches:3}") int maxRedispatches,
       @Value("${uploads.abandoned-after-hours:24}") long abandonedAfterHours,
@@ -71,6 +74,7 @@ public class UploadReconciliation {
     this.jobs = jobs;
     this.clock = clock;
     this.transaction = transaction;
+    this.metrics = metrics;
     this.encodingTimeout = Duration.ofMinutes(encodingTimeoutMinutes);
     this.maxRedispatches = maxRedispatches;
     this.abandonedAfter = Duration.ofHours(abandonedAfterHours);
@@ -84,12 +88,32 @@ public class UploadReconciliation {
    * do nothing there. (It joins the caller's transaction when there is one.)
    */
   public void settle(Long trackId) {
+    settle(trackId, null);
+  }
+
+  /**
+   * The same, and says how the encoding ended ({@link EncodingMetrics#SUCCEEDED} and the like), so
+   * the time it took is recorded. {@code null} records nothing: used when only the bookkeeping was
+   * missing and the time would mean nothing.
+   */
+  public void settle(Long trackId, String outcome) {
+    AtomicReference<Duration> took = new AtomicReference<>();
     transaction.executeWithoutResult(
         status ->
             sessions
                 .findByTrackId(trackId)
                 .filter(session -> session.getSettledAt() == null)
-                .ifPresent(session -> session.setSettledAt(now())));
+                .ifPresent(
+                    session -> {
+                      Timestamp now = now();
+                      session.setSettledAt(now);
+                      if (session.getCompletedAt() != null) {
+                        took.set(
+                            Duration.between(
+                                session.getCompletedAt().toInstant(), now.toInstant()));
+                      }
+                    }));
+    if (outcome != null && took.get() != null) metrics.encoded(took.get(), outcome);
   }
 
   // ---------------------------------------------------------------- encodings that never answered
@@ -153,7 +177,8 @@ public class UploadReconciliation {
     if (storage.stat(StorageKeys.streamObject(trackId)).isPresent()) {
       log.warn("Track {} was encoded but its answer never arrived: marking it ready", trackId);
       tracks.markReady(trackId, StorageKeys.streamKey(trackId));
-      settle(trackId);
+      settle(trackId, EncodingMetrics.RECOVERED);
+      metrics.reconciled(EncodingMetrics.RECOVERED);
       return true;
     }
     if (storage.stat(StorageKeys.uploadObject(trackId)).isPresent()
@@ -162,7 +187,8 @@ public class UploadReconciliation {
     }
     log.warn("Track {} has neither a result nor a source: marking it failed", trackId);
     tracks.markFailed(trackId, LOST_FILE_REASON);
-    settle(trackId);
+    settle(trackId, EncodingMetrics.LOST);
+    metrics.reconciled(EncodingMetrics.LOST);
     return true;
   }
 
@@ -186,6 +212,7 @@ public class UploadReconciliation {
               return true;
             });
     if (Boolean.TRUE.equals(sent)) {
+      metrics.reconciled(EncodingMetrics.RESENT);
       log.warn(
           "No answer for track {}: sent the transcode job again (attempt {})",
           overdue.trackId(),
@@ -227,7 +254,10 @@ public class UploadReconciliation {
               sessions.deleteByTrackId(trackId); // no draft to remove: the session is leftover
               return true;
             });
-    if (Boolean.TRUE.equals(discarded)) log.info("Removed an abandoned upload | session={}", sessionId);
+    if (Boolean.TRUE.equals(discarded)) {
+      metrics.reconciled(EncodingMetrics.ABANDONED);
+      log.info("Removed an abandoned upload | session={}", sessionId);
+    }
     return Boolean.TRUE.equals(discarded);
   }
 

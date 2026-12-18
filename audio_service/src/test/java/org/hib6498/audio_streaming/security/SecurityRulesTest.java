@@ -141,6 +141,19 @@ class SecurityRulesTest {
     mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string("anonymous"));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
+  void the_health_status_is_open_on_the_application_port(String path) throws Exception {
+    mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string("anonymous"));
+  }
+
+  @Test
+  void a_valid_user_token_is_no_key_to_the_metrics() throws Exception {
+    mvc.perform(get("/actuator/prometheus").header("Authorization", "Bearer good"))
+        .andExpect(status().isForbidden());
+    assertThat(ProbeController.CALLS).hasValue(0);
+  }
+
   // ---------- everything else is denied ----------
 
   @ParameterizedTest
@@ -161,7 +174,9 @@ class SecurityRulesTest {
     "GET,/something-added-later",
     "GET,/track/all",
     "GET,/user/all",
-    "GET,/playlist/all"
+    "GET,/playlist/all",
+    "GET,/actuator/prometheus",
+    "GET,/actuator/env"
   })
   void everything_not_on_the_public_list_needs_a_token(String method, String path)
       throws Exception {

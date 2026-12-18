@@ -45,6 +45,7 @@ class UploadReconciliationTest {
   @Mock TrackLifecycle tracks;
   @Mock ObjectStorage storage;
   @Mock TranscodeJobPublisher jobs;
+  @Mock EncodingMetrics metrics;
 
   final NoTransactions tx = new NoTransactions();
   UploadReconciliation reconciliation;
@@ -59,6 +60,7 @@ class UploadReconciliationTest {
             jobs,
             Clock.fixed(NOW, ZoneOffset.UTC),
             tx.template(),
+            metrics,
             30,
             3,
             24,
@@ -359,5 +361,61 @@ class UploadReconciliationTest {
     assertThat(reconciliation.discardAbandonedUploads()).isZero();
 
     verifyNoInteractions(tracks);
+  }
+
+  // ---------------------------------------------------------------- metrics (D-091)
+
+  @Test
+  void an_answer_that_was_lost_is_counted_and_its_time_recorded() {
+    StorageStatusEntity session = overdue(0);
+    when(storage.stat(StorageKeys.streamObject(TRACK))).thenReturn(Optional.of(SOME_FILE));
+    when(sessions.findByTrackId(TRACK)).thenReturn(Optional.of(session));
+
+    reconciliation.sweepStuckEncodings();
+
+    verify(metrics).encoded(Duration.ofHours(1), EncodingMetrics.RECOVERED);
+    verify(metrics).reconciled(EncodingMetrics.RECOVERED);
+  }
+
+  @Test
+  void a_job_sent_again_is_counted() {
+    overdue(0);
+    when(storage.stat(StorageKeys.streamObject(TRACK))).thenReturn(Optional.empty());
+    when(storage.stat(StorageKeys.uploadObject(TRACK))).thenReturn(Optional.of(SOME_FILE));
+    when(sessions.findByIdForUpdate(SESSION)).thenReturn(Optional.of(completed(0)));
+
+    reconciliation.sweepStuckEncodings();
+
+    verify(metrics).reconciled(EncodingMetrics.RESENT);
+  }
+
+  @Test
+  void settling_with_an_outcome_records_how_long_the_encoding_took() {
+    StorageStatusEntity session = completed(0);
+    when(sessions.findByTrackId(TRACK)).thenReturn(Optional.of(session));
+
+    reconciliation.settle(TRACK, EncodingMetrics.SUCCEEDED);
+
+    verify(metrics).encoded(Duration.ofHours(1), EncodingMetrics.SUCCEEDED);
+  }
+
+  @Test
+  void settling_twice_records_only_the_first_time() {
+    StorageStatusEntity session = completed(0);
+    when(sessions.findByTrackId(TRACK)).thenReturn(Optional.of(session));
+
+    reconciliation.settle(TRACK, EncodingMetrics.SUCCEEDED);
+    reconciliation.settle(TRACK, EncodingMetrics.SUCCEEDED);
+
+    verify(metrics, org.mockito.Mockito.times(1)).encoded(any(), any());
+  }
+
+  @Test
+  void settling_without_an_outcome_records_nothing() {
+    when(sessions.findByTrackId(TRACK)).thenReturn(Optional.of(completed(0)));
+
+    reconciliation.settle(TRACK);
+
+    verifyNoInteractions(metrics);
   }
 }

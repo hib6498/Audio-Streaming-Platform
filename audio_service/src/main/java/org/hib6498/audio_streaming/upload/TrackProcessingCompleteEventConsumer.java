@@ -66,11 +66,11 @@ public class TrackProcessingCompleteEventConsumer {
           throw reject("SUCCESS result without s3Key for track " + message.trackId());
         }
         tracks.markReady(message.trackId(), message.s3Key());
-        reconciliation.settle(message.trackId());
+        reconciliation.settle(message.trackId(), EncodingMetrics.SUCCEEDED);
       } else if (FAILED.equals(message.status())) {
         log.error("Transcode failed | trackId={} | error={}", message.trackId(), message.error());
         tracks.markFailed(message.trackId(), message.error());
-        reconciliation.settle(message.trackId());
+        reconciliation.settle(message.trackId(), EncodingMetrics.FAILED);
       } else {
         throw reject("Unknown status '" + message.status() + "' for track " + message.trackId());
       }

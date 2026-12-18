@@ -23,4 +23,17 @@ interface OutboxRepository extends JpaRepository<OutboxMessageEntity, Long> {
   @Modifying
   @Query("DELETE FROM OutboxMessageEntity m WHERE m.publishedAt IS NOT NULL AND m.publishedAt < :before")
   int deletePublishedBefore(@Param("before") Timestamp before);
+
+  /** For the metrics: messages written and not yet confirmed by the broker. */
+  @Query("SELECT count(m) FROM OutboxMessageEntity m WHERE m.publishedAt IS NULL")
+  long countPending();
+
+  /** For the metrics: pending messages whose last send failed (the broker or the network is ill). */
+  @Query(
+      "SELECT count(m) FROM OutboxMessageEntity m WHERE m.publishedAt IS NULL AND m.lastError IS NOT NULL")
+  long countFailing();
+
+  /** For the metrics: when the oldest pending message was written, or null if none waits. */
+  @Query("SELECT min(m.createdAt) FROM OutboxMessageEntity m WHERE m.publishedAt IS NULL")
+  Timestamp oldestPendingCreatedAt();
 }
