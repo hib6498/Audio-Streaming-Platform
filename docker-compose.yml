@@ -5,7 +5,6 @@ services:
     build:
       context: "./config"
     environment:
-      STORAGE_LOCATION: "/app/images"
       ENCRYPT_KEY: ${ENCRYPT_KEY:?Set ENCRYPT_KEY in .env}
     volumes:
       - "${CONFIG_REPO_PATH}:/config-repo"
@@ -42,12 +41,14 @@ services:
     build:
       context: "./transcoding"
     env_file:
-      - "./transcoding/.env"
+      - path: "./transcoding/.env"
+        required: false
     depends_on:
       rabbit-mq:
-        condition: "service_started"
+        condition: "service_healthy"
       garage:
-        condition: "service_started"
+        condition: "service_healthy"
+    restart: unless-stopped
 
   garage:
     image: "dxflrs/garage:v2.3.0"
@@ -55,9 +56,6 @@ services:
     command: /garage server --single-node --default-bucket
     ports:
       - "3900:3900"
-      - "3901:3901"
-      - "3902:3902"
-      - "3903:3903"
     volumes:
       - garage-meta:/data/meta
       - garage-data:/data/data
@@ -65,17 +63,32 @@ services:
     environment:
       GARAGE_DEFAULT_ACCESS_KEY: "${GARAGE_DEFAULT_ACCESS_KEY}"
       GARAGE_DEFAULT_SECRET_KEY: "${GARAGE_DEFAULT_SECRET_KEY}"
-      GARAGE_DEFAULT_BUCKET: "my-bucket"
+      GARAGE_DEFAULT_BUCKET: "music-store"
+    # the image has no shell: ask the daemon itself
+    healthcheck:
+      test: [ "CMD", "/garage", "status" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     restart: unless-stopped
 
   rabbit-mq:
     container_name: "rabbitmq"
-    image: "rabbitmq:4-management"
+    # pinned to the minor series the tests use; the unpinned tag moved under us before
+    image: "rabbitmq:4.1-management"
     ports:
       - "5672:5672"
       - "15672:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
 
   postgres:
     container_name: "postgres"
@@ -87,6 +100,12 @@ services:
     environment:
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-guest}"
       POSTGRES_USER: "${POSTGRES_USER:-guest}"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-guest}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
 volumes:
   garage-meta:

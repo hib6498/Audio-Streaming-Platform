@@ -1,5 +1,4 @@
 build
 .gradle
-.idea
-out
-src/*/application.properties
+application.properties
+*.env

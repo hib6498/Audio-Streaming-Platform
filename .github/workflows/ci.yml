@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: ${{ matrix.service }} tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [audio_service, auth_service]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      # Docker is on the runner: the tests start PostgreSQL, RabbitMQ and Garage with Testcontainers
+      - run: ./gradlew :${{ matrix.service }}:test --no-daemon
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.service }}
+          path: ${{ matrix.service }}/build/reports/tests
+
+  worker:
+    name: transcoder tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - working-directory: transcoding
+        run: |
+          uv sync --locked
+          uv run python -m unittest discover -s tests -v
+
+  compose:
+    name: compose file and images
+    runs-on: ubuntu-latest
+    env:
+      # values only for parsing and building: nothing here runs
+      ENCRYPT_KEY: ci
+      CONFIG_REPO_PATH: .
+      GARAGE_DEFAULT_ACCESS_KEY: GKci
+      GARAGE_DEFAULT_SECRET_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose build config-server transcoder

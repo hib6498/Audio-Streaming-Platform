@@ -57,7 +57,7 @@ public abstract class AbstractIntegrationTest {
   protected static final ObjectMapper JSON = new ObjectMapper();
 
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.4-bookworm");
-  static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
+  static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.1-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static final TestKeys KEYS = TestKeys.generate();
   static final FakeAuthService AUTH = new FakeAuthService();

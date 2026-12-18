@@ -47,7 +47,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class RabbitDeadLetterTopologyTest {
 
-  @Container static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:4-management");
+  @Container static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:4.1-management");
 
   private static final List<String> PIPELINE_QUEUES =
       List.of(USER_QUEUE, TRACK_EVENTS_QUEUE, TRACK_COMPLETE_QUEUE);
