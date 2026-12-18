@@ -1,14 +1,15 @@
 import { audioApi } from "@/api/client";
+import { ensurePage } from "@/api/page";
 import type { Page, Playlist, Track } from "@/api/types";
 
 const MAX_PAGE_SIZE = 100;
 
 /** `GET /playlists` */
 const getPlaylists = async (page = 0, size = 20): Promise<Page<Playlist>> => {
-  const { data } = await audioApi.get<Page<Playlist>>("/playlists", {
+  const { data } = await audioApi.get<unknown>("/playlists", {
     params: { page, size },
   });
-  return data;
+  return ensurePage<Playlist>(data);
 };
 
 /** `GET /playlists/{id}`: metadata only. */
@@ -23,11 +24,11 @@ const getPlaylistTracks = async (
   page = 0,
   size = 20,
 ): Promise<Page<Track>> => {
-  const { data } = await audioApi.get<Page<Track>>(
+  const { data } = await audioApi.get<unknown>(
     `/playlists/${playlistId}/tracks`,
     { params: { page, size } },
   );
-  return data;
+  return ensurePage<Track>(data);
 };
 
 /** `GET /users/{id}/playlists` */
@@ -36,11 +37,11 @@ const getPlaylistsForUser = async (
   page = 0,
   size = 20,
 ): Promise<Page<Playlist>> => {
-  const { data } = await audioApi.get<Page<Playlist>>(
+  const { data } = await audioApi.get<unknown>(
     `/users/${userId}/playlists`,
     { params: { page, size } },
   );
-  return data;
+  return ensurePage<Playlist>(data);
 };
 
 /** Every playlist of a user (all pages), for the "Add to playlist" picker. */

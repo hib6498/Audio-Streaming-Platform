@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { ApiProblem, FieldError } from "./types";
+import { UnexpectedResponseError } from "./page";
 
 export interface Problem {
   /** HTTP status, or `null` when there was no response (network down, CORS). */
@@ -37,6 +38,14 @@ export const getProblem = (error: unknown): Problem => {
     }
     return { status, code: UNKNOWN_ERROR, detail: "", errors: [] };
   }
+  if (error instanceof UnexpectedResponseError) {
+    return {
+      status: null,
+      code: "UNEXPECTED_RESPONSE",
+      detail: error.message,
+      errors: [],
+    };
+  }
   return {
     status: null,
     code: UNKNOWN_ERROR,
@@ -59,6 +68,11 @@ const MESSAGES: Record<string, string> = {
   PLAYLIST_NOT_FOUND: "That playlist could not be found.",
   UPLOAD_NOT_FOUND: "That upload could not be found.",
   USER_NOT_FOUND: "That user could not be found.",
+  NOT_FOUND: "That could not be found.",
+  METHOD_NOT_ALLOWED: "That action is not available.",
+  INVALID_TRACK_STATE: "That track is not in a state that allows this.",
+  AUTH_UNAVAILABLE: "The user service is unavailable right now. Please try again.",
+  UNEXPECTED_RESPONSE: "The server sent something unexpected. Check that the API URLs are correct.",
   TRACK_NOT_READY: "That track is not ready yet.",
   UPLOAD_EXPIRED: "The upload window has passed. Start a new upload.",
   UPLOAD_OBJECT_MISSING:

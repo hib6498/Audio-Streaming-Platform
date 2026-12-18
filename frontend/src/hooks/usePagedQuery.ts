@@ -19,7 +19,7 @@ const usePagedQuery = <T>(
     enabled,
   });
 
-  const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = query.data?.pages.flatMap((p) => p.items ?? []) ?? [];
   return { ...query, items };
 };
 

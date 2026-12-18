@@ -10,6 +10,7 @@ import {
   refreshAccessToken,
 } from "./session";
 import { getProblem } from "./errors";
+import { BASE_URL_HINT, UnexpectedResponseError } from "./page";
 
 interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
@@ -37,7 +38,19 @@ export const createApiClient = (
   });
 
   instance.interceptors.response.use(
-    (response) => response,
+    (response) => {
+      const type = String(response.headers?.["content-type"] ?? "");
+      if (type.includes("text/html")) {
+        // Typically the Vite dev server answering because the base URL is wrong.
+        return Promise.reject(
+          new UnexpectedResponseError(
+            `got HTML from ${response.config.baseURL ?? ""}${response.config.url ?? ""}`,
+            BASE_URL_HINT,
+          ),
+        );
+      }
+      return response;
+    },
     async (error: AxiosError) => {
       const original = error.config as RetryableConfig | undefined;
       const { status, code } = getProblem(error);

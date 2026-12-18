@@ -1,5 +1,6 @@
 import axios from "axios";
 import { audioApi } from "@/api/client";
+import { ensurePage } from "@/api/page";
 import type {
   CompleteUploadResponse,
   Page,
@@ -11,10 +12,10 @@ import type {
 
 /** `GET /tracks`: READY tracks, newest first. */
 const getTracks = async (page = 0, size = 20): Promise<Page<Track>> => {
-  const { data } = await audioApi.get<Page<Track>>("/tracks", {
+  const { data } = await audioApi.get<unknown>("/tracks", {
     params: { page, size },
   });
-  return data;
+  return ensurePage<Track>(data);
 };
 
 /** `GET /tracks/{id}`: public for READY, owner only otherwise. */
@@ -29,10 +30,10 @@ const getTracksForUser = async (
   page = 0,
   size = 20,
 ): Promise<Page<Track>> => {
-  const { data } = await audioApi.get<Page<Track>>(`/users/${userId}/tracks`, {
+  const { data } = await audioApi.get<unknown>(`/users/${userId}/tracks`, {
     params: { page, size },
   });
-  return data;
+  return ensurePage<Track>(data);
 };
 
 /** `GET /me/tracks`: the caller's own tracks in every status. */
@@ -41,10 +42,10 @@ const getMyTracks = async (
   page = 0,
   size = 20,
 ): Promise<Page<Track>> => {
-  const { data } = await audioApi.get<Page<Track>>("/me/tracks", {
+  const { data } = await audioApi.get<unknown>("/me/tracks", {
     params: { page, size, ...(status ? { status } : {}) },
   });
-  return data;
+  return ensurePage<Track>(data);
 };
 
 /** `GET /tracks/{id}/stream-url`: a bearer link valid for about 20 minutes. */
