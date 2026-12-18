@@ -2,7 +2,6 @@ package org.hib6498.audio_streaming.upload;
 
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -23,9 +22,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class UploadService {
-  /** How long the client has to send the file. */
-  static final Duration UPLOAD_VALIDITY = Duration.ofMinutes(20);
-
   private final TrackLifecycle tracks;
   private final ObjectStorage objectStorage;
   private final StorageStatusRepository storageStatusRepository;
@@ -73,7 +69,7 @@ public class UploadService {
     StorageKey key = StorageKeys.uploadObject(trackId);
     UploadTicket ticket =
         objectStorage.createUploadTicket(
-            key, request.contentType(), request.sizeBytes(), UPLOAD_VALIDITY);
+            key, request.contentType(), request.sizeBytes(), limits.uploadValidity());
     UploadSession session =
         UploadSession.start(
             trackId, key.path(), request.contentType(), request.sizeBytes(), ticket.expiresAt());

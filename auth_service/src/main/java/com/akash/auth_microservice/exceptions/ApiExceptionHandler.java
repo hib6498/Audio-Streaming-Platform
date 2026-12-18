@@ -45,7 +45,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     if (ex instanceof ValidationFailedException validation) {
       return problem(ex, code, detail, request, Map.of("errors", validation.getErrors()));
     }
-    return problem(ex, code, detail, request);
+    ResponseEntity<Object> response = problem(ex, code, detail, request);
+    if (ex instanceof TooManyRequestsException tooMany) {
+      HttpHeaders headers = new HttpHeaders();
+      headers.putAll(response.getHeaders());
+      headers.set(HttpHeaders.RETRY_AFTER, Long.toString(tooMany.getRetryAfter().toSeconds()));
+      return new ResponseEntity<>(response.getBody(), headers, response.getStatusCode());
+    }
+    return response;
   }
 
   @ExceptionHandler(StorageException.class)

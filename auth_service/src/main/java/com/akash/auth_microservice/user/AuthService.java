@@ -6,11 +6,12 @@ import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.outbox.OutboxWriter;
 import com.akash.auth_microservice.rabbitmq.RabbitMQConfig;
-import com.akash.auth_microservice.refreshToken.RefreshTokenService;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
-import com.akash.auth_microservice.utils.JWTUtils;
+import com.akash.auth_microservice.refreshToken.RefreshTokenService;
+import com.akash.auth_microservice.utils.AuthMetrics;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
+import com.akash.auth_microservice.utils.JWTUtils;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,7 @@ public class AuthService {
   private final JWTUtils jwtUtils;
   private final RefreshTokenService refreshTokenService;
   private final OutboxWriter outbox;
+  private final AuthMetrics metrics;
 
   public AuthService(
       UserRepository userRepository,
@@ -54,7 +57,8 @@ public class AuthService {
       @Qualifier("userAuthManager") AuthenticationManager authenticationManager,
       JWTUtils jwtUtils,
       RefreshTokenService refreshTokenService,
-      OutboxWriter outbox) {
+      OutboxWriter outbox,
+      AuthMetrics metrics) {
     this.userRepository = userRepository;
     this.profileRepository = profileRepository;
     this.passwordEncoder = passwordEncoder;
@@ -62,6 +66,7 @@ public class AuthService {
     this.jwtUtils = jwtUtils;
     this.refreshTokenService = refreshTokenService;
     this.outbox = outbox;
+    this.metrics = metrics;
   }
 
   /**
@@ -113,16 +118,30 @@ public class AuthService {
       issues.add(new FieldIssue("password", "is required"));
     if (!issues.isEmpty()) throw new ValidationFailedException(issues);
 
-    Authentication auth =
-        authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(username.strip(), password));
+    Authentication auth;
+    try {
+      auth =
+          authenticationManager.authenticate(
+              new UsernamePasswordAuthenticationToken(username.strip(), password));
+    } catch (AuthenticationException e) {
+      metrics.userLogin(false);
+      throw e;
+    }
+    metrics.userLogin(true);
     AccountDetails account = (AccountDetails) auth.getPrincipal();
     return sessionFor(account.userId(), refreshTokenService.issue(account.userId()));
   }
 
   /** Uses the refresh token up and starts the next session. */
   public Session refresh(String refreshToken) {
-    Rotation rotation = refreshTokenService.rotate(refreshToken);
+    Rotation rotation;
+    try {
+      rotation = refreshTokenService.rotate(refreshToken);
+    } catch (ApiException e) {
+      metrics.refresh(false);
+      throw e;
+    }
+    metrics.refresh(true);
     return sessionFor(rotation.userId(), rotation.token());
   }
 

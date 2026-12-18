@@ -1,5 +1,7 @@
 package com.akash.auth_microservice.audio_client;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import com.akash.auth_microservice.exceptions.TooManyRequestsException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -58,7 +60,7 @@ class InternalControllerTest {
 
   @Test
   void a_service_logs_in_and_gets_a_token_with_its_expiry() throws Exception {
-    when(serviceAuthService.login("audio", "secret"))
+    when(serviceAuthService.login("audio", "secret", "127.0.0.1"))
         .thenReturn(new AccessToken("service-jwt", Instant.parse("2026-12-01T10:15:00Z")));
 
     mvc.perform(
@@ -72,7 +74,8 @@ class InternalControllerTest {
 
   @Test
   void wrong_service_credentials_are_401() throws Exception {
-    when(serviceAuthService.login(any(), any())).thenThrow(new BadCredentialsException("no"));
+    when(serviceAuthService.login(any(), any(), any()))
+        .thenThrow(new BadCredentialsException("no"));
 
     mvc.perform(
             post("/internal/service/login")
@@ -173,5 +176,19 @@ class InternalControllerTest {
           .andExpect(jsonPath("$.errors[0].field").value("limit"));
     }
     verifyNoInteractions(userService);
+  }
+
+  @Test
+  void a_service_that_has_failed_too_often_gets_429_and_a_retry_time() throws Exception {
+    when(serviceAuthService.login(any(), any(), any()))
+        .thenThrow(new TooManyRequestsException("slow down", java.time.Duration.ofSeconds(90)));
+
+    mvc.perform(
+            post("/internal/service/login")
+                .contentType("application/json")
+                .content("{\"id\":\"audio\",\"secret\":\"x\"}"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "90"))
+        .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
   }
 }

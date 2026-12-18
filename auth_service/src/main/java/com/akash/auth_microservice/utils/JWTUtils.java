@@ -7,7 +7,6 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.interfaces.RSAPrivateKey;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,7 +28,8 @@ public class JWTUtils {
   public record AccessToken(String token, Instant expiresAt) {}
 
   private final RSAPrivateKey privateKey;
-  private final RSAPublicKey publicKey;
+  private final String keyId;
+  private final TokenKeys keys;
   private final Clock clock;
   private final Duration accessTokenLifetime;
 
@@ -38,7 +38,8 @@ public class JWTUtils {
       Clock clock,
       @Value("${ACCESS_TOKEN_EXPIRATION}") int accessTokenExpirationInMinutes) {
     this.privateKey = keyPairs.privateKey();
-    this.publicKey = keyPairs.publicKey();
+    this.keyId = TokenKeys.idOf(keyPairs.publicKey());
+    this.keys = new TokenKeys(keyPairs.publicKey(), keyPairs.additionalPublicKeys());
     this.clock = clock;
     this.accessTokenLifetime = Duration.ofMinutes(accessTokenExpirationInMinutes);
   }
@@ -56,6 +57,7 @@ public class JWTUtils {
     Instant expiresAt = issuedAt.plus(accessTokenLifetime);
     String token =
         JWT.create()
+            .withKeyId(keyId)
             .withSubject(subject)
             .withClaim("id", id)
             .withIssuedAt(Date.from(issuedAt))
@@ -68,9 +70,14 @@ public class JWTUtils {
   /** The id inside a token of the given subject; throws if it is not valid. */
   public String validateTokenAndRetrieveId(String token, String subject)
       throws JWTVerificationException {
+    // decoded first, only to read which key signed it; the signature is checked next
+    DecodedJWT decoded = JWT.decode(token);
     JWTVerifier verifier =
-        JWT.require(Algorithm.RSA256(publicKey)).withSubject(subject).withIssuer(ISSUER).build();
-    DecodedJWT jwt = verifier.verify(token);
+        JWT.require(Algorithm.RSA256(keys.forToken(decoded)))
+            .withSubject(subject)
+            .withIssuer(ISSUER)
+            .build();
+    DecodedJWT jwt = verifier.verify(decoded);
     return jwt.getClaim("id").asString();
   }
 

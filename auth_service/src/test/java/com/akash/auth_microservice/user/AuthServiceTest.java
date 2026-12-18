@@ -1,5 +1,7 @@
 package com.akash.auth_microservice.user;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.akash.auth_microservice.utils.AuthMetrics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +52,7 @@ class AuthServiceTest {
   @Mock RefreshTokenService refreshTokenService;
   @Mock OutboxWriter outbox;
 
+  SimpleMeterRegistry meters = new SimpleMeterRegistry();
   AuthService service;
 
   @BeforeEach
@@ -62,7 +65,8 @@ class AuthServiceTest {
             authenticationManager,
             jwtUtils,
             refreshTokenService,
-            outbox);
+            outbox,
+            new AuthMetrics(meters));
   }
 
   private void saveAssignsId() {
@@ -285,5 +289,58 @@ class AuthServiceTest {
 
     verify(refreshTokenService).revoke("t");
     verify(refreshTokenService).revoke(null);
+  }
+
+  // ---------------------------------------------------------------- metrics
+
+  private double count(String name, String... tags) {
+    return meters.get(name).tags(tags).counter().count();
+  }
+
+  @Test
+  void a_successful_login_is_counted() {
+    AccountDetails account = new AccountDetails(7L, "ada", "hashed");
+    when(authenticationManager.authenticate(any()))
+        .thenReturn(new UsernamePasswordAuthenticationToken(account, null, List.of()));
+    when(jwtUtils.generateAccessToken(7L)).thenReturn(new AccessToken("a", NOW.plusSeconds(60)));
+    when(refreshTokenService.issue(7L)).thenReturn(new IssuedRefreshToken("r", NOW.plusSeconds(600)));
+
+    service.login("ada", "correct horse");
+
+    assertThat(count("auth.logins", "kind", "user", "outcome", "success")).isEqualTo(1);
+  }
+
+  @Test
+  void a_failed_login_is_counted() {
+    when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("no"));
+
+    assertThatThrownBy(() -> service.login("ada", "wrong"))
+        .isInstanceOf(BadCredentialsException.class);
+
+    assertThat(count("auth.logins", "kind", "user", "outcome", "failure")).isEqualTo(1);
+  }
+
+  @Test
+  void a_login_that_is_not_valid_is_not_counted_as_a_failed_login() {
+    assertThatThrownBy(() -> service.login(" ", "")).isInstanceOf(ValidationFailedException.class);
+
+    assertThat(meters.find("auth.logins").counters()).isEmpty();
+  }
+
+  @Test
+  void refreshes_are_counted_by_outcome() {
+    when(refreshTokenService.rotate("good"))
+        .thenReturn(new Rotation(7L, new IssuedRefreshToken("next", NOW.plusSeconds(600))));
+    when(refreshTokenService.rotate("bad"))
+        .thenThrow(
+            new ApiException(
+                ErrorCode.REFRESH_TOKEN_INVALID, ErrorCode.REFRESH_TOKEN_INVALID.defaultDetail()));
+    when(jwtUtils.generateAccessToken(7L)).thenReturn(new AccessToken("a", NOW.plusSeconds(60)));
+
+    service.refresh("good");
+    assertThatThrownBy(() -> service.refresh("bad")).isInstanceOf(ApiException.class);
+
+    assertThat(count("auth.refreshes", "outcome", "success")).isEqualTo(1);
+    assertThat(count("auth.refreshes", "outcome", "failure")).isEqualTo(1);
   }
 }

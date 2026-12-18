@@ -8,24 +8,28 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
-import java.security.interfaces.RSAPublicKey;
 import java.security.spec.InvalidKeySpecException;
 import org.springframework.stereotype.Component;
 
 @Component
 public class JWTUtils {
-  private final RSAPublicKey publicKey;
+  private final TokenKeys keys;
 
   public JWTUtils(AuthRSAPublicKey authRSAPublicKey)
       throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
-    publicKey = authRSAPublicKey.publicKey();
+    keys = new TokenKeys(authRSAPublicKey.publicKey(), authRSAPublicKey.additionalPublicKeys());
   }
 
   public AuthenticatedUser validateTokenAndRetrieveUser(String token)
       throws JWTVerificationException {
+    // decoded first, only to read which key signed it; the signature is checked next
+    DecodedJWT decoded = JWT.decode(token);
     JWTVerifier verifier =
-        JWT.require(Algorithm.RSA256(publicKey)).withSubject("User").withIssuer("a-ms").build();
-    DecodedJWT jwt = verifier.verify(token);
+        JWT.require(Algorithm.RSA256(keys.forToken(decoded)))
+            .withSubject("User")
+            .withIssuer("a-ms")
+            .build();
+    DecodedJWT jwt = verifier.verify(decoded);
 
     long userId;
     try {

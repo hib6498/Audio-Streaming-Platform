@@ -2,7 +2,9 @@ import json
 import logging
 import os
 import tempfile
+import threading
 import time
+from dataclasses import dataclass
 import pika
 import pika.exceptions
 from botocore.exceptions import ClientError
@@ -38,31 +40,86 @@ def validate_message(message: dict) -> tuple[str, str, str]:
     return str(track_id), str(s3_key), str(output_key)
 
 
+@dataclass
+class Outcome:
+    """What to do with a job once the work is done: throw it away (it can never be valid), or send
+    the answer and then acknowledge it (done) or reject it (failed)."""
+
+    discard: bool = False
+    result: dict | None = None
+    failed: bool = False
+
+
 def process_message(ch, method, properties, body, *, config: WorkerConfig, s3, heartbeat=None):
-    # The id of the request that caused this job travels in the message's properties; it goes into
-    # every log line and back out on the answer.
-    cid = getattr(properties, "correlation_id", None) if properties is not None else None
+    """The whole job on the calling thread: work, then answer. Used where the caller is happy to
+    block (tests, scripts). The worker itself uses consume_in_background."""
+    cid = _correlation_id_of(properties)
     token = correlation_id.set(cid or "-")
-    # A transcode can take minutes without the I/O loop running: say "busy", so a quiet heartbeat
-    # during a job is not taken for a dead worker (health.py).
     if heartbeat is not None:
         heartbeat.beat("busy")
     try:
-        _process(ch, method, body, cid, config=config, s3=s3)
+        _finish(ch, method, _work(body, config=config, s3=s3), cid, config)
     finally:
         correlation_id.reset(token)
         if heartbeat is not None:
             heartbeat.beat("idle")
 
 
-def _process(ch, method, body, cid, *, config: WorkerConfig, s3):
+def consume_in_background(
+    connection, ch, method, properties, body, *, config: WorkerConfig, s3, heartbeat=None
+):
+    """Does the work on a thread of its own, so the connection thread keeps answering the broker's
+    heartbeats however long the transcode takes. The answer and the acknowledgement go back to the
+    connection thread (a channel may only be used from the thread that owns the connection), where
+    a failure to publish ends the connection exactly as it does in process_message: the job is
+    then delivered again. Returns the thread."""
+    cid = _correlation_id_of(properties)
+    if heartbeat is not None:
+        heartbeat.beat("busy")
+
+    def finish_on_connection_thread(outcome):
+        token = correlation_id.set(cid or "-")
+        try:
+            _finish(ch, method, outcome, cid, config)
+        finally:
+            correlation_id.reset(token)
+            if heartbeat is not None:
+                heartbeat.beat("idle")
+
+    def run():
+        token = correlation_id.set(cid or "-")
+        try:
+            outcome = _work(body, config=config, s3=s3)
+        except BaseException:  # _work answers every error itself: this is a bug, not a bad job
+            logger.error("The job crashed the worker thread", exc_info=True)
+            outcome = Outcome(failed=True, result=None, discard=True)
+        finally:
+            correlation_id.reset(token)
+        try:
+            connection.add_callback_threadsafe(lambda: finish_on_connection_thread(outcome))
+        except Exception as e:
+            # the connection is gone: the broker delivers the job again, and the work is safe to repeat
+            logger.warning("Connection lost before the job could be answered | error=%s", e)
+
+    thread = threading.Thread(target=run, name="transcode", daemon=True)
+    thread.start()
+    return thread
+
+
+def _correlation_id_of(properties):
+    # The id of the request that caused this job travels in the message's properties; it goes into
+    # every log line and back out on the answer.
+    return getattr(properties, "correlation_id", None) if properties is not None else None
+
+
+def _work(body, *, config: WorkerConfig, s3) -> Outcome:
+    """Everything except talking to the broker."""
     try:
         message = json.loads(body)
     except json.JSONDecodeError as e:
-        # malformed message — reject(not nack) without requeue, will never be valid
+        # malformed message: will never be valid
         logger.error("Malformed message, discarding | error=%s | body=%s", e, body)
-        ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
-        return
+        return Outcome(discard=True)
 
     try:
         track_id, s3_key, output_key = validate_message(message)
@@ -70,15 +127,11 @@ def _process(ch, method, body, cid, *, config: WorkerConfig, s3):
         answer_id = message["trackId"]
     except ValueError as e:
         logger.error("Invalid message, discarding | error=%s", e)
-        ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
-        return
+        return Outcome(discard=True)
 
     logger.info("Received transcode job | trackId=%s | s3Key=%s", track_id, s3_key)
     start = time.monotonic()
 
-    # What is answered: decided inside the try, sent after it. A failure to *send* the answer must
-    # never turn into a FAILED answer for a job that worked (see below).
-    failed = False
     try:
         if _output_exists(s3, config.bucket, output_key):
             # A redelivered job (the worker died after storing the result but before the answer
@@ -93,14 +146,15 @@ def _process(ch, method, body, cid, *, config: WorkerConfig, s3):
                 track_id,
                 time.monotonic() - start,
             )
-        result = {
-            "schemaVersion": SCHEMA_VERSION,
-            "trackId": answer_id,
-            "s3Key": output_key,
-            "status": "SUCCESS",
-        }
+        return Outcome(
+            result={
+                "schemaVersion": SCHEMA_VERSION,
+                "trackId": answer_id,
+                "s3Key": output_key,
+                "status": "SUCCESS",
+            }
+        )
     except Exception as e:
-        failed = True
         logger.error(
             "Transcode failed | trackId=%s | duration=%.2fs | error=%s",
             track_id,
@@ -108,20 +162,29 @@ def _process(ch, method, body, cid, *, config: WorkerConfig, s3):
             e,
             exc_info=True,
         )
-        result = {
-            "schemaVersion": SCHEMA_VERSION,
-            "trackId": answer_id,
-            "status": "FAILED",
-            "error": str(e),
-        }
+        return Outcome(
+            failed=True,
+            result={
+                "schemaVersion": SCHEMA_VERSION,
+                "trackId": answer_id,
+                "status": "FAILED",
+                "error": str(e),
+            },
+        )
 
-    # Not caught here: if the broker does not confirm the answer, the exception ends this
-    # connection, the job is never acknowledged, and the broker delivers it again. The job is safe
-    # to run again (above), so the answer is sent at least once.
-    _publish_result(ch, config.output_queue, result, cid)
 
-    if failed:
-        # reject(not nack) without requeue: broken files won't recover on retry; they go to the
+def _finish(ch, method, outcome: Outcome, cid, config: WorkerConfig):
+    """Answers and acknowledges. Not caught here: if the broker does not confirm the answer, the
+    exception ends this connection, the job is never acknowledged, and the broker delivers it
+    again. The job is safe to run again, so the answer is sent at least once."""
+    if outcome.discard:
+        ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
+        return
+
+    _publish_result(ch, config.output_queue, outcome.result, cid)
+
+    if outcome.failed:
+        # reject (not nack) without requeue: broken files won't recover on retry; they go to the
         # dead letter queue for manual inspection
         ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
     else:
@@ -223,11 +286,11 @@ HEARTBEAT_INTERVAL_SECONDS = 30
 
 def _keep_beating(connection, heartbeat: Heartbeat):
     """Writes the heartbeat now and every 30 s while the connection is being served. The timer
-    runs inside the connection's I/O loop, so it stops when the loop stops: a worker that is stuck
-    (not busy: stuck) goes quiet and its health check fails."""
+    runs inside the connection's I/O loop, so it stops when the loop stops: a worker whose
+    connection thread is stuck goes quiet and its health check fails, busy or not."""
 
     def tick():
-        heartbeat.beat("idle")
+        heartbeat.beat()
         connection.call_later(HEARTBEAT_INTERVAL_SECONDS, tick)
 
     tick()
@@ -258,8 +321,8 @@ def main():
             prepare_channel(channel, config)
             channel.basic_consume(
                 queue=config.input_queue,
-                on_message_callback=lambda ch, method, props, body: process_message(
-                    ch, method, props, body, config=config, s3=s3, heartbeat=heartbeat
+                on_message_callback=lambda ch, method, props, body: consume_in_background(
+                    connection, ch, method, props, body, config=config, s3=s3, heartbeat=heartbeat
                 ),
             )
             _keep_beating(connection, heartbeat)

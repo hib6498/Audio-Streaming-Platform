@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -54,7 +55,8 @@ class TrackQueryServiceArtistTest {
             trackUserRepository,
             objectStorage,
             new TrackResponseMapper(new ApiPaths("/api/v1")),
-            userService);
+            userService,
+            Duration.ofMinutes(20));
     lenient()
         .when(userService.refs(any()))
         .thenAnswer(call -> refsFor(call.getArgument(0)));

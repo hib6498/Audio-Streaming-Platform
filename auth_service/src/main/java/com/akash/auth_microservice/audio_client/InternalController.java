@@ -8,6 +8,7 @@ import com.akash.auth_microservice.user.UserLookupResult;
 import com.akash.auth_microservice.user.UserPage;
 import com.akash.auth_microservice.user.UserService;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,8 +39,10 @@ public class InternalController {
   }
 
   @PostMapping("/service/login")
-  public ClientLoginResponse login(@RequestBody ClientLoginRequest request) {
-    AccessToken token = serviceAuthService.login(request.id(), request.secret());
+  public ClientLoginResponse login(
+      @RequestBody ClientLoginRequest request, HttpServletRequest http) {
+    AccessToken token =
+        serviceAuthService.login(request.id(), request.secret(), http.getRemoteAddr());
     return new ClientLoginResponse(token.token(), token.expiresAt());
   }
 

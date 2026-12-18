@@ -73,7 +73,8 @@ class TrackQueryServiceTest {
             trackUserRepository,
             objectStorage,
             new TrackResponseMapper(new ApiPaths("/api/v1")),
-            userService);
+            userService,
+            Duration.ofMinutes(20));
     // The user module answers for any id: this test is about tracks, not about users.
     lenient()
         .when(userService.refs(any()))

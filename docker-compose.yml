@@ -1,5 +1,8 @@
 name: "audio-streaming"
 
+# Infrastructure for local development. auth_service and audio_service run from the IDE and read
+# their configuration from the config server.
+
 services:
   config-server:
     build:
@@ -7,35 +10,9 @@ services:
     environment:
       ENCRYPT_KEY: ${ENCRYPT_KEY:?Set ENCRYPT_KEY in .env}
     volumes:
-      - "${CONFIG_REPO_PATH}:/config-repo"
+      - "${CONFIG_REPO_PATH:?Set CONFIG_REPO_PATH in .env}:/config-repo"
     ports:
       - "8888:8888"
-
-#  audio-service:
-#    build:
-#      context: "./audio_service"
-#    ports:
-#      - "8090:8090"
-#    depends_on:
-#      postgres:
-#        condition: "service_started"
-#      rabbit-mq:
-#        condition: "service_started"
-#      garage:
-#        condition: "service_started"
-#      transcoder:
-#        condition: "service_started"
-#
-#  auth-service:
-#    build:
-#      context: "./auth_service"
-#    ports:
-#      - "8080:8080"
-#    depends_on:
-#      postgres:
-#        condition: "service_started"
-#      rabbit-mq:
-#        condition: "service_started"
 
   transcoder:
     build:
@@ -66,7 +43,7 @@ services:
       GARAGE_DEFAULT_BUCKET: "music-store"
     # the image has no shell: ask the daemon itself
     healthcheck:
-      test: [ "CMD", "/garage", "status" ]
+      test: ["CMD", "/garage", "status"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -83,7 +60,7 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 10s
       retries: 10
@@ -101,7 +78,7 @@ services:
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-guest}"
       POSTGRES_USER: "${POSTGRES_USER:-guest}"
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-guest}" ]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-guest}"]
       interval: 5s
       timeout: 5s
       retries: 10

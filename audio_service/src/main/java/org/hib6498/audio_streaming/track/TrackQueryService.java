@@ -27,6 +27,7 @@ import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,9 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class TrackQueryService {
-  /** How long a stream link works. */
-  static final Duration STREAM_URL_VALIDITY = Duration.ofMinutes(20);
-
   private static final Sort NEWEST_FIRST =
       Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("trackId"));
 
@@ -45,13 +43,23 @@ public class TrackQueryService {
   private final ObjectStorage objectStorage;
   private final TrackResponseMapper mapper;
   private final UserService userService;
+  private final Duration streamLinkValidity;
 
   public TrackQueryService(
       TrackRepository trackRepository,
       TrackUserRepository trackUserRepository,
       ObjectStorage objectStorage,
       TrackResponseMapper mapper,
-      UserService userService) {
+      UserService userService,
+      @Value("${tracks.stream-link-validity:20m}") Duration streamLinkValidity) {
+    if (streamLinkValidity.isNegative()
+        || streamLinkValidity.isZero()
+        || streamLinkValidity.compareTo(Duration.ofDays(7)) > 0) {
+      throw new IllegalArgumentException(
+          "tracks.stream-link-validity must be above zero and at most 7 days, but is "
+              + streamLinkValidity);
+    }
+    this.streamLinkValidity = streamLinkValidity;
     this.trackRepository = trackRepository;
     this.trackUserRepository = trackUserRepository;
     this.objectStorage = objectStorage;
@@ -121,7 +129,7 @@ public class TrackQueryService {
       throw new IllegalStateException("Track " + trackId + " is READY but has no stream key");
     }
     SignedUrl signed =
-        objectStorage.createDownloadUrl(StorageKey.tracks(track.streamKey()), STREAM_URL_VALIDITY);
+        objectStorage.createDownloadUrl(StorageKey.tracks(track.streamKey()), streamLinkValidity);
     return new StreamUrlResponse(signed.url().toString(), signed.expiresAt());
   }
 

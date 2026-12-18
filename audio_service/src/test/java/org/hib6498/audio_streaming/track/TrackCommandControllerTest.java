@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -91,7 +92,8 @@ class TrackCommandControllerTest {
             mock(TrackUserRepository.class),
             mock(ObjectStorage.class),
             new TrackResponseMapper(new ApiPaths("/api/v1")),
-            userService);
+            userService,
+            Duration.ofMinutes(20));
 
     // The service answers with the updated track; here that answer is built from the stored row.
     when(trackService.updateTrack(eq(42L), eq(7L), any()))

@@ -15,9 +15,10 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Keeps the copies that audio_service and auth_service share identical. Each file listed below exists in both services and must have the same
- * content, apart from the package line and the application's own package name. Edit one without
- * the other and this test fails in both services. A second test finds identical copies that are not
+ * Keeps the copies that audio_service and auth_service share identical (there is no shared library,
+ * so a guard instead). Each file listed below exists in both services and must have the same
+ * content, apart from the package line and the application's own package name. Edit one without the
+ * other and this test fails in both services. A second test finds identical copies that are not
  * listed yet, so a new duplicate cannot slip in unguarded.
  *
  * <p>The test reads the other service's sources from the sibling directory of the monorepo.
@@ -44,10 +45,12 @@ class CopyGuardTest {
     {"outbox/OutboxWriter.java", "outbox/OutboxWriter.java"},
     {"outbox/OutboxMetrics.java", "outbox/OutboxMetrics.java"},
     {"security/ManagementAccess.java", "security/ManagementAccess.java"},
+    {"security/TokenKeys.java", "utils/TokenKeys.java"},
     {"configs/ClockConfig.java", "config/ClockConfig.java"},
     {"configs/CorrelationIdFilter.java", "config/CorrelationIdFilter.java"},
     {"configs/JacksonConfig.java", "config/JacksonConfig.java"},
     {"configs/CorsConfig.java", "security/CorsConfig.java"},
+    {"store/s3/S3ChecksumCompatibility.java", "store/s3/S3ChecksumCompatibility.java"}
   };
 
   /** The same, under src/test/java/{package}. */
@@ -56,6 +59,7 @@ class CopyGuardTest {
     {"utils/ImageCachingTest.java", "utils/ImageCachingTest.java"},
     {"outbox/OutboxMetricsTest.java", "outbox/OutboxMetricsTest.java"},
     {"security/ManagementAccessTest.java", "security/ManagementAccessTest.java"},
+    {"security/TokenKeysTest.java", "utils/TokenKeysTest.java"},
   };
 
   private final Path ownService = Path.of("").toAbsolutePath();
@@ -72,7 +76,8 @@ class CopyGuardTest {
     check("src/test/java", TEST_COPIES, drift);
 
     assertThat(drift)
-        .as("change both copies, or neither (D-033). If the difference is meant, the file is not a copy any more: remove it from the list")
+        .as(
+            "change both copies, or neither. If the difference is meant, the file is not a copy any more: remove it from the list")
         .isEmpty();
   }
 
@@ -97,7 +102,8 @@ class CopyGuardTest {
     }
 
     assertThat(unlisted)
-        .as("these files are identical in both services: add them to MAIN_COPIES in both CopyGuardTests")
+        .as(
+            "these files are identical in both services: add them to MAIN_COPIES in both CopyGuardTests")
         .isEmpty();
   }
 
@@ -110,13 +116,26 @@ class CopyGuardTest {
       Path own = ownRoot.resolve(ownPath(copy));
       Path other = otherRoot.resolve(otherPath(copy));
       if (!Files.exists(own) || !Files.exists(other)) {
-        drift.add(copy[0] + " / " + copy[1] + ": a file is missing (" + (Files.exists(own) ? other : own) + ")");
+        drift.add(
+            copy[0]
+                + " / "
+                + copy[1]
+                + ": a file is missing ("
+                + (Files.exists(own) ? other : own)
+                + ")");
         continue;
       }
       String left = normalized(own);
       String right = normalized(other);
       if (!left.equals(right)) {
-        drift.add(ownPath(copy) + " differs from " + OTHER_SERVICE + "/" + otherPath(copy) + ", " + firstDifference(left, right));
+        drift.add(
+            ownPath(copy)
+                + " differs from "
+                + OTHER_SERVICE
+                + "/"
+                + otherPath(copy)
+                + ", "
+                + firstDifference(left, right));
       }
     }
   }
@@ -133,7 +152,8 @@ class CopyGuardTest {
     try (Stream<Path> files = Files.walk(root)) {
       return files
           .filter(path -> path.toString().endsWith(".java"))
-          .collect(Collectors.toMap(path -> path.getFileName().toString(), path -> path, (a, b) -> a));
+          .collect(
+              Collectors.toMap(path -> path.getFileName().toString(), path -> path, (a, b) -> a));
     }
   }
 
@@ -143,11 +163,10 @@ class CopyGuardTest {
         .replace("\r\n", "\n")
         .lines()
         .filter(line -> !line.startsWith("package "))
-        .map(
-            line ->
-                line.replace("org.hib6498.audio_streaming", "APP")
-                    .replace("com.akash.auth_microservice", "APP")
-                    .stripTrailing())
+        .map(line ->
+            line.replace("org.hib6498.audio_streaming", "APP")
+                .replace("com.akash.auth_microservice", "APP")
+                .stripTrailing())
         .collect(Collectors.joining("\n"))
         .strip();
   }
@@ -158,7 +177,14 @@ class CopyGuardTest {
     for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
       String x = i < a.size() ? a.get(i) : "<end of file>";
       String y = i < b.size() ? b.get(i) : "<end of file>";
-      if (!x.equals(y)) return "first difference at line " + (i + 1) + ": '" + x.strip() + "' versus '" + y.strip() + "'";
+      if (!x.equals(y))
+        return "first difference at line "
+            + (i + 1)
+            + ": '"
+            + x.strip()
+            + "' versus '"
+            + y.strip()
+            + "'";
     }
     return "no line differs";
   }
