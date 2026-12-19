@@ -9,7 +9,7 @@ const Link = ({ url, children }: LinkProps) => {
   return (
     <RouterLink
       to={url}
-      className="underline text-blue-400 underline-offset-4 hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
+      className="rounded-sm font-semibold text-accent underline underline-offset-4 decoration-accent/40 transition-colors hover:text-accent-strong hover:decoration-accent-strong"
     >
       {children}
     </RouterLink>

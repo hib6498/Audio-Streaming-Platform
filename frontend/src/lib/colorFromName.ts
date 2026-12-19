@@ -1,13 +1,14 @@
 //taken from: https://dev.to/marcoslooten/creating-avatars-with-colors-using-the-modulus-41g7
 
+// Every colour keeps white initials above 4.5:1 contrast.
 const colors: string[] = [
-  "#00AA55",
-  "#009FD4",
-  "#B381B3",
-  "#939393",
-  "#E3BC00",
-  "#D47500",
-  "#DC2A2A",
+  "#0f766e",
+  "#1d4ed8",
+  "#7e22ce",
+  "#be123c",
+  "#b45309",
+  "#4d7c0f",
+  "#475569",
 ];
 
 function numberFromText(text: string): number {

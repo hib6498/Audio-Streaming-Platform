@@ -4,7 +4,8 @@ import { loginUser } from "@/services/authService";
 import { messageFor } from "@/api/errors";
 import LabelInput from "@/components/LabelInput";
 import Link from "@/components/Link";
-import BrandMark from "@/components/BrandMark";
+import AuthShell from "@/components/AuthShell";
+import FieldError from "@/components/FieldError";
 import ActionButton from "@/components/ActionButton";
 
 const Login: React.FC = () => {
@@ -32,17 +33,16 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-full items-center mt-15 content-center px-4">
-      <BrandMark
-        className="flex-col mb-6"
-        iconClassName="size-24"
-        textClassName="text-3xl"
-      />
-      <h1 className="text-5xl mx-auto text-center font-bold">Login</h1>
-      <form
-        onSubmit={onSubmit}
-        className="flex flex-col my-8 max-w-84 mx-auto w-full gap-4"
-      >
+    <AuthShell
+      title="Welcome back"
+      subtitle="Log in to upload tracks and build playlists."
+      footer={
+        <>
+          New to Ripple? <Link url="/register">Create an account</Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
         <LabelInput
           name="username"
           label="Username or email"
@@ -57,19 +57,12 @@ const Login: React.FC = () => {
             autoComplete: "current-password",
           }}
         />
-        {message && (
-          <p role="alert" className="text-red-400">
-            {message}
-          </p>
-        )}
-        <ActionButton type="submit" disabled={isPending}>
-          {isPending ? "Logging in..." : "Continue"}
+        {message && <FieldError>{message}</FieldError>}
+        <ActionButton type="submit" disabled={isPending} className="mt-2">
+          {isPending ? "Logging in..." : "Log in"}
         </ActionButton>
       </form>
-      <p className="text-center">
-        Don't have an account? <Link url="/register">Register</Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 };
 

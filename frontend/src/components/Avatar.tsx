@@ -13,14 +13,17 @@ interface AvatarProps {
   callback?: () => void;
   /** Accessible name when the avatar is a button. Defaults to the display name. */
   label?: string;
+  /** Tells the caller whether a menu opened from this avatar is showing. */
+  expanded?: boolean;
   setDropDownRightBound?: (val: number) => void;
   user: Pick<UserRef, "displayName" | "avatarUrl">;
+  className?: string;
 }
 
 const sizeMap: Record<AvatarSize, { container: string; text: string }> = {
-  small: { container: "size-10", text: "text-xl" },
-  medium: { container: "size-15", text: "text-3xl" },
-  large: { container: "size-45", text: "text-6xl" },
+  small: { container: "size-10", text: "text-lg" },
+  medium: { container: "size-14", text: "text-2xl" },
+  large: { container: "size-32 sm:size-40", text: "text-5xl" },
 };
 
 const Avatar: React.FC<AvatarProps> = ({
@@ -28,8 +31,10 @@ const Avatar: React.FC<AvatarProps> = ({
   withHover = true,
   callback,
   label,
+  expanded,
   setDropDownRightBound,
   user,
+  className,
 }) => {
   const ref = useRef<HTMLElement | null>(null);
   const setRef = (el: HTMLElement | null) => {
@@ -51,9 +56,11 @@ const Avatar: React.FC<AvatarProps> = ({
   }, [setDropDownRightBound]);
 
   const classes = cn(
-    "flex items-center justify-center text-center rounded-full overflow-hidden bg-cover ring-gray-500 dark:ring-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-cover text-center ring-1 ring-white/10",
     container,
-    withHover && "cursor-pointer hover:ring-1 focus:ring-1",
+    withHover &&
+      "cursor-pointer transition-shadow hover:ring-2 hover:ring-accent focus-visible:ring-2 focus-visible:ring-accent",
+    className,
   );
   const style = { backgroundColor: colorFromName(initial) };
 
@@ -62,10 +69,12 @@ const Avatar: React.FC<AvatarProps> = ({
       src={src}
       alt=""
       onError={() => setFailedSrc(src)}
-      className="object-cover w-full h-full"
+      className="size-full object-cover"
     />
   ) : (
-    <span className={cn("font-bold text-white pl-0.5", text)}>{initial}</span>
+    <span className={cn("font-display font-bold text-white", text)}>
+      {initial}
+    </span>
   );
 
   if (callback) {
@@ -75,6 +84,7 @@ const Avatar: React.FC<AvatarProps> = ({
         ref={setRef}
         onClick={callback}
         aria-label={label ?? user.displayName}
+        aria-expanded={expanded}
         className={classes}
         style={style}
       >

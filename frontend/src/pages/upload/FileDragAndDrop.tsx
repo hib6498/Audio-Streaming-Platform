@@ -1,7 +1,8 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { cn } from "@sglara/cn";
 import ActionButton from "@/components/ActionButton";
-import uploadImg from "@/assets/upload.svg";
+import FieldError from "@/components/FieldError";
+import Icon from "@/components/Icon";
 import { AUDIO_TYPES, checkAudioFile } from "@/utils/uploadRules";
 
 interface FileDragAndDropProps {
@@ -33,27 +34,29 @@ const FileDragAndDrop: React.FC<FileDragAndDropProps> = ({ onFileSelected }) => 
   };
 
   return (
-    <div>
+    <div className="mt-6">
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
         onDragEnter={() => setIsDragging(true)}
         onDragLeave={() => setIsDragging(false)}
         className={cn(
-          "border-dashed border-2 border-white/30 rounded-xl my-4 flex flex-col items-center py-10 px-4 duration-200",
-          isDragging && "border-white opacity-50",
+          "flex flex-col items-center gap-5 rounded-3xl border-2 border-dashed border-line-strong bg-panel px-4 py-14 text-center transition-colors duration-200",
+          isDragging && "border-accent bg-accent-soft",
         )}
       >
-        <span className="invert-100">
-          <img src={uploadImg} alt="" />
+        <span className="flex size-16 items-center justify-center rounded-full bg-accent-soft text-accent">
+          <Icon name="upload" className="size-8" />
         </span>
-        <p className="font-bold my-8 text-center">
-          Drag and drop an audio file to get started
-        </p>
+        <div>
+          <p className="font-display text-xl font-bold">
+            Drag and drop an audio file
+          </p>
+          <p className="mt-1 text-fg-muted">or pick one from your device</p>
+        </div>
         <ActionButton
-          type="button"
           onClick={() => inputRef.current?.click()}
-          className="w-fit px-4 text-md"
+          className="w-fit"
         >
           Choose file
         </ActionButton>
@@ -67,11 +70,7 @@ const FileDragAndDrop: React.FC<FileDragAndDropProps> = ({ onFileSelected }) => 
           hidden
         />
       </div>
-      {error && (
-        <p role="alert" className="text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="mt-3">{error}</FieldError>}
     </div>
   );
 };

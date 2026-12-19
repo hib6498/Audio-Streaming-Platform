@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { resolveAudioUrl } from "@/api/urls";
@@ -12,6 +12,12 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import PlaylistEditDialog from "@/components/PlaylistEditDialog";
 import TrackCard from "@/components/TrackCard";
 import LoadMoreButton from "@/components/LoadMoreButton";
+import ActionButton from "@/components/ActionButton";
+import Cover from "@/components/Cover";
+import EntityHeader from "@/components/EntityHeader";
+import FieldError from "@/components/FieldError";
+import Icon from "@/components/Icon";
+import { Skeleton, StateMessage, TrackListSkeleton } from "@/components/State";
 import usePagedQuery from "@/hooks/usePagedQuery";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
 import useAuth from "@/hooks/useAuth";
@@ -42,12 +48,19 @@ const Playlist: React.FC = () => {
     playlist.isSuccess,
   );
 
-  if (playlist.isLoading) return <p className="p-4">Loading...</p>;
+  if (playlist.isLoading) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-64 rounded-3xl" />
+        <TrackListSkeleton />
+      </div>
+    );
+  }
   if (playlist.isError || !playlist.data) {
     return (
-      <p role="alert" className="p-4">
+      <StateMessage tone="error" title="Could not open this playlist" className="mt-6">
         {messageFor(playlist.error, "Could not load this playlist.")}
-      </p>
+      </StateMessage>
     );
   }
 
@@ -65,59 +78,49 @@ const Playlist: React.FC = () => {
   };
 
   return (
-    <article className="max-w-6xl mx-auto px-4">
-      <section className="relative flex items-center gap-12 px-5 py-8 overflow-hidden">
-        <div
-          className="absolute inset-0 z-0 bg-gray-800"
-          style={{
-            backgroundImage: `url(${artwork})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        >
-          <div className="w-full h-full backdrop-blur-xl scale-110"></div>
-        </div>
-        <div className="absolute inset-0 bg-black/70 z-0"></div>
-        <div className="relative z-10 flex items-center gap-12">
-          <img
+    <article className="flex flex-col gap-6">
+      <EntityHeader
+        backdrop={artwork}
+        media={
+          <Cover
             src={artwork}
-            alt=""
-            className="size-44 border-white/20 border rounded-sm"
+            className="size-44 shrink-0 shadow-pop sm:size-52"
           />
-          <div>
-            <p className="px-3 bg-gray-950 mb-2 w-fit">Playlist</p>
-            <h1 className="bg-gray-950 text-2xl font-bold w-fit px-3">
-              {data.title}
-            </h1>
-            <p className="bg-gray-950 font-semibold opacity-85 px-3 w-fit">
-              {data.owner.displayName}
-            </p>
-            {data.description && (
-              <p className="bg-gray-950 opacity-85 px-3 w-fit max-w-prose">
-                {data.description}
-              </p>
-            )}
-            {isOwner && (
-              <div className="flex gap-4 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowEdit(true)}
-                  className="bg-gray-950 px-3 py-1 underline underline-offset-4 cursor-pointer hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  Edit playlist
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowDelete(true)}
-                  className="bg-gray-950 px-3 py-1 underline underline-offset-4 text-red-400 cursor-pointer hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  Delete playlist
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+        }
+        eyebrow="Playlist"
+        title={data.title}
+        subtitle={
+          <Link
+            to={`/user/${data.owner.userId}`}
+            className="rounded-sm hover:text-fg hover:underline"
+          >
+            {data.owner.displayName}
+          </Link>
+        }
+        description={data.description}
+        actions={
+          isOwner ? (
+            <>
+              <ActionButton
+                variant="secondary"
+                className="min-h-10 w-fit px-4"
+                onClick={() => setShowEdit(true)}
+              >
+                <Icon name="edit" className="size-4" />
+                Edit playlist
+              </ActionButton>
+              <ActionButton
+                variant="ghost"
+                className="min-h-10 w-fit px-4 text-danger hover:text-danger"
+                onClick={() => setShowDelete(true)}
+              >
+                <Icon name="trash" className="size-4" />
+                Delete playlist
+              </ActionButton>
+            </>
+          ) : undefined
+        }
+      />
 
       {showEdit && (
         <PlaylistEditDialog playlist={data} onClose={() => setShowEdit(false)} />
@@ -141,18 +144,23 @@ const Playlist: React.FC = () => {
         />
       )}
 
-      <section className="my-4" aria-label="Tracks">
-        {removeError && (
-          <p role="alert" className="text-red-400 mb-2">
-            {removeError}
-          </p>
-        )}
-        {tracks.isLoading && <p>Loading...</p>}
+      <section aria-labelledby="playlist-tracks-heading" className="flex flex-col gap-2">
+        <h2 id="playlist-tracks-heading" className="sr-only">
+          Tracks
+        </h2>
+        {removeError && <FieldError>{removeError}</FieldError>}
+        {tracks.isLoading && <TrackListSkeleton rows={4} />}
         {tracks.isError && (
-          <p role="alert">Could not load the tracks of this playlist.</p>
+          <StateMessage tone="error" title="Could not load the tracks">
+            Something went wrong while loading this playlist. Try again in a moment.
+          </StateMessage>
         )}
         {tracks.isSuccess && tracks.items.length === 0 && (
-          <p className="opacity-70">This playlist has no tracks yet.</p>
+          <StateMessage icon="list" title="This playlist is empty">
+            {isOwner
+              ? "Use the playlist button on any track to add it here."
+              : "Nothing has been added yet."}
+          </StateMessage>
         )}
         {tracks.items.map((track) => (
           <TrackCard
@@ -164,13 +172,11 @@ const Playlist: React.FC = () => {
             }
           />
         ))}
-        <div className="flex">
-          <LoadMoreButton
-            hasNextPage={tracks.hasNextPage}
-            isFetching={tracks.isFetchingNextPage}
-            onClick={() => void tracks.fetchNextPage()}
-          />
-        </div>
+        <LoadMoreButton
+          hasNextPage={tracks.hasNextPage}
+          isFetching={tracks.isFetchingNextPage}
+          onClick={() => void tracks.fetchNextPage()}
+        />
       </section>
     </article>
   );

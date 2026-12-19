@@ -1,23 +1,86 @@
 @import "tailwindcss";
 
-/* Brand accent: water teal. Use `text-accent`, `bg-accent`, `border-accent`. */
+/*
+ * Ripple design tokens.
+ *
+ * One dark theme, built on a cool ink background with a single water-teal
+ * accent. Everything else is a neutral step on the same hue, so surfaces read
+ * as layers: canvas -> panel -> raised -> hover.
+ *
+ * Contrast (checked against `canvas` and `raised`):
+ *   fg          14:1+   body text
+ *   fg-muted    7:1+    secondary text
+ *   fg-subtle   4.5:1+  captions, metadata (never for essential actions)
+ *   line-strong 3:1+    borders of inputs and other controls
+ */
 @theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui,
+    sans-serif;
+
+  --color-canvas: #0a0e11;
+  --color-panel: #10161a;
+  --color-raised: #172027;
+  --color-hover: #1f2b33;
+
+  --color-line: #26343d;
+  --color-line-strong: #5f7380;
+
+  --color-fg: #eef4f6;
+  --color-fg-muted: #a3b5bf;
+  --color-fg-subtle: #8296a1;
+
   --color-accent: #2dd4bf;
+  --color-accent-strong: #5eead4;
+  --color-on-accent: #032320;
+  --color-accent-soft: rgb(45 212 191 / 0.14);
+
+  --color-danger: #ff8f86;
+  --color-on-danger: #2a0805;
+  --color-danger-soft: rgb(255 143 134 / 0.14);
+  --color-success: #6fe3a4;
+
+  --radius-card: 0.875rem;
+  --shadow-pop: 0 18px 48px -12px rgb(0 0 0 / 0.65);
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
 }
 
 :root {
-  font-family: Lexend, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: hsl(0, 0%, 14%);
+  color-scheme: dark;
+  color: var(--color-fg);
+  background-color: var(--color-canvas);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: tabular-nums;
 }
 
 html {
@@ -25,11 +88,178 @@ html {
   width: 100%;
 }
 
-body, #root {
+body,
+#root {
   height: 100%;
   width: 100%;
 }
 
+body {
+  margin: 0;
+  background: var(--color-canvas);
+}
+
 * {
   box-sizing: border-box;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* One focus style for everything that can take focus. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+summary,
+select:not(:disabled),
+input[type="range"]:not(:disabled),
+input[type="file"]::file-selector-button {
+  cursor: pointer;
+}
+
+/* Thin, quiet scrollbars that match the surfaces. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* Sliders (seek and volume). `--fill` is set inline, as a percentage. */
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 1.5rem;
+  background: transparent;
+  --fill: 0%;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--fill),
+    var(--color-line-strong) var(--fill)
+  );
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-line-strong);
+}
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--color-fg);
+  box-shadow: 0 0 0 4px transparent;
+  transition: box-shadow 0.15s;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--color-fg);
+}
+input[type="range"]:hover::-webkit-slider-thumb,
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
+}
+input[type="range"]:disabled {
+  opacity: 0.4;
+}
+
+progress {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-line);
+}
+progress::-webkit-progress-bar {
+  background: var(--color-line);
+}
+progress::-webkit-progress-value {
+  background: var(--color-accent);
+  border-radius: 999px;
+}
+progress::-moz-progress-bar {
+  background: var(--color-accent);
+}
+
+/* Equaliser bars shown on the track that is playing. */
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.eq > span {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: eq 1s ease-in-out infinite;
+}
+.eq > span:nth-child(2) {
+  animation-delay: -0.35s;
+}
+.eq > span:nth-child(3) {
+  animation-delay: -0.7s;
+}
+.eq[data-paused="true"] > span {
+  animation: none;
+  transform: scaleY(0.35);
+}
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Rails scroll sideways; snap so cards stop cleanly. */
+.rail {
+  scroll-snap-type: x proximity;
+}
+.rail > * {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { messageFor } from "@/api/errors";
 import ActionButton from "./ActionButton";
+import FieldError from "./FieldError";
 import Modal from "./Modal";
 
 interface ConfirmDialogProps {
@@ -35,26 +36,22 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <Modal title={title} onClose={onClose}>
-      <p>{message}</p>
-      {error && (
-        <p role="alert" className="text-red-400 mt-3">
-          {error}
-        </p>
-      )}
-      <div className="flex gap-3 justify-end mt-6">
+      <p className="text-fg-muted">{message}</p>
+      {error && <FieldError className="mt-3">{error}</FieldError>}
+      <div className="mt-6 flex justify-end gap-3">
         <ActionButton
-          type="button"
+          variant="ghost"
           onClick={onClose}
           disabled={pending}
-          className="w-fit px-6 text-base bg-transparent text-white"
+          className="w-fit"
         >
           Cancel
         </ActionButton>
         <ActionButton
-          type="button"
+          variant="danger"
           onClick={() => void confirm()}
           disabled={pending}
-          className="w-fit px-6 text-base bg-red-400 border-red-400 text-black hover:bg-transparent hover:text-red-400"
+          className="w-fit"
         >
           {pending ? "Working..." : confirmLabel}
         </ActionButton>

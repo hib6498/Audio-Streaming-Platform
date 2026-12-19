@@ -7,56 +7,49 @@ import AddToPlaylistButton from "./AddToPlaylistButton";
 import DropdownMenu from "./DropdownMenu";
 import usePlaylists from "@/hooks/usePlaylists";
 import useAuth from "@/hooks/useAuth";
+import useMusicPlayer from "@/hooks/useMusicPlayer";
 import Input from "./Input";
 import ConfirmDialog from "./ConfirmDialog";
 import TrackEditDialog from "./TrackEditDialog";
+import FieldError from "./FieldError";
+import Cover from "./Cover";
+import Icon from "./Icon";
 import useRefreshTrackLists from "@/hooks/useRefreshTrackLists";
 import { deleteTrack } from "@/services/trackService";
-import tickSvg from "@/assets/tick.svg";
 import { cn } from "@sglara/cn";
 
 const UserRedirectLink: React.FC<{ user: UserRef }> = ({ user }) => (
   <Link
     to={`/user/${user.userId}`}
-    className="text-white opacity-60 hover:underline hover:opacity-100 focus-visible:opacity-100"
+    className="rounded-sm text-fg-muted transition-colors hover:text-fg hover:underline"
   >
     {user.displayName}
   </Link>
 );
 
-interface PlaylistOptionProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  name: string;
-  prefix?: string;
-  showHover?: boolean;
-  children?: React.ReactNode;
-}
+const IconButton: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    icon: "edit" | "trash" | "minus";
+    danger?: boolean;
+  }
+> = ({ icon, danger, className, ...props }) => (
+  <button
+    type="button"
+    className={cn(
+      "flex size-10 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-hover",
+      danger ? "hover:text-danger" : "hover:text-fg",
+      className,
+    )}
+    {...props}
+  >
+    <Icon name={icon} className="size-4.5" />
+  </button>
+);
 
-const PlaylistOption: React.FC<PlaylistOptionProps> = ({
-  name,
-  className,
-  showHover = true,
-  prefix = "",
-  children,
-  ...props
-}) => {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "duration-200 rounded-sm cursor-pointer w-full py-2.5 px-2 flex items-center gap-1",
-        showHover && "hover:bg-white/15",
-        className,
-      )}
-      {...props}
-    >
-      {children ?? (
-        <>
-          <span className="font-light text-xl h-fit leading-0">{prefix}</span>
-          <span>{name}</span>
-        </>
-      )}
-    </button>
-  );
+const STATUS_LABEL: Partial<Record<Track["status"], string>> = {
+  DRAFT: "Waiting for the file",
+  ENCODING: "Processing",
+  FAILED: "Failed",
 };
 
 interface TrackCardProps {
@@ -71,8 +64,8 @@ const TrackCard: React.FC<TrackCardProps> = ({
   playTrack,
 }) => {
   const { user } = useAuth();
+  const { track: current, playing, toggle } = useMusicPlayer();
   const [showDropdown, setShowDropdown] = useState<boolean>(false);
-  const [rightOffset, setRightOffset] = useState<number>(0);
   const { playlists, addTrackToPlaylist, createNewPlaylist } = usePlaylists();
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState<boolean>(false);
   const [isBusy, setIsBusy] = useState<boolean>(false);
@@ -83,6 +76,9 @@ const TrackCard: React.FC<TrackCardProps> = ({
 
   const isReady = track.status === "READY";
   const isOwner = user?.userId === track.owner.userId;
+  const isCurrent = current?.trackId === track.trackId;
+  const isPlayingNow = isCurrent && playing;
+  const statusLabel = STATUS_LABEL[track.status];
 
   const addTo = async (playlistId: number) => {
     setIsBusy(true);
@@ -114,26 +110,57 @@ const TrackCard: React.FC<TrackCardProps> = ({
   };
 
   return (
-    <div className="hover:bg-gray-100/5 group flex p-3.5 gap-6 rounded-lg">
-      <div className="size-20 shrink-0 rounded-sm items-center justify-center flex overflow-hidden">
-        <img src={resolveAudioUrl(track.artworkUrl)} alt="" />
+    <div
+      className={cn(
+        "group relative flex items-center gap-3 rounded-card p-2.5 pr-2 transition-colors hover:bg-raised sm:gap-4 sm:p-3",
+        isCurrent && "bg-accent-soft hover:bg-accent-soft",
+      )}
+    >
+      <div className="relative size-14 shrink-0 sm:size-16">
+        <Cover src={resolveAudioUrl(track.artworkUrl)} className="size-full rounded-lg" />
+        <button
+          type="button"
+          onClick={isCurrent ? toggle : playTrack}
+          disabled={!isReady}
+          aria-label={
+            isPlayingNow ? `Pause ${track.title}` : `Play ${track.title}`
+          }
+          className={cn(
+            "absolute inset-0 flex items-center justify-center rounded-lg bg-canvas/60 text-white opacity-0 transition-opacity focus-visible:opacity-100 pointer-coarse:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-0 pointer-coarse:disabled:opacity-0",
+            isPlayingNow && "opacity-100",
+          )}
+        >
+          {isPlayingNow ? (
+            <Icon name="pause" className="size-6" />
+          ) : (
+            <Icon name="play" className="size-6" />
+          )}
+        </button>
       </div>
-      <div className="min-w-0">
-        <h3 className="font-bold text-xl">
-          <button
-            type="button"
-            onClick={playTrack}
-            disabled={!isReady}
-            className="text-left cursor-pointer hover:underline disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
+
+      <div className="min-w-0 flex-1">
+        <h3 className="flex items-center gap-2 font-display text-base font-bold sm:text-lg">
+          <span
+            className={cn("truncate", isCurrent && "text-accent-strong")}
           >
-            <span className="sr-only">Play </span>
             {track.title}
-          </button>
+          </span>
+          {isCurrent && (
+            <span
+              className="eq shrink-0 text-accent"
+              data-paused={!playing}
+              aria-hidden="true"
+            >
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
         </h3>
-        <p>
+        <p className="truncate text-sm sm:text-base">
           <UserRedirectLink user={track.owner} />
           {track.featuredArtists.length > 0 && (
-            <span className="opacity-60"> feat. </span>
+            <span className="text-fg-subtle"> feat. </span>
           )}
           {track.featuredArtists.map((artist, idx) => (
             <Fragment key={artist.userId}>
@@ -142,57 +169,60 @@ const TrackCard: React.FC<TrackCardProps> = ({
             </Fragment>
           ))}
         </p>
-        <p className="opacity-60">
-          {new Date(track.createdAt).getFullYear()}
-          {track.status === "DRAFT" && " · Waiting for the file"}
-          {track.status === "ENCODING" && " · Processing"}
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-subtle">
+          <span>{new Date(track.createdAt).getFullYear()}</span>
+          {statusLabel && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold",
+                track.status === "FAILED"
+                  ? "bg-danger-soft text-danger"
+                  : "bg-hover text-fg-muted",
+              )}
+            >
+              {track.status === "FAILED" && (
+                <Icon name="warning" className="size-3" />
+              )}
+              {statusLabel}
+            </span>
+          )}
         </p>
-        {isOwner && (
-          <div className="flex gap-4 text-sm mt-1">
-            <button
-              type="button"
-              onClick={() => setShowEdit(true)}
-              aria-label={`Edit ${track.title}`}
-              className="underline underline-offset-4 opacity-70 hover:opacity-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowDelete(true)}
-              aria-label={`Delete ${track.title}`}
-              className="underline underline-offset-4 text-red-400 opacity-80 hover:opacity-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
-            >
-              Delete
-            </button>
-          </div>
-        )}
-        {track.status === "FAILED" && (
-          <p className="text-red-400 text-sm">
-            Processing failed
-            {track.failureReason ? `: ${track.failureReason}` : "."}
-          </p>
+        {track.status === "FAILED" && track.failureReason && (
+          <p className="mt-1 text-sm text-danger">{track.failureReason}</p>
         )}
       </div>
-      <div className="h-full flex self-center ml-auto relative">
+
+      <div className="flex shrink-0 items-center">
+        {isOwner && (
+          <>
+            <IconButton
+              icon="edit"
+              onClick={() => setShowEdit(true)}
+              aria-label={`Edit ${track.title}`}
+            />
+            <IconButton
+              icon="trash"
+              danger
+              onClick={() => setShowDelete(true)}
+              aria-label={`Delete ${track.title}`}
+            />
+          </>
+        )}
         {isReady && (
           <AddToPlaylistButton
-            setRightOffset={setRightOffset}
             expanded={showDropdown}
             onClick={() => setShowDropdown((prev) => !prev)}
           />
         )}
-        {removeFromPlaylistCallback ? (
-          <button
-            type="button"
+        {removeFromPlaylistCallback && (
+          <IconButton
+            icon="minus"
             aria-label={`Remove ${track.title} from this playlist`}
-            onClick={() => removeFromPlaylistCallback()}
-            className="rounded-full size-8 opacity-0 pointer-coarse:opacity-60 group-hover:opacity-40 focus-visible:opacity-100 cursor-pointer duration-200 hover:opacity-80 hover:bg-gray-200/10 text-xl font-bold focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <span aria-hidden="true">-</span>
-          </button>
-        ) : undefined}
+            onClick={() => void removeFromPlaylistCallback()}
+          />
+        )}
       </div>
+
       {showEdit && (
         <TrackEditDialog track={track} onClose={() => setShowEdit(false)} />
       )}
@@ -210,71 +240,72 @@ const TrackCard: React.FC<TrackCardProps> = ({
       )}
       {showDropdown && (
         <DropdownMenu
-          className="max-w-60 mt-14 w-full flex flex-col items-center p-4 text-white/80"
-          style={{ right: rightOffset }}
+          className="right-2 top-full mt-1 flex w-[min(18rem,calc(100vw-2rem))] flex-col gap-2 p-3"
           showDropdown={showDropdown}
           closeDropdown={() => setShowDropdown(false)}
         >
           {!user ? (
-            <p>
-              <Link to="/login" className="underline">
+            <p className="p-1 text-fg-muted">
+              <Link to="/login" className="font-semibold text-accent underline underline-offset-4">
                 Log in
               </Link>{" "}
               to add tracks to playlists.
             </p>
           ) : (
             <>
-              <p className="opacity-60">Add to playlist</p>
-              <div className="flex duration-200 w-full">
-                {!isCreatingPlaylist ? (
-                  <PlaylistOption
-                    onClick={() => setIsCreatingPlaylist(true)}
-                    name="New Playlist"
-                    prefix="+"
+              <p className="px-1 text-xs font-bold uppercase tracking-[0.12em] text-fg-subtle">
+                Add to playlist
+              </p>
+              {!isCreatingPlaylist ? (
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingPlaylist(true)}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left font-semibold text-accent transition-colors hover:bg-hover"
+                >
+                  <Icon name="plus" className="size-4.5" />
+                  New playlist
+                </button>
+              ) : (
+                <form
+                  action={createNewPlaylistEvent}
+                  className="flex items-center gap-2"
+                >
+                  <Input
+                    name="title"
+                    placeholder="Playlist title"
+                    aria-label="New playlist title"
+                    maxLength={255}
+                    required
+                    className="min-w-0 py-2"
                   />
-                ) : (
-                  <form
-                    action={createNewPlaylistEvent}
-                    className="flex items-center gap-1"
-                  >
-                    <Input
-                      name="title"
-                      placeholder="Title"
-                      aria-label="New playlist title"
-                      maxLength={255}
-                      required
-                    />
-                    <button
-                      disabled={isBusy}
-                      aria-label="Create playlist"
-                      className="hover:bg-white/20 rounded-sm cursor-pointer"
-                    >
-                      <img
-                        src={tickSvg}
-                        alt=""
-                        className="invert size-10 outline-0 border-white"
-                      />
-                    </button>
-                  </form>
-                )}
-              </div>
-              <hr className="w-full opacity-30" />
-              <div className="flex flex-col w-full">
-                {playlists.length === 0 && <p>No playlists</p>}
-                {playlists.map((playlist) => (
-                  <PlaylistOption
-                    key={playlist.playlistId}
-                    onClick={() => void addTo(playlist.playlistId)}
-                    name={playlist.title}
+                  <button
+                    type="submit"
                     disabled={isBusy}
-                  />
+                    aria-label="Create playlist"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-strong disabled:opacity-50"
+                  >
+                    <Icon name="check" />
+                  </button>
+                </form>
+              )}
+              <hr className="border-line" />
+              <div className="flex max-h-56 flex-col overflow-y-auto">
+                {playlists.length === 0 && (
+                  <p className="px-2 py-2 text-fg-muted">No playlists yet.</p>
+                )}
+                {playlists.map((playlist) => (
+                  <button
+                    key={playlist.playlistId}
+                    type="button"
+                    onClick={() => void addTo(playlist.playlistId)}
+                    disabled={isBusy}
+                    className="truncate rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-hover disabled:opacity-50"
+                  >
+                    {playlist.title}
+                  </button>
                 ))}
               </div>
-              {feedback && (
-                <p role="alert" className="text-red-400 text-sm mt-2">
-                  {feedback}
-                </p>
-              )}
+              {feedback && <FieldError>{feedback}</FieldError>}
             </>
           )}
         </DropdownMenu>

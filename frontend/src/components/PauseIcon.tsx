@@ -1,7 +1,7 @@
-import PauseSVG from "@/assets/pause.svg"
+import Icon from "./Icon";
 
-const PauseIcon: React.FC = () => {
-  return <img className="size-4 invert-100" src={PauseSVG} alt="Pause icon" />
-}
+const PauseIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <Icon name="pause" className={className} />
+);
 
 export default PauseIcon;

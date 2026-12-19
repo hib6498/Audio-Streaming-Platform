@@ -1,7 +1,7 @@
-import PlaySVG from "@/assets/play.svg"
+import Icon from "./Icon";
 
-const PlayIcon: React.FC = () => {
-  return <img className="size-4 ml-0.5 invert-100" src={PlaySVG} alt="Play icon" />
-}
+const PlayIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <Icon name="play" className={className} />
+);
 
 export default PlayIcon;

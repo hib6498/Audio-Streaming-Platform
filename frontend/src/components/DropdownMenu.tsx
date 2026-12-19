@@ -27,15 +27,25 @@ const DropdownMenu: React.FC<DropdownMenuProps> = ({
         setShowDropdown();
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowDropdown();
+    };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [showDropdown, setShowDropdown]);
 
   return (
     <div
       ref={dropdownRef}
-      className={cn("absolute bg-black rounded-lg shadow-lg z-50", className)}
+      className={cn(
+        "absolute z-50 rounded-xl border border-line bg-raised shadow-pop animate-rise",
+        className,
+      )}
       {...props}
     >
       {children}

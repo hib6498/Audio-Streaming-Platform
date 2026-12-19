@@ -1,4 +1,4 @@
-import searchIcon from "@/assets/search-white.png";
+import Icon from "./Icon";
 
 /**
  * API Contract v1 has no search endpoint, so the box is shown but disabled
@@ -6,20 +6,18 @@ import searchIcon from "@/assets/search-white.png";
  */
 const Search: React.FC = () => {
   return (
-    <div className="relative grow min-w-0 max-w-84">
+    <div className="relative hidden min-w-0 max-w-sm grow sm:block">
+      <Icon
+        name="search"
+        className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-fg-subtle"
+      />
       <input
         type="search"
-        placeholder="Search"
+        placeholder="Search is coming soon"
         title="Search (coming soon)"
         aria-label="Search (coming soon)"
         disabled
-        className="border py-2 pl-4 pr-12 rounded-full w-full min-w-0 disabled:opacity-50 disabled:cursor-not-allowed"
-      />
-      <img
-        src={searchIcon}
-        className="size-7 absolute top-1.5 right-4 opacity-40 pointer-events-none"
-        alt=""
-        aria-hidden="true"
+        className="w-full min-w-0 rounded-full border border-line bg-panel py-2 pl-10 pr-4 text-sm text-fg placeholder:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-70"
       />
     </div>
   );

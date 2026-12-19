@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes, type JSX } from "react";
 import Input from "./Input";
+import FieldError from "./FieldError";
 
 interface LabelInputProps {
   name: string;
@@ -19,8 +20,8 @@ const LabelInput = ({
   const errorId = `${id}-error`;
 
   return (
-    <div>
-      <label htmlFor={id} className="block text-md font-semibold">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold text-fg-muted">
         {label}
       </label>
       <Input
@@ -30,11 +31,7 @@ const LabelInput = ({
         aria-describedby={error ? errorId : undefined}
         {...inputProps}
       />
-      {error && (
-        <p id={errorId} role="alert" className="text-sm text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 };

@@ -5,6 +5,8 @@ import { registerUser } from "@/services/authService";
 import Link from "@/components/Link";
 import LabelInput from "@/components/LabelInput";
 import ActionButton from "@/components/ActionButton";
+import AuthShell from "@/components/AuthShell";
+import FieldError from "@/components/FieldError";
 
 type Errors = Partial<
   Record<
@@ -64,12 +66,16 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col w-full min-h-full items-center justify-center content-center px-4 py-8">
-      <h1 className="text-5xl mx-auto text-center font-bold">Register</h1>
-      <form
-        onSubmit={onSubmit}
-        className="flex flex-col my-8 max-w-84 mx-auto w-full gap-3"
-      >
+    <AuthShell
+      title="Create your account"
+      subtitle="Share your music and follow the artists you love."
+      footer={
+        <>
+          Already have an account? <Link url="/login">Log in</Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
         <LabelInput
           name="username"
           label="Username"
@@ -85,7 +91,7 @@ const Register: React.FC = () => {
         />
         <LabelInput
           name="display-name"
-          label="Display Name"
+          label="Display name"
           error={errors.displayName}
           inputProps={{ required: true, maxLength: 50, autoComplete: "name" }}
         />
@@ -114,7 +120,7 @@ const Register: React.FC = () => {
         />
         <LabelInput
           name="confirm-password"
-          label="Confirm Password"
+          label="Confirm password"
           error={errors.confirmPassword}
           inputProps={{
             type: "password",
@@ -122,19 +128,12 @@ const Register: React.FC = () => {
             autoComplete: "new-password",
           }}
         />
-        {message && (
-          <p role="alert" className="text-red-400">
-            {message}
-          </p>
-        )}
-        <ActionButton type="submit" disabled={isPending}>
-          {isPending ? "Creating Account..." : "Create"}
+        {message && <FieldError>{message}</FieldError>}
+        <ActionButton type="submit" disabled={isPending} className="mt-2">
+          {isPending ? "Creating account..." : "Create account"}
         </ActionButton>
       </form>
-      <p className="text-center">
-        Already have an account? <Link url="/login">Login</Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 };
 

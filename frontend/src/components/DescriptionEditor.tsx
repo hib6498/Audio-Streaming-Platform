@@ -6,6 +6,8 @@ import { updateDescription } from "@/services/profileService";
 import ActionButton from "./ActionButton";
 import LabelTextArea from "./LabelTextArea";
 import Modal from "./Modal";
+import FieldError from "./FieldError";
+import Icon from "./Icon";
 
 const MAX_LENGTH = 500;
 
@@ -44,13 +46,14 @@ const DescriptionEditor: React.FC<{ description: string | null }> = ({
 
   return (
     <>
-      <button
-        type="button"
+      <ActionButton
+        variant="secondary"
         onClick={openDialog}
-        className="bg-gray-950 px-3 w-fit underline underline-offset-4 cursor-pointer hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
+        className="min-h-10 w-fit px-4 text-sm"
       >
+        <Icon name="edit" className="size-4" />
         {description ? "Edit description" : "Add a description"}
-      </button>
+      </ActionButton>
       {open && (
         <Modal title="Edit description" onClose={() => setOpen(false)}>
           <form onSubmit={onSubmit} className="flex flex-col gap-3">
@@ -61,21 +64,17 @@ const DescriptionEditor: React.FC<{ description: string | null }> = ({
               value={text}
               onChange={setText}
             />
-            {message && (
-              <p role="alert" className="text-red-400">
-                {message}
-              </p>
-            )}
+            {message && <FieldError>{message}</FieldError>}
             <div className="flex gap-3 justify-end mt-2">
               <ActionButton
-                type="button"
+                variant="ghost"
                 onClick={() => setOpen(false)}
                 disabled={saving}
-                className="w-fit px-6 text-base bg-transparent text-white"
+                className="w-fit"
               >
                 Cancel
               </ActionButton>
-              <ActionButton type="submit" disabled={saving} className="w-fit px-6 text-base">
+              <ActionButton type="submit" disabled={saving} className="w-fit">
                 {saving ? "Saving..." : "Save"}
               </ActionButton>
             </div>

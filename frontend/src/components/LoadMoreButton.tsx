@@ -14,10 +14,10 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
   if (!hasNextPage) return null;
   return (
     <ActionButton
-      type="button"
+      variant="secondary"
       onClick={onClick}
       disabled={isFetching}
-      className="w-fit px-6 text-base mx-auto mt-2"
+      className="mx-auto my-2 w-fit shrink-0 self-center"
     >
       {isFetching ? "Loading..." : "Load more"}
     </ActionButton>

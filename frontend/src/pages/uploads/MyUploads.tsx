@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { cn } from "@sglara/cn";
+import ActionButton from "@/components/ActionButton";
+import Icon from "@/components/Icon";
+import { StateMessage, TrackListSkeleton } from "@/components/State";
 import type { TrackStatus } from "@/api/types";
 import { getMyTracks } from "@/services/trackService";
 import TrackCard from "@/components/TrackCard";
@@ -19,6 +23,7 @@ const STATUSES: { value: TrackStatus | ""; label: string }[] = [
 const MyUploads: React.FC = () => {
   const { user, isReady } = useAuth();
   const { play } = useMusicPlayer();
+  const navigate = useNavigate();
   const [status, setStatus] = useState<TrackStatus | "">("");
 
   const tracks = usePagedQuery(
@@ -27,48 +32,78 @@ const MyUploads: React.FC = () => {
     !!user,
   );
 
-  if (!isReady) return <p className="p-4">Loading...</p>;
+  if (!isReady) return <TrackListSkeleton />;
   if (!user) {
     return (
-      <p className="p-4">
-        <Link to="/login" className="underline">
-          Log in
-        </Link>{" "}
-        to see your uploads.
-      </p>
+      <StateMessage
+        title="Log in to see your uploads"
+        className="mt-6"
+        action={
+          <Link to="/login" className="font-semibold text-accent underline underline-offset-4">
+            Go to log in
+          </Link>
+        }
+      />
     );
   }
 
   return (
-    <section className="max-w-6xl mx-auto px-4 py-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <h1 className="text-2xl font-extrabold">My uploads</h1>
-        <label className="flex items-center gap-2">
-          <span className="font-semibold">Status</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.currentTarget.value as TrackStatus | "")}
-            className="border border-white/50 rounded-md p-2 bg-black"
-          >
-            {STATUSES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+    <section className="flex flex-col gap-5 py-2" aria-labelledby="uploads-heading">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 id="uploads-heading" className="font-display text-3xl font-extrabold sm:text-4xl">
+          My uploads
+        </h1>
+        <ActionButton
+          className="min-h-10 w-fit px-4"
+          onClick={() => navigate("/upload")}
+        >
+          <Icon name="upload" className="size-4.5" />
+          Upload a track
+        </ActionButton>
       </div>
 
-      {tracks.isLoading && <p>Loading...</p>}
-      {tracks.isError && <p role="alert">Could not load your uploads.</p>}
-      {tracks.isSuccess && tracks.items.length === 0 && (
-        <p className="opacity-70">
-          Nothing here yet.{" "}
-          <Link to="/upload" className="underline">
-            Upload a track
-          </Link>
-        </p>
+      <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+        {STATUSES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={status === option.value}
+            onClick={() => setStatus(option.value)}
+            className={cn(
+              "min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors",
+              status === option.value
+                ? "border-accent bg-accent-soft text-accent-strong"
+                : "border-line-strong text-fg-muted hover:bg-hover hover:text-fg",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {tracks.isLoading && <TrackListSkeleton />}
+      {tracks.isError && (
+        <StateMessage tone="error" title="Could not load your uploads">
+          Refresh the page to try again.
+        </StateMessage>
       )}
+      {tracks.isSuccess && tracks.items.length === 0 && (
+        <StateMessage
+          title={status ? "Nothing with this status" : "No uploads yet"}
+          action={
+            !status ? (
+              <Link to="/upload" className="font-semibold text-accent underline underline-offset-4">
+                Upload your first track
+              </Link>
+            ) : undefined
+          }
+        >
+          {status
+            ? "Try another filter to see the rest of your tracks."
+            : "Tracks you upload will be listed here, whatever their status."}
+        </StateMessage>
+      )}
+      <h2 className="sr-only">Your tracks</h2>
       <div className="flex flex-col">
         {tracks.items.map((track) => (
           <TrackCard

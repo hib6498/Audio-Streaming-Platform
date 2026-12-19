@@ -5,6 +5,7 @@ import ReactCrop, { type Crop, type PixelCrop } from "react-image-crop";
 import { convertToPixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import ActionButton from "@/components/ActionButton";
+import FieldError from "@/components/FieldError";
 
 import setCanvasPreview from "@/lib/setCanvasPreview";
 import { compressImage } from "@/utils/imageUtils";
@@ -106,10 +107,11 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
   };
 
   return (
-    <div className="">
+    <div className="flex flex-col gap-4">
+      <h2 className="font-display text-xl font-bold">Crop your photo</h2>
       <div
         className={cn(
-          "container flex items-center justify-center border w-fit h-fit mx-auto my-3 bg-gray-700 relative",
+          "relative mx-auto flex h-fit w-fit max-w-full items-center justify-center overflow-hidden rounded-lg bg-raised",
           "min-w-" + MIN_DIMENSION,
         )}
       >
@@ -125,7 +127,7 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
           <img
             ref={imageRef}
             src={image.src}
-            alt="Upload"
+            alt="The photo you chose, with a crop outline"
             style={{ maxHeight: "50vh" }}
             onLoad={onImageLoad}
           />
@@ -134,11 +136,11 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
         {/* Canvas Preview (always rendered but shown/hidden using styles) */}
         <div
           className={cn(
-            "absolute flex items-center justify-center inset-0 bg-black",
+            "absolute inset-0 flex items-center justify-center bg-canvas",
             { hidden: !showPreview },
           )}
         >
-          <div className="rounded-full overflow-clip object-contain border">
+          <div className="overflow-clip rounded-full border border-line-strong object-contain">
             <canvas
               ref={canvasPreviewRef}
               style={{
@@ -151,27 +153,29 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
       </div>
 
       {image && crop ? (
-        <div className="size-fit mx-auto space-x-2">
+        <div
+          role="group"
+          aria-label="View"
+          className="mx-auto flex gap-1 rounded-full bg-raised p-1"
+        >
           <button
             type="button"
+            aria-pressed={!showPreview}
             onClick={() => setShowPreview(false)}
             className={cn(
-              "p-2 cursor-pointer",
-              !showPreview
-                ? "dark:bg-blue-800/30 bg-blue-50 dark:text-white text-blue-600 border-blue-300"
-                : "text-gray-500 border-transparent",
+              "min-h-9 rounded-full px-4 text-sm font-semibold transition-colors",
+              !showPreview ? "bg-fg text-canvas" : "text-fg-muted hover:text-fg",
             )}
           >
             Crop
           </button>
           <button
             type="button"
+            aria-pressed={showPreview}
             onClick={previewCroppedImage}
             className={cn(
-              "p-2 cursor-pointer",
-              showPreview
-                ? "dark:bg-blue-800/30 bg-blue-50 dark:text-white text-blue-600 border-blue-300"
-                : "text-gray-500 border-transparent",
+              "min-h-9 rounded-full px-4 text-sm font-semibold transition-colors",
+              showPreview ? "bg-fg text-canvas" : "text-fg-muted hover:text-fg",
             )}
           >
             Preview
@@ -179,18 +183,13 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image, onUpdate }) => {
         </div>
       ) : null}
       <ActionButton
-        type="button"
         onClick={updateProfileAvatar}
         disabled={!crop || isPending}
-        className="w-fit px-6 disabled:opacity-50 ml-auto"
+        className="ml-auto w-fit"
       >
-        {isPending ? "Saving..." : "Save"}
+        {isPending ? "Saving..." : "Save photo"}
       </ActionButton>
-      {errorMessage && (
-        <p role="alert" className="text-red-400 mt-2">
-          {errorMessage}
-        </p>
-      )}
+      {errorMessage && <FieldError>{errorMessage}</FieldError>}
     </div>
   );
 };

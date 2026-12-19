@@ -2,6 +2,12 @@ import ArtistCard from "@/components/ArtistCard";
 import AlbumCard from "@/components/AlbumCard";
 import TrackCard from "@/components/TrackCard";
 import LoadMoreButton from "@/components/LoadMoreButton";
+import {
+  CardRailSkeleton,
+  SectionHeading,
+  StateMessage,
+  TrackListSkeleton,
+} from "@/components/State";
 import usePagedQuery from "@/hooks/usePagedQuery";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
 import { getArtists } from "@/services/artistService";
@@ -16,17 +22,23 @@ const Home: React.FC = () => {
   const tracks = usePagedQuery(["tracks"], (page) => getTracks(page));
 
   return (
-    <section className="py-5 px-8 flex flex-col gap-8 max-w-6xl mx-auto">
-      <section className="flex flex-col gap-3" aria-labelledby="home-playlists">
-        <h2 id="home-playlists" className="text-2xl font-extrabold">
-          Playlists
-        </h2>
-        <div className="w-full h-fit flex gap-5 py-1 items-center px-1 overflow-x-auto">
-          {playlists.isLoading && <p>Loading...</p>}
-          {playlists.isError && <p role="alert">Could not load playlists.</p>}
-          {playlists.isSuccess && playlists.items.length === 0 && (
-            <p className="opacity-70">No playlists yet.</p>
-          )}
+    <div className="flex flex-col gap-12 py-2">
+      <h1 className="sr-only">Home</h1>
+
+      <section className="flex flex-col gap-4" aria-labelledby="home-playlists">
+        <SectionHeading id="home-playlists">Playlists</SectionHeading>
+        {playlists.isLoading && <CardRailSkeleton />}
+        {playlists.isError && (
+          <StateMessage tone="error" title="Could not load playlists">
+            Check your connection and refresh the page.
+          </StateMessage>
+        )}
+        {playlists.isSuccess && playlists.items.length === 0 && (
+          <StateMessage icon="list" title="No playlists yet">
+            Add a track to a new playlist from any track&apos;s menu.
+          </StateMessage>
+        )}
+        <div className="rail -mx-2 flex items-start gap-3 overflow-x-auto px-2 pb-2">
           {playlists.items.map((playlist) => (
             <AlbumCard key={playlist.playlistId} playlist={playlist} />
           ))}
@@ -38,16 +50,20 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="home-artists">
-        <h2 id="home-artists" className="text-2xl font-extrabold">
-          Artists
-        </h2>
-        <div className="w-full h-fit flex gap-5 py-1 items-center px-1 overflow-x-auto">
-          {artists.isLoading && <p>Loading...</p>}
-          {artists.isError && <p role="alert">Could not load artists.</p>}
-          {artists.isSuccess && artists.items.length === 0 && (
-            <p className="opacity-70">No artists yet.</p>
-          )}
+      <section className="flex flex-col gap-4" aria-labelledby="home-artists">
+        <SectionHeading id="home-artists">Artists</SectionHeading>
+        {artists.isLoading && <CardRailSkeleton round />}
+        {artists.isError && (
+          <StateMessage tone="error" title="Could not load artists">
+            Check your connection and refresh the page.
+          </StateMessage>
+        )}
+        {artists.isSuccess && artists.items.length === 0 && (
+          <StateMessage title="No artists yet">
+            Artists show up once they have published a track.
+          </StateMessage>
+        )}
+        <div className="rail -mx-2 flex items-start gap-2 overflow-x-auto px-2 pb-2">
           {artists.items.map((user) => (
             <ArtistCard key={user.userId} user={user} />
           ))}
@@ -59,16 +75,20 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      <section className="flex flex-col gap-1" aria-labelledby="home-tracks">
-        <h2 id="home-tracks" className="text-2xl font-extrabold">
-          Recent tracks
-        </h2>
-        <div className="w-full h-fit flex flex-col">
-          {tracks.isLoading && <p>Loading...</p>}
-          {tracks.isError && <p role="alert">Could not load tracks.</p>}
-          {tracks.isSuccess && tracks.items.length === 0 && (
-            <p className="opacity-70">No tracks yet.</p>
-          )}
+      <section className="flex flex-col gap-4" aria-labelledby="home-tracks">
+        <SectionHeading id="home-tracks">Recent tracks</SectionHeading>
+        {tracks.isLoading && <TrackListSkeleton />}
+        {tracks.isError && (
+          <StateMessage tone="error" title="Could not load tracks">
+            Check your connection and refresh the page.
+          </StateMessage>
+        )}
+        {tracks.isSuccess && tracks.items.length === 0 && (
+          <StateMessage title="No tracks yet">
+            Tracks appear here as soon as someone uploads and publishes one.
+          </StateMessage>
+        )}
+        <div className="flex flex-col">
           {tracks.items.map((track) => (
             <TrackCard
               key={track.trackId}
@@ -76,14 +96,14 @@ const Home: React.FC = () => {
               playTrack={() => void play(track)}
             />
           ))}
-          <LoadMoreButton
-            hasNextPage={tracks.hasNextPage}
-            isFetching={tracks.isFetchingNextPage}
-            onClick={() => void tracks.fetchNextPage()}
-          />
         </div>
+        <LoadMoreButton
+          hasNextPage={tracks.hasNextPage}
+          isFetching={tracks.isFetchingNextPage}
+          onClick={() => void tracks.fetchNextPage()}
+        />
       </section>
-    </section>
+    </div>
   );
 };
 

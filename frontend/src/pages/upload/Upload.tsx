@@ -5,6 +5,9 @@ import BrandMark from "@/components/BrandMark";
 import CloseButton from "@/components/CloseButton";
 import LabelInput from "@/components/LabelInput";
 import ActionButton from "@/components/ActionButton";
+import FieldError from "@/components/FieldError";
+import Icon from "@/components/Icon";
+import { StateMessage } from "@/components/State";
 import useAuth from "@/hooks/useAuth";
 import { fieldErrors, messageFor } from "@/api/errors";
 import {
@@ -129,230 +132,233 @@ const Upload: React.FC = () => {
   const status = track.data?.status;
   const busy = phase.kind === "uploading" || phase.kind === "completing";
 
+  const statusLine = (() => {
+    if (phase.kind === "uploading")
+      return (
+        <div className="mt-1.5 flex items-center gap-3">
+          <progress
+            value={Math.round(phase.progress * 100)}
+            max={100}
+            aria-label="Upload progress"
+            className="h-2 flex-1"
+          />
+          <span className="shrink-0 text-xs text-fg-muted">
+            {Math.round(phase.progress * 100)}%
+          </span>
+        </div>
+      );
+    if (phase.kind === "completing")
+      return <p className="mt-1 text-sm text-fg-muted">Finishing...</p>;
+    if (phase.kind === "error")
+      return <FieldError className="mt-1">{phase.message}</FieldError>;
+    if (phase.kind === "sent" && track.isError)
+      return (
+        <FieldError className="mt-1">
+          Could not check the processing status.
+        </FieldError>
+      );
+    if (phase.kind === "sent" && status === "READY")
+      return (
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-success">
+          <Icon name="check" className="size-4" />
+          Your track is ready to play.
+        </p>
+      );
+    if (phase.kind === "sent" && status === "FAILED")
+      return (
+        <FieldError className="mt-1">
+          Processing failed
+          {track.data?.failureReason ? `: ${track.data.failureReason}` : "."}
+        </FieldError>
+      );
+    if (phase.kind === "sent")
+      return (
+        <p className="mt-1 text-sm text-fg-muted">
+          Uploaded. {status === "ENCODING" ? "Processing the audio..." : "Processing..."}
+        </p>
+      );
+    return null;
+  })();
+
   return (
-    <div>
-      <section className="px-4 py-1.5 bg-black">
-        <div className="flex items-center">
+    <div className="min-h-full">
+      <header className="sticky top-0 z-10 border-b border-line bg-canvas/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4 sm:px-6">
           <BrandMark to="/" iconClassName="size-8" />
-          <p className="font-bold text-xl px-2">Upload</p>
+          <span aria-hidden="true" className="h-5 w-px bg-line-strong" />
+          <p className="font-display text-lg font-bold">Upload</p>
           <CloseButton
             onClick={() => navigate(-1)}
-            className="size-12 ml-auto hover:bg-gray-900 rounded-full p-2 cursor-pointer duration-200 border border-gray-500"
+            className="ml-auto border border-line-strong"
           />
         </div>
-      </section>
+      </header>
 
-      {isReady && !user ? (
-        <section className="my-8 px-5 max-w-5xl mx-auto">
-          <h1 className="text-3xl font-bold tracking-tight py-3">
-            Log in to upload
-          </h1>
-          <p>
-            <Link to="/login" className="underline">
-              Log in
-            </Link>{" "}
-            or{" "}
-            <Link to="/register" className="underline">
-              create an account
-            </Link>{" "}
-            to upload tracks.
-          </p>
-        </section>
-      ) : !file ? (
-        <section className="my-2 px-5 max-w-5xl mx-auto">
-          <h1 className="text-3xl font-bold tracking-tight py-3">
-            Upload your audio files
-          </h1>
-          <p className="pt-1">
-            Use MP3, OGG, FLAC, WAV, M4A/MP4, AAC or Opus. The maximum file
-            size is 200 MB.
-          </p>
-          <FileDragAndDrop onFileSelected={onFileSelected} />
-        </section>
-      ) : (
-        <form
-          onSubmit={onSubmit}
-          noValidate
-          className="my-8 px-5 max-w-5xl mx-auto flex flex-col gap-6"
-        >
-          <h1 className="text-3xl font-bold tracking-tight">Track info</h1>
-
-          <div
-            role="status"
-            className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-lg px-4 py-3"
-          >
-            <div
-              aria-hidden="true"
-              className="size-10 bg-white/10 rounded flex items-center justify-center shrink-0"
-            >
-              🎵
-            </div>
-            <div className="flex flex-col flex-1 min-w-0">
-              <span className="text-sm font-medium truncate">{file.name}</span>
-              {phase.kind === "uploading" && (
-                <div className="flex items-center gap-2 mt-1">
-                  <progress
-                    value={Math.round(phase.progress * 100)}
-                    max={100}
-                    aria-label="Upload progress"
-                    className="flex-1 h-2 accent-accent"
-                  />
-                  <span className="text-xs text-white/70 shrink-0">
-                    Uploading {Math.round(phase.progress * 100)}%
-                  </span>
-                </div>
-              )}
-              {phase.kind === "completing" && (
-                <span className="text-xs text-white/70 mt-1">Finishing...</span>
-              )}
-              {phase.kind === "sent" && !status && (
-                <span className="text-xs text-white/70 mt-1">
-                  ✓ Uploaded. Processing...
-                </span>
-              )}
-              {phase.kind === "sent" && status === "ENCODING" && (
-                <span className="text-xs text-white/70 mt-1">
-                  ✓ Uploaded. Processing the audio...
-                </span>
-              )}
-              {phase.kind === "sent" && status === "READY" && (
-                <span className="text-xs text-green-400 mt-1">
-                  ✓ Your track is ready to play.
-                </span>
-              )}
-              {phase.kind === "sent" && status === "FAILED" && (
-                <span className="text-xs text-red-400 mt-1">
-                  ✗ Processing failed
-                  {track.data?.failureReason
-                    ? `: ${track.data.failureReason}`
-                    : "."}
-                </span>
-              )}
-              {phase.kind === "sent" && track.isError && (
-                <span className="text-xs text-red-400 mt-1">
-                  Could not check the processing status.
-                </span>
-              )}
-              {phase.kind === "error" && (
-                <span className="text-xs text-red-400 mt-1">
-                  ✗ {phase.message}
-                </span>
-              )}
-            </div>
-            {(phase.kind === "error" || status === "FAILED") && (
-              <ActionButton
-                type="button"
-                onClick={() => (file ? onFileSelected(file) : startOver())}
-                className="w-fit px-4 text-sm shrink-0"
-              >
-                Try again
-              </ActionButton>
-            )}
-          </div>
-
-          <div className="flex flex-col md:flex-row gap-8 lg:gap-26">
-            <div className="w-full max-w-125 md:w-125 shrink-0">
-              <button
-                type="button"
-                onClick={() => artworkInputRef.current?.click()}
-                aria-label={artwork ? "Change artwork" : "Add artwork"}
-                className="block w-full aspect-square cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                {artworkPreview ? (
-                  <img
-                    src={artworkPreview}
-                    alt="Selected artwork"
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <span className="size-full border-dashed border hover:border-white duration-200 flex flex-col items-center justify-center text-white/70">
-                    <span
-                      aria-hidden="true"
-                      className="block text-center w-full text-5xl font-extralight"
-                    >
-                      +
-                    </span>
-                    Add artwork
-                  </span>
-                )}
-              </button>
-              <input
-                ref={artworkInputRef}
-                onChange={(e) => {
-                  onArtworkChange(e.currentTarget.files?.[0]);
-                  e.currentTarget.value = "";
-                }}
-                className="hidden"
-                type="file"
-                name="artwork"
-                accept={ARTWORK_TYPES.join(",")}
-                aria-label="Artwork image"
-              />
-              <p className="text-xs text-white/70 mt-2">
-                JPEG, PNG or WebP, up to 5 MB.
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        {isReady && !user ? (
+          <StateMessage
+            icon="upload"
+            title="Log in to upload"
+            action={
+              <p className="text-fg-muted">
+                <Link to="/login" className="font-semibold text-accent underline underline-offset-4">
+                  Log in
+                </Link>{" "}
+                or{" "}
+                <Link to="/register" className="font-semibold text-accent underline underline-offset-4">
+                  create an account
+                </Link>{" "}
+                to share your tracks.
               </p>
-              {artworkError && (
-                <p role="alert" className="text-sm text-red-400">
-                  {artworkError}
-                </p>
+            }
+          />
+        ) : !file ? (
+          <section className="animate-rise">
+            <h1 className="font-display text-3xl font-extrabold sm:text-4xl">
+              Upload your audio
+            </h1>
+            <p className="mt-2 max-w-prose text-fg-muted">
+              Use MP3, OGG, FLAC, WAV, M4A/MP4, AAC or Opus. The maximum file
+              size is 200 MB.
+            </p>
+            <FileDragAndDrop onFileSelected={onFileSelected} />
+          </section>
+        ) : (
+          <form
+            onSubmit={onSubmit}
+            noValidate
+            className="flex animate-rise flex-col gap-8"
+          >
+            <h1 className="font-display text-3xl font-extrabold sm:text-4xl">
+              Track details
+            </h1>
+
+            <div
+              role="status"
+              className="flex items-center gap-4 rounded-card border border-line bg-panel px-4 py-3"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"
+              >
+                <Icon name="note" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{file.name}</p>
+                {statusLine}
+              </div>
+              {(phase.kind === "error" || status === "FAILED") && (
+                <ActionButton
+                  variant="secondary"
+                  onClick={() => (file ? onFileSelected(file) : startOver())}
+                  className="min-h-10 w-fit shrink-0 px-4 text-sm"
+                >
+                  Try again
+                </ActionButton>
               )}
             </div>
 
-            <div className="w-full flex flex-col gap-3">
-              <LabelInput
-                label="Track name"
-                name="title"
-                error={errors.title}
-                inputProps={{
-                  value: titleFromFileName(file.name),
-                  maxLength: MAX_TITLE_LENGTH,
-                  required: true,
-                }}
-              />
-              <LabelInput
-                name="artist_ids"
-                label="Featured artist ids (separate by commas)"
-                error={errors.artists}
-                inputProps={{ inputMode: "numeric", autoComplete: "off" }}
-              />
-              {formMessage && (
-                <p role="alert" className="text-red-400">
-                  {formMessage}
-                </p>
-              )}
-              <div role="status">
-                {saved && <p className="text-green-400">✓ Saved</p>}
-              </div>
-              <div className="flex gap-3 flex-wrap">
-                <ActionButton
-                  type="submit"
-                  className="w-fit px-8"
-                  disabled={phase.kind !== "sent" || saving}
+            <div className="flex flex-col gap-8 md:flex-row lg:gap-14">
+              <div className="w-full max-w-sm shrink-0 md:w-80">
+                <button
+                  type="button"
+                  onClick={() => artworkInputRef.current?.click()}
+                  aria-label={artwork ? "Change artwork" : "Add artwork"}
+                  className="group block aspect-square w-full overflow-hidden rounded-card"
                 >
-                  {busy ? "Uploading..." : saving ? "Saving..." : "Save details"}
-                </ActionButton>
-                {status === "READY" && user && (
-                  <Link
-                    to={`/user/${user.userId}`}
-                    className="underline self-center"
+                  {artworkPreview ? (
+                    <span className="relative block size-full">
+                      <img
+                        src={artworkPreview}
+                        alt="Selected artwork"
+                        className="size-full object-cover"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-canvas/60 font-semibold opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
+                        Change artwork
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="flex size-full flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-line-strong text-fg-muted transition-colors group-hover:border-accent group-hover:text-fg">
+                      <Icon name="camera" className="size-9" />
+                      <span className="font-semibold">Add artwork</span>
+                    </span>
+                  )}
+                </button>
+                <input
+                  ref={artworkInputRef}
+                  onChange={(e) => {
+                    onArtworkChange(e.currentTarget.files?.[0]);
+                    e.currentTarget.value = "";
+                  }}
+                  className="hidden"
+                  type="file"
+                  name="artwork"
+                  accept={ARTWORK_TYPES.join(",")}
+                  aria-label="Artwork image"
+                />
+                <p className="mt-2 text-xs text-fg-subtle">
+                  JPEG, PNG or WebP, up to 5 MB.
+                </p>
+                {artworkError && <FieldError>{artworkError}</FieldError>}
+              </div>
+
+              <div className="flex w-full flex-col gap-4">
+                <LabelInput
+                  label="Track name"
+                  name="title"
+                  error={errors.title}
+                  inputProps={{
+                    value: titleFromFileName(file.name),
+                    maxLength: MAX_TITLE_LENGTH,
+                    required: true,
+                  }}
+                />
+                <LabelInput
+                  name="artist_ids"
+                  label="Featured artist ids (separate by commas)"
+                  error={errors.artists}
+                  inputProps={{ inputMode: "numeric", autoComplete: "off" }}
+                />
+                {formMessage && <FieldError>{formMessage}</FieldError>}
+                <div role="status">
+                  {saved && (
+                    <p className="flex items-center gap-1.5 text-success">
+                      <Icon name="check" className="size-4" />
+                      Saved
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <ActionButton
+                    type="submit"
+                    className="w-fit px-8"
+                    disabled={phase.kind !== "sent" || saving}
                   >
-                    View your tracks
-                  </Link>
-                )}
-                {phase.kind !== "uploading" && (
-                  <button
-                    type="button"
-                    onClick={startOver}
-                    className="underline self-center cursor-pointer"
-                  >
-                    Upload another file
-                  </button>
-                )}
+                    {busy ? "Uploading..." : saving ? "Saving..." : "Save details"}
+                  </ActionButton>
+                  {status === "READY" && user && (
+                    <Link
+                      to={`/user/${user.userId}`}
+                      className="font-semibold text-accent underline underline-offset-4"
+                    >
+                      View your tracks
+                    </Link>
+                  )}
+                  {phase.kind !== "uploading" && (
+                    <ActionButton
+                      variant="ghost"
+                      onClick={startOver}
+                      className="w-fit"
+                    >
+                      Upload another file
+                    </ActionButton>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </form>
-      )}
+          </form>
+        )}
+      </main>
     </div>
   );
 };

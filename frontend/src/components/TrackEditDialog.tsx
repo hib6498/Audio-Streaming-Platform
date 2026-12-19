@@ -12,6 +12,7 @@ import {
 import ActionButton from "./ActionButton";
 import LabelInput from "./LabelInput";
 import Modal from "./Modal";
+import FieldError from "./FieldError";
 
 interface TrackEditDialogProps {
   track: Track;
@@ -89,8 +90,8 @@ const TrackEditDialog: React.FC<TrackEditDialogProps> = ({ track, onClose }) => 
             autoComplete: "off",
           }}
         />
-        <div>
-          <label htmlFor="edit-artwork" className="block text-md font-semibold">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="edit-artwork" className="text-sm font-semibold text-fg-muted">
             Replace artwork (JPEG, PNG or WebP, up to 5 MB)
           </label>
           <input
@@ -106,29 +107,25 @@ const TrackEditDialog: React.FC<TrackEditDialogProps> = ({ track, onClose }) => 
               setArtwork(problem ? null : file);
               setErrors((prev) => ({ ...prev, artwork: problem ?? undefined }));
             }}
-            className="block w-full my-1"
+            className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-full file:border-0 file:bg-raised file:px-4 file:py-2 file:font-semibold file:text-fg hover:file:bg-hover"
           />
           {errors.artwork && (
-            <p id="edit-artwork-error" role="alert" className="text-sm text-red-400">
-              {errors.artwork}
-            </p>
+            <FieldError id="edit-artwork-error">{errors.artwork}</FieldError>
           )}
         </div>
         {message && (
-          <p role="alert" className="text-red-400">
-            {message}
-          </p>
+          <FieldError>{message}</FieldError>
         )}
-        <div className="flex gap-3 justify-end mt-2">
+        <div className="mt-2 flex justify-end gap-3">
           <ActionButton
-            type="button"
+            variant="ghost"
             onClick={onClose}
             disabled={saving}
-            className="w-fit px-6 text-base bg-transparent text-white"
+            className="w-fit"
           >
             Cancel
           </ActionButton>
-          <ActionButton type="submit" disabled={saving} className="w-fit px-6 text-base">
+          <ActionButton type="submit" disabled={saving} className="w-fit">
             {saving ? "Saving..." : "Save"}
           </ActionButton>
         </div>

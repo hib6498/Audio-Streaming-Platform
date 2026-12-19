@@ -24,7 +24,12 @@ const BrandMark: React.FC<BrandMarkProps> = ({
   const content = (
     <>
       <RippleLogo className={cn("text-accent", iconClassName)} />
-      <span className={cn("font-semibold tracking-tight", textClassName)}>
+      <span
+        className={cn(
+          "font-display font-bold tracking-tight",
+          textClassName,
+        )}
+      >
         {BRAND_NAME}
       </span>
     </>
@@ -35,7 +40,7 @@ const BrandMark: React.FC<BrandMarkProps> = ({
       <Link
         to={to}
         className={cn(
-          "inline-flex items-center gap-2 rounded-md text-white hover:text-accent duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          "inline-flex items-center gap-2 rounded-md text-fg transition-colors hover:text-accent-strong",
           className,
         )}
       >

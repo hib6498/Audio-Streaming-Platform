@@ -1,18 +1,21 @@
-import PlayIcon from "@/components/PlayIcon";
-import PauseIcon from "@/components/PauseIcon";
-import VolumeIcon from "@/components/VolumeIcon";
-import useMusicPlayer from "@/hooks/useMusicPlayer";
-import expandIcon from "@/assets/fullscreen.svg";
-import minimizeIcon from "@/assets/minimize.svg";
-import { cn } from "@sglara/cn";
+import type { CSSProperties } from "react";
 import { useState } from "react";
+import { cn } from "@sglara/cn";
+import Cover from "@/components/Cover";
+import Icon from "@/components/Icon";
+import FieldError from "@/components/FieldError";
+import useMusicPlayer from "@/hooks/useMusicPlayer";
 import { resolveAudioUrl } from "@/api/urls";
 
 const fmt = (s: number) => {
+  if (!Number.isFinite(s) || s < 0) return "0:00";
   const m = Math.floor(s / 60);
   const sec = Math.floor(s % 60);
   return `${m}:${String(sec).padStart(2, "0")}`;
 };
+
+const fillOf = (percent: number): CSSProperties =>
+  ({ "--fill": `${Math.min(100, Math.max(0, percent))}%` }) as CSSProperties;
 
 export const MusicPlayer = () => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -42,84 +45,90 @@ export const MusicPlayer = () => {
   const progress = duration ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div
+    <section
+      aria-label="Music player"
       className={cn(
-        "fixed flex flex-col w-full bottom-0",
-        isFullscreen ? "h-full z-10" : "max-h-18",
+        "fixed inset-x-0 bottom-0 z-40 flex flex-col",
+        isFullscreen && "top-0",
       )}
     >
       {isFullscreen && (
-        <div className="relative flex-1 justify-center items-center flex">
-          <div className="bg-black absolute -z-1 h-full w-full"></div>
-          <div className="z-5 w-lg size-fit rounded-md overflow-hidden border">
-            {artwork ? (
-              <img
-                src={artwork}
-                className="object-cover"
-                alt={`Cover art for ${current?.title ?? "the current track"}`}
-              />
+        <div className="relative isolate flex flex-1 flex-col items-center justify-center gap-6 overflow-hidden px-6 py-8">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-20 scale-125 bg-raised bg-cover bg-center blur-3xl"
+            style={artwork ? { backgroundImage: `url(${artwork})` } : undefined}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-canvas/80"
+          />
+          <Cover
+            src={artwork}
+            className="w-[min(78vw,26rem,50dvh)] shadow-pop"
+          />
+          <div className="max-w-xl text-center">
+            {current ? (
+              <>
+                <p className="font-display text-2xl font-extrabold sm:text-4xl">
+                  {current.title}
+                </p>
+                <p className="mt-1 text-lg text-fg-muted">{artistLabel}</p>
+              </>
             ) : (
-              <div className="size-64 bg-gray-800 flex items-center justify-center text-gray-600">
-                No track selected
-              </div>
+              <p className="text-lg text-fg-muted">
+                Nothing is playing. Pick a track to start listening.
+              </p>
             )}
           </div>
         </div>
       )}
-      <div className="relative h-18 shrink-0 border-t bg-black px-5">
-        <div role="alert">
-          {error && (
-            <p className="absolute bottom-full left-5 bg-black text-red-400 text-sm px-3 py-1 border border-b-0 border-red-400/50 rounded-t-md">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="max-w-6xl h-full gap-8 flex items-center justify-between mx-auto">
-          <div className="flex gap-4 items-center">
-            <div className="size-11 shrink-0 rounded-md overflow-hidden bg-white/20">
-              {artwork ? (
-                <img
-                  src={artwork}
-                  className="size-full object-cover"
-                  alt=""
-                />
-              ) : (
-                <div className="size-full flex items-center justify-center text-gray-600"></div>
-              )}
-            </div>
 
-            <div className="max-w-36 w-fit min-w-0">
+      <div className="relative h-20 shrink-0 border-t border-line bg-panel/95 backdrop-blur-xl">
+        {error && (
+          <div role="alert" className="absolute bottom-full left-4 right-4 mb-2">
+            <FieldError className="w-fit rounded-lg border border-danger/40 bg-panel px-3 py-2">
+              {error}
+            </FieldError>
+          </div>
+        )}
+        <div className="mx-auto grid h-full max-w-6xl grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] md:gap-6">
+          {/* Now playing */}
+          <div className="flex min-w-0 items-center gap-3">
+            <Cover src={artwork} className="size-12 shrink-0 rounded-lg" />
+            <div className="min-w-0">
               {current ? (
                 <>
-                  <p className="text-[0.95em] font-medium truncate">
-                    {current.title}
-                  </p>
-                  <p className="text-xs text-gray-400 truncate">
-                    {artistLabel}
-                  </p>
+                  <p className="truncate font-semibold">{current.title}</p>
+                  <p className="truncate text-sm text-fg-muted">{artistLabel}</p>
                 </>
               ) : (
                 <>
-                  <div className="h-3.5 w-24 bg-white/20 rounded mb-1.5" />
-                  <div className="h-3 w-16 bg-white/10 rounded" />
+                  <p className="truncate font-semibold text-fg-muted">
+                    Nothing playing
+                  </p>
+                  <p className="truncate text-sm text-fg-subtle">
+                    Choose a track to begin
+                  </p>
                 </>
               )}
             </div>
           </div>
 
-          <div className="flex gap-3 w-full max-w-lg">
+          {/* Transport */}
+          <div className="flex min-w-0 items-center gap-3 md:order-none">
             <button
               type="button"
               onClick={toggle}
               aria-label={playing ? "Pause" : "Play"}
               disabled={!current}
-              className="size-10 rounded-full border flex items-center justify-center shrink-0 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-fg text-canvas transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
             >
-              {playing ? <PauseIcon /> : <PlayIcon />}
+              <Icon name={playing ? "pause" : "play"} className="size-5" />
             </button>
 
-            <div className="flex flex-1 items-center gap-2 min-w-0">
-              <span className="text-sm text-gray-400 w-8 text-right">
+            <div className="flex min-w-0 flex-1 items-center gap-2 max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:-translate-y-1/2 max-md:px-0">
+              <span className="w-10 shrink-0 text-right text-xs text-fg-muted max-md:hidden">
                 {fmt(currentTime)}
               </span>
               <input
@@ -128,20 +137,25 @@ export const MusicPlayer = () => {
                 max={100}
                 step={0.1}
                 aria-label="Seek"
+                aria-valuetext={`${fmt(currentTime)} of ${fmt(duration)}`}
                 value={progress}
                 disabled={!current}
+                style={fillOf(progress)}
                 onChange={(e) =>
                   seek((Number(e.target.value) / 100) * duration)
                 }
-                className="flex-1 min-w-0 h-1 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="min-w-0 flex-1 max-md:h-3 max-md:[&::-webkit-slider-thumb]:opacity-0 max-md:focus-visible:[&::-webkit-slider-thumb]:opacity-100"
               />
-              <span className="text-sm text-gray-400 w-8">{fmt(duration)}</span>
+              <span className="w-10 shrink-0 text-xs text-fg-muted max-md:hidden">
+                {fmt(duration)}
+              </span>
             </div>
           </div>
 
-          <div className="flex w-full max-w-50 lg:max-w-50 gap-3 shrink-0">
-            <div className="flex items-center gap-2">
-              <VolumeIcon />
+          {/* Volume and view */}
+          <div className="flex items-center justify-end gap-2">
+            <div className="hidden items-center gap-2 md:flex">
+              <Icon name="volume" className="text-fg-muted" />
               <input
                 type="range"
                 min={0}
@@ -150,8 +164,9 @@ export const MusicPlayer = () => {
                 aria-label="Volume"
                 value={volume}
                 disabled={!current}
+                style={fillOf(volume * 100)}
                 onChange={(e) => setVolume(Number(e.target.value))}
-                className="w-full h-1 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="w-24"
               />
             </div>
             <button
@@ -160,17 +175,14 @@ export const MusicPlayer = () => {
               aria-label={
                 isFullscreen ? "Minimize music player" : "Fullscreen music player"
               }
-              className="size-10 shrink-0 cursor-pointer rounded-full hover:bg-gray-600/20 focus-visible:outline-2 focus-visible:outline-accent"
+              aria-pressed={isFullscreen}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-hover hover:text-fg"
             >
-              <img
-                className={cn("invert-100", isFullscreen ? "p-0.5" : "p-2")}
-                src={isFullscreen ? minimizeIcon : expandIcon}
-                alt=""
-              />
+              <Icon name={isFullscreen ? "minimize" : "expand"} />
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

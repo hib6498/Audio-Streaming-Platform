@@ -1,4 +1,7 @@
 import { useId, type TextareaHTMLAttributes } from "react";
+import { cn } from "@sglara/cn";
+import { FIELD_CLASSES } from "./Input";
+import FieldError from "./FieldError";
 
 interface LabelTextAreaProps {
   name: string;
@@ -24,8 +27,8 @@ const LabelTextArea: React.FC<LabelTextAreaProps> = ({
   const errorId = `${id}-error`;
 
   return (
-    <div>
-      <label htmlFor={id} className="block text-md font-semibold">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold text-fg-muted">
         {label}
       </label>
       <textarea
@@ -37,19 +40,15 @@ const LabelTextArea: React.FC<LabelTextAreaProps> = ({
         onChange={(e) => onChange(e.currentTarget.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="border rounded-md p-2 my-0.5 w-full border-white/50 not-focus:hover:border-white duration-200"
+        className={cn(FIELD_CLASSES, "resize-y")}
         {...textAreaProps}
       />
       {maxLength !== undefined && (
-        <p className="text-xs text-white/70 text-right">
+        <p className="text-right text-xs text-fg-subtle">
           {value.length}/{maxLength}
         </p>
       )}
-      {error && (
-        <p id={errorId} role="alert" className="text-sm text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 };

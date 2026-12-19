@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import CloseButton from "./CloseButton";
 
 interface ModalProps {
   title: string;
@@ -29,12 +30,15 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children }) => {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-auto bg-black text-white border border-white/40 rounded-lg w-[min(92vw,32rem)] backdrop:bg-black/70"
+      className="m-auto w-[min(92vw,30rem)] max-h-[90dvh] overflow-y-auto rounded-2xl border border-line bg-panel text-fg shadow-pop backdrop:bg-canvas/80 backdrop:backdrop-blur-sm"
     >
-      <div className="p-6">
-        <h2 id={titleId} className="text-xl font-bold mb-4">
-          {title}
-        </h2>
+      <div className="p-5 sm:p-6">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 id={titleId} className="font-display text-xl font-bold">
+            {title}
+          </h2>
+          <CloseButton onClick={onClose} className="-mr-2 -mt-1.5" />
+        </div>
         {children}
       </div>
     </dialog>,

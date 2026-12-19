@@ -7,6 +7,7 @@ import ActionButton from "./ActionButton";
 import LabelInput from "./LabelInput";
 import LabelTextArea from "./LabelTextArea";
 import Modal from "./Modal";
+import FieldError from "./FieldError";
 
 const MAX_LENGTH = 255;
 
@@ -74,20 +75,18 @@ const PlaylistEditDialog: React.FC<PlaylistEditDialogProps> = ({
           error={errors.description}
         />
         {message && (
-          <p role="alert" className="text-red-400">
-            {message}
-          </p>
+          <FieldError>{message}</FieldError>
         )}
-        <div className="flex gap-3 justify-end mt-2">
+        <div className="mt-2 flex justify-end gap-3">
           <ActionButton
-            type="button"
+            variant="ghost"
             onClick={onClose}
             disabled={saving}
-            className="w-fit px-6 text-base bg-transparent text-white"
+            className="w-fit"
           >
             Cancel
           </ActionButton>
-          <ActionButton type="submit" disabled={saving} className="w-fit px-6 text-base">
+          <ActionButton type="submit" disabled={saving} className="w-fit">
             {saving ? "Saving..." : "Save"}
           </ActionButton>
         </div>

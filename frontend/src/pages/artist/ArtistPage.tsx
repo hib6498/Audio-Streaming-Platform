@@ -18,6 +18,15 @@ import { type SelectedFile } from "./SelectedFile.type";
 import { getPlaylistsForUser } from "@/services/playlistService";
 import AlbumCard from "@/components/AlbumCard";
 import DescriptionEditor from "@/components/DescriptionEditor";
+import EntityHeader from "@/components/EntityHeader";
+import Icon from "@/components/Icon";
+import {
+  CardRailSkeleton,
+  SectionHeading,
+  Skeleton,
+  StateMessage,
+  TrackListSkeleton,
+} from "@/components/State";
 
 const MIN_DIMENSION = 200;
 
@@ -71,8 +80,21 @@ const ArtistPage: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  if (isUserLoading) return <p className="p-4">Loading...</p>;
-  if (!user) return <p className="p-4">This artist could not be found.</p>;
+  if (isUserLoading) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-64 rounded-3xl" />
+        <TrackListSkeleton rows={4} />
+      </div>
+    );
+  }
+  if (!user) {
+    return (
+      <StateMessage tone="error" title="Artist not found" className="mt-6">
+        This artist could not be found. They may have been removed.
+      </StateMessage>
+    );
+  }
 
   // After the owner saves a new avatar the logged-in user's URL carries a cache
   // buster, so show that one on the owner's own page.
@@ -80,7 +102,7 @@ const ArtistPage: React.FC = () => {
     isOwner && loggedUser ? { ...user, avatarUrl: loggedUser.avatarUrl } : user;
 
   return (
-    <div key={id} className="max-w-6xl mx-auto px-4">
+    <div key={id} className="flex flex-col gap-10">
       {isOwner && showLayover && imageSrc && (
         <Layover
           closeCallback={() => {
@@ -88,7 +110,7 @@ const ArtistPage: React.FC = () => {
             setImageSrc(null);
           }}
         >
-          <div className="py-8 px-12 rounded-xl bg-black z-2 mx-auto">
+          <div className="w-full max-w-lg rounded-2xl border border-line bg-panel p-5 shadow-pop sm:p-8">
             <PhotoPreview
               image={imageSrc}
               onUpdate={() => setShowLayover(false)}
@@ -97,71 +119,63 @@ const ArtistPage: React.FC = () => {
         </Layover>
       )}
 
-      <section>
-        <div className="relative flex items-center gap-12 px-5 py-8 overflow-hidden">
-          <div
-            className="absolute inset-0 z-0"
-            style={{
-              backgroundImage: `url(${resolveAuthUrl(shownUser.avatarUrl)})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }}
-          >
-            <div className="w-full h-full backdrop-blur-xl scale-110"></div>
-          </div>
-          <div className="absolute inset-0 bg-black/70 z-0"></div>
-          <div className="relative z-10 flex items-center gap-12">
-            <div className="relative w-fit group">
-              <Avatar withHover={false} user={shownUser} size="large" />
-              {isOwner && (
-                <div className="flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 duration-200 absolute inset-0 overflow-clip justify-center">
-                  <div className="absolute opacity-40 z-1 bg-red-50 size-full rounded-full"></div>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    aria-label="Choose a new profile picture"
-                    name="avatar"
-                    className="size-px col-fit"
-                    onChange={selectImage}
-                    ref={inputRef}
-                  />
-                  <button
-                    onClick={() => {
-                      inputRef.current?.click();
-                      setShowLayover(true);
-                    }}
-                    className="bg-black z-2 h-fit mt-32 opacity-100 rounded-sm p-2 font-semibold hover:text-gray-500 cursor-pointer text-sm"
-                  >
-                    Update
-                  </button>
-                </div>
-              )}
-            </div>
-            <div>
-              <h1 className="bg-gray-950 text-2xl font-bold w-fit px-3">
-                {user.displayName}
-              </h1>
-              {user.description && (
-                <p className="bg-gray-950 opacity-85 px-3 w-fit max-w-prose">
-                  {user.description}
-                </p>
-              )}
-              {isOwner && <DescriptionEditor description={user.description} />}
-            </div>
-          </div>
-        </div>
-      </section>
+      <EntityHeader
+        backdrop={resolveAuthUrl(shownUser.avatarUrl)}
+        media={
+          isOwner ? (
+            <div className="group relative w-fit shrink-0">
+      <Avatar withHover={false} user={shownUser} size="large" />
+      <div className="absolute inset-0 flex items-end justify-center rounded-full bg-canvas/55 pb-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Choose a new profile picture"
+          name="avatar"
+          className="sr-only"
+          onChange={selectImage}
+          ref={inputRef}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            inputRef.current?.click();
+            setShowLayover(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full bg-panel px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-hover"
+        >
+          <Icon name="camera" className="size-4" />
+          Change
+        </button>
+      </div>
+    </div>
+          ) : (
+            <Avatar withHover={false} user={shownUser} size="large" />
+          )
+        }
+        eyebrow="Artist"
+        title={user.displayName}
+        description={user.description}
+        actions={
+          isOwner ? <DescriptionEditor description={user.description} /> : undefined
+        }
+      />
 
-      <section className="my-6 flex flex-col gap-2" aria-labelledby="artist-tracks">
-        <h2 id="artist-tracks" className="text-2xl font-extrabold">
-          Tracks
-        </h2>
-        {tracks.isLoading && <p>Loading...</p>}
-        {tracks.isError && <p role="alert">Could not load tracks.</p>}
-        {tracks.isSuccess && tracks.items.length === 0 && (
-          <p className="opacity-50">No tracks yet.</p>
+      <section className="flex flex-col gap-4" aria-labelledby="artist-tracks">
+        <SectionHeading id="artist-tracks">Tracks</SectionHeading>
+        {tracks.isLoading && <TrackListSkeleton rows={4} />}
+        {tracks.isError && (
+          <StateMessage tone="error" title="Could not load tracks">
+            Refresh the page to try again.
+          </StateMessage>
         )}
-        <div className="flex flex-col w-full">
+        {tracks.isSuccess && tracks.items.length === 0 && (
+          <StateMessage title="No tracks yet">
+            {isOwner
+              ? "Upload your first track and it will show up here."
+              : "This artist has not published anything yet."}
+          </StateMessage>
+        )}
+        <div className="flex w-full flex-col">
           {tracks.items.map((track) => (
             <TrackCard
               key={track.trackId}
@@ -176,25 +190,30 @@ const ArtistPage: React.FC = () => {
           onClick={() => void tracks.fetchNextPage()}
         />
       </section>
-      <section className="my-6 flex flex-col gap-2" aria-labelledby="artist-playlists">
-        <h2 id="artist-playlists" className="text-2xl font-extrabold">
-          Playlists
-        </h2>
-        {playlists.isLoading && <p>Loading...</p>}
-        {playlists.isError && <p role="alert">Could not load playlists.</p>}
-        {playlists.isSuccess && playlists.items.length === 0 && (
-          <p className="opacity-50">No playlists found</p>
+
+      <section className="flex flex-col gap-4" aria-labelledby="artist-playlists">
+        <SectionHeading id="artist-playlists">Playlists</SectionHeading>
+        {playlists.isLoading && <CardRailSkeleton />}
+        {playlists.isError && (
+          <StateMessage tone="error" title="Could not load playlists">
+            Refresh the page to try again.
+          </StateMessage>
         )}
-        <div className="flex w-full gap-5 overflow-x-auto">
+        {playlists.isSuccess && playlists.items.length === 0 && (
+          <StateMessage icon="list" title="No playlists yet">
+            Playlists created by this user will appear here.
+          </StateMessage>
+        )}
+        <div className="rail -mx-2 flex items-start gap-3 overflow-x-auto px-2 pb-2">
           {playlists.items.map((playlist) => (
             <AlbumCard key={playlist.playlistId} playlist={playlist} />
           ))}
+          <LoadMoreButton
+            hasNextPage={playlists.hasNextPage}
+            isFetching={playlists.isFetchingNextPage}
+            onClick={() => void playlists.fetchNextPage()}
+          />
         </div>
-        <LoadMoreButton
-          hasNextPage={playlists.hasNextPage}
-          isFetching={playlists.isFetchingNextPage}
-          onClick={() => void playlists.fetchNextPage()}
-        />
       </section>
     </div>
   );

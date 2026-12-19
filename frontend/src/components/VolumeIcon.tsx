@@ -1,7 +1,7 @@
-import VolumeSVG from "@/assets/volume.svg"
+import Icon from "./Icon";
 
-const VolumeIcon: React.FC = () => {
-  return <img className="size-6 invert-100" src={VolumeSVG} alt="Volume icon" />
-}
+const VolumeIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <Icon name="volume" className={className} />
+);
 
 export default VolumeIcon;
