@@ -59,3 +59,5 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+ext['testcontainers.version'] = '1.21.4'
