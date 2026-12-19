@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@sglara/cn";
 import Cover from "@/components/Cover";
 import Icon from "@/components/Icon";
@@ -43,6 +43,30 @@ export const MusicPlayer = () => {
 
   const artwork = resolveAudioUrl(current?.artworkUrl);
   const progress = duration ? (currentTime / duration) * 100 : 0;
+
+  // While the slider is being dragged only the preview moves. The audio keeps
+  // playing from where it was, and jumps once, when the drag ends.
+  const [scrub, setScrub] = useState<number | null>(null);
+
+  const commitScrub = () => {
+    if (scrub === null) return;
+    setScrub(null);
+    seek((scrub / 100) * duration);
+  };
+
+  // A drag can end outside the slider, so listen on the window while one is active.
+  useEffect(() => {
+    if (scrub === null) return;
+    window.addEventListener("pointerup", commitScrub);
+    window.addEventListener("pointercancel", commitScrub);
+    return () => {
+      window.removeEventListener("pointerup", commitScrub);
+      window.removeEventListener("pointercancel", commitScrub);
+    };
+  });
+
+  const shownPercent = scrub ?? progress;
+  const shownTime = scrub !== null ? (scrub / 100) * duration : currentTime;
 
   return (
     <section
@@ -129,7 +153,7 @@ export const MusicPlayer = () => {
 
             <div className="flex min-w-0 flex-1 items-center gap-2 max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:-translate-y-1/2 max-md:px-0">
               <span className="w-10 shrink-0 text-right text-xs text-fg-muted max-md:hidden">
-                {fmt(currentTime)}
+                {fmt(shownTime)}
               </span>
               <input
                 type="range"
@@ -137,13 +161,13 @@ export const MusicPlayer = () => {
                 max={100}
                 step={0.1}
                 aria-label="Seek"
-                aria-valuetext={`${fmt(currentTime)} of ${fmt(duration)}`}
-                value={progress}
+                aria-valuetext={`${fmt(shownTime)} of ${fmt(duration)}`}
+                value={shownPercent}
                 disabled={!current}
-                style={fillOf(progress)}
-                onChange={(e) =>
-                  seek((Number(e.target.value) / 100) * duration)
-                }
+                style={fillOf(shownPercent)}
+                onChange={(e) => setScrub(Number(e.target.value))}
+                onKeyUp={commitScrub}
+                onBlur={commitScrub}
                 className="min-w-0 flex-1 max-md:h-3 max-md:[&::-webkit-slider-thumb]:opacity-0 max-md:focus-visible:[&::-webkit-slider-thumb]:opacity-100"
               />
               <span className="w-10 shrink-0 text-xs text-fg-muted max-md:hidden">
