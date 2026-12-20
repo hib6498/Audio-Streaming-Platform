@@ -26,7 +26,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /**
  * Two chains. {@code /internal} is for other services and needs a service token. Everything else is
- * for people and is denied unless it is on the public list (API contract, section 2).
+ * for people and is denied unless it is on the public list.
  */
 @Configuration
 @EnableWebSecurity
@@ -116,7 +116,7 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth ->
             auth.requestMatchers("/error")
                 .permitAll()
-                // operational endpoints (D-090): open on a management port of their own, only the
+                // operational endpoints: open on a management port of their own, only the
                 // health status on this one
                 .requestMatchers(ManagementAccess.open(environment))
                 .permitAll()

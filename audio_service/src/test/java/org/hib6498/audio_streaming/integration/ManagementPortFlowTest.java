@@ -12,9 +12,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * The deployment shape: the operational endpoints live on a port of their own, need no
- * token there, and do not exist on the application's port. Runs in a context of its own (one more
- * start-up), because the management port is a start-up property.
+ * The deployment shape: the operational endpoints live on a port of their own, need no token there,
+ * and do not exist on the application's port. Runs in a context of its own (one more start-up),
+ * because the management port is a start-up property.
  */
 @AutoConfigureObservability
 class ManagementPortFlowTest extends AbstractIntegrationTest {

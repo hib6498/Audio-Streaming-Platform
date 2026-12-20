@@ -8,11 +8,11 @@ import org.springframework.amqp.core.QueueInformation;
 import org.springframework.stereotype.Component;
 
 /**
- * How full the queues of the pipeline are, asked of the broker when the metrics are scraped.
- * {@code broker.queue.messages} is what waits to be taken, {@code broker.queue.consumers}
- * how many readers are attached. Anything above zero in a dead-letter queue is a message that failed
- * for good and needs a person; a work queue that grows while its consumers are zero is a worker
- * that is not running.
+ * How full the queues of the pipeline are, asked of the broker when the metrics are scraped. {@code
+ * broker.queue.messages} is what waits to be taken, {@code broker.queue.consumers} how many readers
+ * are attached. Anything above zero in a dead-letter queue is a message that failed for good and
+ * needs a person; a work queue that grows while its consumers are zero is a worker that is not
+ * running.
  *
  * <p>audio_service declares the queues, so it is the one to ask. A queue the broker does not have
  * reads as NaN (not 0): "no such queue" must not look like "empty".

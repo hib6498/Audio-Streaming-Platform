@@ -28,11 +28,10 @@ public abstract class ObjectStorageContract {
     storage().put(key, new ByteArrayInputStream(BYTES), BYTES.length, "image/png");
 
     assertThat(storage().stat(key))
-        .hasValueSatisfying(
-            info -> {
-              assertThat(info.sizeBytes()).isEqualTo(BYTES.length);
-              assertThat(info.contentType()).isEqualTo("image/png");
-            });
+        .hasValueSatisfying(info -> {
+          assertThat(info.sizeBytes()).isEqualTo(BYTES.length);
+          assertThat(info.contentType()).isEqualTo("image/png");
+        });
   }
 
   @Test
@@ -67,11 +66,10 @@ public abstract class ObjectStorageContract {
     storage().put(key, new ByteArrayInputStream(other), other.length, "image/jpeg");
 
     assertThat(storage().stat(key))
-        .hasValueSatisfying(
-            info -> {
-              assertThat(info.sizeBytes()).isEqualTo(2);
-              assertThat(info.contentType()).isEqualTo("image/jpeg");
-            });
+        .hasValueSatisfying(info -> {
+          assertThat(info.sizeBytes()).isEqualTo(2);
+          assertThat(info.contentType()).isEqualTo("image/jpeg");
+        });
   }
 
   @Test
@@ -105,7 +103,8 @@ public abstract class ObjectStorageContract {
     StorageKey key = StorageKey.tracks("uploads/c8/source");
     Instant before = Instant.now();
 
-    UploadTicket ticket = storage().createUploadTicket(key, "audio/mpeg", 1234, Duration.ofMinutes(20));
+    UploadTicket ticket =
+        storage().createUploadTicket(key, "audio/mpeg", 1234, Duration.ofMinutes(20));
 
     assertThat(ticket.url()).isNotNull();
     assertThat(ticket.headers()).containsEntry("Content-Type", "audio/mpeg");

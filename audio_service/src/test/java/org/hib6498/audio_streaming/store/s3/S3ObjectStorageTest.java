@@ -123,7 +123,8 @@ class S3ObjectStorageTest {
   @Test
   void stat_reports_size_and_type() {
     when(s3.headObject(any(HeadObjectRequest.class)))
-        .thenReturn(HeadObjectResponse.builder().contentLength(7L).contentType("audio/ogg").build());
+        .thenReturn(
+            HeadObjectResponse.builder().contentLength(7L).contentType("audio/ogg").build());
 
     assertThat(storage.stat(StorageKey.tracks("tracks/1/audio.ogg")))
         .contains(new ObjectInfo(7, "audio/ogg"));
@@ -164,7 +165,8 @@ class S3ObjectStorageTest {
   void put_sends_the_declared_type_and_length_to_the_right_bucket() {
     byte[] bytes = {1, 2, 3};
 
-    storage.put(StorageKey.assets("artwork/a.png"), new ByteArrayInputStream(bytes), 3, "image/png");
+    storage.put(
+        StorageKey.assets("artwork/a.png"), new ByteArrayInputStream(bytes), 3, "image/png");
 
     ArgumentCaptor<PutObjectRequest> sent = ArgumentCaptor.forClass(PutObjectRequest.class);
     verify(s3).putObject(sent.capture(), any(RequestBody.class));
@@ -179,10 +181,9 @@ class S3ObjectStorageTest {
     when(s3.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
         .thenThrow(SdkClientException.create("boom"));
 
-    assertThatThrownBy(
-            () ->
-                storage.put(
-                    StorageKey.assets("a"), new ByteArrayInputStream(new byte[] {1}), 1, "image/png"))
+    assertThatThrownBy(() ->
+            storage.put(
+                StorageKey.assets("a"), new ByteArrayInputStream(new byte[] {1}), 1, "image/png"))
         .isInstanceOf(StorageException.class)
         .hasCauseInstanceOf(SdkClientException.class);
   }

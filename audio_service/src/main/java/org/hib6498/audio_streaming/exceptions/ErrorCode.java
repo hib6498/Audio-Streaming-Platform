@@ -3,7 +3,7 @@ package org.hib6498.audio_streaming.exceptions;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 
-/** The stable error codes of the API contract (section 7). Clients branch on the name. */
+/** The stable error codes. Clients branch on the name. */
 public enum ErrorCode {
   UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Authentication is required."),
   TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "The access token has expired."),
@@ -17,8 +17,7 @@ public enum ErrorCode {
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "The requested response format is not available."),
   TRACK_NOT_READY(HttpStatus.CONFLICT, "The track is not ready."),
-  INVALID_TRACK_STATE(
-      HttpStatus.CONFLICT, "The track is not in a state that allows this."),
+  INVALID_TRACK_STATE(HttpStatus.CONFLICT, "The track is not in a state that allows this."),
   UPLOAD_EXPIRED(HttpStatus.CONFLICT, "The upload has expired. Start a new upload."),
   UPLOAD_OBJECT_MISSING(HttpStatus.CONFLICT, "The uploaded file was not found in storage."),
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request could not be understood."),
@@ -28,8 +27,7 @@ public enum ErrorCode {
   STORAGE_UNAVAILABLE(
       HttpStatus.SERVICE_UNAVAILABLE, "Object storage is temporarily unavailable. Try again."),
   AUTH_UNAVAILABLE(
-      HttpStatus.SERVICE_UNAVAILABLE,
-      "The user service is temporarily unavailable. Try again."),
+      HttpStatus.SERVICE_UNAVAILABLE, "The user service is temporarily unavailable. Try again."),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
 
   private final HttpStatus status;

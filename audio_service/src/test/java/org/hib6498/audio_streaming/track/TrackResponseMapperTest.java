@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -9,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.hib6498.audio_streaming.api.ApiPaths;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,10 @@ class TrackResponseMapperTest {
   void the_basic_fields_come_through_with_server_relative_urls() {
     TrackResponse response =
         mapper.toResponse(
-            track(TrackStatus.READY), List.of(feature(user(7, "Ada"), TrackRole.OWNER)), USERS, null);
+            track(TrackStatus.READY),
+            List.of(feature(user(7, "Ada"), TrackRole.OWNER)),
+            USERS,
+            null);
 
     assertThat(response.trackId()).isEqualTo(42L);
     assertThat(response.title()).isEqualTo("Night Drive");

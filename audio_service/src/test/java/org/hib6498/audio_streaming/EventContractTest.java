@@ -19,8 +19,8 @@ import org.springframework.amqp.support.converter.MessageConverter;
 
 /**
  * The messages that cross a service boundary, checked against the golden examples in
- * contracts/events. The worker's tests and auth_service's tests read the same files, so a change
- * on one side that the others do not follow fails a test. Rules: contracts/events/README.md.
+ * contracts/events. The worker's tests and auth_service's tests read the same files, so a change on
+ * one side that the others do not follow fails a test. Rules: contracts/events/README.md.
  */
 class EventContractTest {
   private static final Path CONTRACTS = Path.of("../contracts/events");
@@ -46,8 +46,7 @@ class EventContractTest {
 
   @Test
   void the_transcode_request_is_exactly_the_golden_message() throws IOException {
-    TrackProcessEvent event =
-        TrackProcessEvent.of(42L, "uploads/42/source", "tracks/42/audio.ogg");
+    TrackProcessEvent event = TrackProcessEvent.of(42L, "uploads/42/source", "tracks/42/audio.ogg");
 
     Message message = converter.toMessage(event, new MessageProperties());
 
@@ -66,7 +65,8 @@ class EventContractTest {
             "some.Other.Class");
 
     assertThat(received)
-        .isEqualTo(new TrackProcessingCompleteEvent(42L, "tracks/42/audio.ogg", "SUCCESS", null, 1));
+        .isEqualTo(
+            new TrackProcessingCompleteEvent(42L, "tracks/42/audio.ogg", "SUCCESS", null, 1));
   }
 
   @Test
@@ -79,7 +79,8 @@ class EventContractTest {
 
     assertThat(received)
         .isEqualTo(
-            new TrackProcessingCompleteEvent(42L, null, "FAILED", "ffmpeg exited with status 1", 1));
+            new TrackProcessingCompleteEvent(
+                42L, null, "FAILED", "ffmpeg exited with status 1", 1));
   }
 
   @Test
@@ -110,7 +111,8 @@ class EventContractTest {
   @Test
   void unknown_fields_are_ignored() throws IOException {
     String withExtra =
-        golden("track-transcode-succeeded.v1.json").replace("\"status\"", "\"extra\": true, \"status\"");
+        golden("track-transcode-succeeded.v1.json")
+            .replace("\"status\"", "\"extra\": true, \"status\"");
 
     Object received = receive(withExtra, TrackProcessingCompleteEvent.class, "x");
 
@@ -129,8 +131,11 @@ class EventContractTest {
   }
 
   @Test
-  void a_newer_version_is_still_readable_so_the_consumer_can_reject_it_by_name() throws IOException {
-    String newer = golden("track-transcode-succeeded.v1.json").replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
+  void a_newer_version_is_still_readable_so_the_consumer_can_reject_it_by_name()
+      throws IOException {
+    String newer =
+        golden("track-transcode-succeeded.v1.json")
+            .replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
 
     TrackProcessingCompleteEvent received =
         (TrackProcessingCompleteEvent) receive(newer, TrackProcessingCompleteEvent.class, "x");

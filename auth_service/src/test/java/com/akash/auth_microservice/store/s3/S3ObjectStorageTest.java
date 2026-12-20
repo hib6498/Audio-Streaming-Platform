@@ -44,7 +44,10 @@ class S3ObjectStorageTest {
   @Test
   void put_sends_the_declared_type_and_length_to_the_assets_bucket() {
     storage.put(
-        new StorageKey("avatars/users/7/a.png"), new ByteArrayInputStream(new byte[] {1, 2, 3}), 3, "image/png");
+        new StorageKey("avatars/users/7/a.png"),
+        new ByteArrayInputStream(new byte[] {1, 2, 3}),
+        3,
+        "image/png");
 
     ArgumentCaptor<PutObjectRequest> sent = ArgumentCaptor.forClass(PutObjectRequest.class);
     verify(s3).putObject(sent.capture(), any(RequestBody.class));
@@ -59,10 +62,9 @@ class S3ObjectStorageTest {
     when(s3.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
         .thenThrow(SdkClientException.create("boom"));
 
-    assertThatThrownBy(
-            () ->
-                storage.put(
-                    new StorageKey("a"), new ByteArrayInputStream(new byte[] {1}), 1, "image/png"))
+    assertThatThrownBy(() ->
+            storage.put(
+                new StorageKey("a"), new ByteArrayInputStream(new byte[] {1}), 1, "image/png"))
         .isInstanceOf(StorageException.class)
         .hasCauseInstanceOf(SdkClientException.class);
   }
@@ -117,8 +119,10 @@ class S3ObjectStorageTest {
 
   @Test
   void delete_failure_becomes_a_storage_exception() {
-    when(s3.deleteObject(any(DeleteObjectRequest.class))).thenThrow(SdkClientException.create("boom"));
+    when(s3.deleteObject(any(DeleteObjectRequest.class)))
+        .thenThrow(SdkClientException.create("boom"));
 
-    assertThatThrownBy(() -> storage.delete(new StorageKey("a"))).isInstanceOf(StorageException.class);
+    assertThatThrownBy(() -> storage.delete(new StorageKey("a")))
+        .isInstanceOf(StorageException.class);
   }
 }

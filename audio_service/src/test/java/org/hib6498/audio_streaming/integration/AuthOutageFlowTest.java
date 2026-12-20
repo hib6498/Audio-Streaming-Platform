@@ -37,7 +37,8 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
     assertThat(api.get("/tracks/" + trackId, null).status()).isEqualTo(200);
     Reply stream = api.get("/tracks/" + trackId + "/stream-url", owner);
     assertThat(stream.status()).as(stream.text()).isEqualTo(200);
-    assertThat(api.get("/artists?size=100", null).json().get("items").findValuesAsText("displayName"))
+    assertThat(
+            api.get("/artists?size=100", null).json().get("items").findValuesAsText("displayName"))
         .contains("Owner Out");
     assertThat(api.get("/users/" + OWNER + "/tracks", null).status()).isEqualTo(200);
     assertThat(api.get("/users/" + OWNER + "/playlists", null).status()).isEqualTo(200);
@@ -119,7 +120,8 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
   }
 
   @Test
-  void a_service_token_that_auth_service_no_longer_accepts_is_replaced_without_the_caller_noticing() {
+  void
+      a_service_token_that_auth_service_no_longer_accepts_is_replaced_without_the_caller_noticing() {
     AUTH.addUser(REVOKED_A, "rev_a", "Rev A");
     AUTH.addUser(REVOKED_B, "rev_b", "Rev B");
     AUTH.start();
@@ -130,7 +132,9 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
     Reply second = startUpload(token(REVOKED_B), "Second", 100);
 
     assertThat(second.status()).as(second.text()).isEqualTo(201);
-    assertThat(AUTH.logins()).as("one new login, then the call succeeded").isEqualTo(loginsBefore + 1);
+    assertThat(AUTH.logins())
+        .as("one new login, then the call succeeded")
+        .isEqualTo(loginsBefore + 1);
   }
 
   @Test
@@ -144,6 +148,8 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
     Duration waited = Duration.ofNanos(System.nanoTime() - started);
 
     assertProblem(upload, 503, "AUTH_UNAVAILABLE");
-    assertThat(waited).as("bounded by the read timeout (2 s), twice at most").isLessThan(Duration.ofSeconds(9));
+    assertThat(waited)
+        .as("bounded by the read timeout (2 s), twice at most")
+        .isLessThan(Duration.ofSeconds(9));
   }
 }

@@ -295,7 +295,7 @@ class SecurityRulesTest {
         .andExpect(header().string("Access-Control-Expose-Headers", "Location"));
   }
 
-  // ---------- operational endpoints (D-090) ----------
+  // ---------- operational endpoints ----------
 
   @Test
   void the_health_status_is_open_on_the_application_port() throws Exception {

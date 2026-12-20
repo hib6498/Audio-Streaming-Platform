@@ -1,14 +1,13 @@
 package org.hib6498.audio_streaming.track;
 
-import lombok.ToString;
-
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import lombok.experimental.Accessors;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Table(name = "tracks")

@@ -16,11 +16,10 @@ class UserReplicaFlowTest extends AbstractIntegrationTest {
     seedUser(CY, "cy_replica", "Cy Original");
 
     assertThat(userInfoRepository.findById(CY))
-        .hasValueSatisfying(
-            user -> {
-              assertThat(user.getUsername()).isEqualTo("cy_replica");
-              assertThat(user.getDisplayName()).isEqualTo("Cy Original");
-            });
+        .hasValueSatisfying(user -> {
+          assertThat(user.getUsername()).isEqualTo("cy_replica");
+          assertThat(user.getDisplayName()).isEqualTo("Cy Original");
+        });
 
     // not an artist until a track is published
     assertThat(artistNames()).doesNotContain("Cy Original");
@@ -29,9 +28,7 @@ class UserReplicaFlowTest extends AbstractIntegrationTest {
 
     // a profile change on the auth side reaches the public pages
     publishUserEvent(CY, "cy_replica", "Cy Renamed");
-    await()
-        .atMost(Duration.ofSeconds(15))
-        .until(() -> artistNames().contains("Cy Renamed"));
+    await().atMost(Duration.ofSeconds(15)).until(() -> artistNames().contains("Cy Renamed"));
     assertThat(artistNames()).doesNotContain("Cy Original");
     assertThat(userInfoRepository.findById(CY).orElseThrow().getUsername())
         .as("the username never changes")

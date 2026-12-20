@@ -16,7 +16,9 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 
-/** A throwaway RSA key pair: signs the tokens the tests send, and the app trusts its public half. */
+/**
+ * A throwaway RSA key pair: signs the tokens the tests send, and the app trusts its public half.
+ */
 public final class TestKeys {
   private final RSAPublicKey publicKey;
   private final RSAPrivateKey privateKey;
@@ -35,7 +37,8 @@ public final class TestKeys {
       KeyPair pair = generator.generateKeyPair();
       Path dir = Files.createTempDirectory("audio-it-keys");
       Path file = dir.resolve("public.pem");
-      Files.writeString(file, pem("PUBLIC KEY", pair.getPublic().getEncoded()), StandardCharsets.US_ASCII);
+      Files.writeString(
+          file, pem("PUBLIC KEY", pair.getPublic().getEncoded()), StandardCharsets.US_ASCII);
       return new TestKeys(pair, file);
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
@@ -61,7 +64,8 @@ public final class TestKeys {
   }
 
   private static String pem(String type, byte[] der) {
-    String body = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(der);
+    String body =
+        Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(der);
     return "-----BEGIN " + type + "-----\n" + body + "\n-----END " + type + "-----\n";
   }
 }

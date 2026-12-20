@@ -120,8 +120,8 @@ public final class Track {
   }
 
   /**
-   * For changing the track. A track the caller may not see yet answers as missing, so its
-   * existence is not revealed; one they can see but do not own is refused.
+   * For changing the track. A track the caller may not see yet answers as missing, so its existence
+   * is not revealed; one they can see but do not own is refused.
    */
   public void requireOwnedBy(Long userId) {
     if (isOwnedBy(userId)) return;
@@ -172,15 +172,14 @@ public final class Track {
   }
 
   /**
-   * Everything wrong with a list of featured artists that can be told without asking anyone
-   * whether the users exist: no null list or null id, at most {@value #MAX_FEATURED_ARTISTS}
-   * distinct ids, and not the owner.
+   * Everything wrong with a list of featured artists that can be told without asking anyone whether
+   * the users exist: no null list or null id, at most {@value #MAX_FEATURED_ARTISTS} distinct ids,
+   * and not the owner.
    */
   public static List<Issue> featuredArtistIssues(List<Long> userIds, Long ownerId) {
     List<Issue> issues = new ArrayList<>();
     if (userIds == null) {
-      issues.add(
-          new Issue(FEATURED, "must not be null; use [] to remove all featured artists"));
+      issues.add(new Issue(FEATURED, "must not be null; use [] to remove all featured artists"));
       return issues;
     }
     if (userIds.stream().anyMatch(Objects::isNull)) {

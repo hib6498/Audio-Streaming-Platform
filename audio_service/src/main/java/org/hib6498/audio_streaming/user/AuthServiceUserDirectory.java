@@ -20,7 +20,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
- * {@link UserDirectory} answered by auth_service's internal endpoints (API contract, section 6).
+ * {@link UserDirectory} answered by auth_service's internal endpoints.
  *
  * <p>What counts as what:
  *

@@ -19,14 +19,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /**
- * The public face of the {@code user} module. Other modules hold a user as an id and ask this
- * class what they need to know: whether the user exists, and how to show them ({@link UserRef}).
- * The replica entity and its repository never leave the module.
+ * The public face of the {@code user} module. Other modules hold a user as an id and ask this class
+ * what they need to know: whether the user exists, and how to show them ({@link UserRef}). The
+ * replica entity and its repository never leave the module.
  *
  * <p>Only {@link #ensureKnown} and {@link #resolveKnown} can reach auth_service, and only for a
- * user the replica has never seen. When it cannot answer they throw
- * {@link AuthUnavailableException} (503, safe to retry) and change nothing. Everything else here
- * reads the replica alone, so browsing and playback do not depend on auth_service at all.
+ * user the replica has never seen. When it cannot answer they throw {@link
+ * AuthUnavailableException} (503, safe to retry) and change nothing. Everything else here reads the
+ * replica alone, so browsing and playback do not depend on auth_service at all.
  */
 @Service
 public class UserService {
@@ -86,7 +86,7 @@ public class UserService {
     return refs;
   }
 
-  /** A user is unknown when the replica has no row for them (D-026). */
+  /** A user is unknown when the replica has no row for them. */
   public void requireExists(Long userId) {
     if (!userInfoRepository.existsById(userId)) {
       throw new NotFoundException(ErrorCode.USER_NOT_FOUND, "The user was not found.");

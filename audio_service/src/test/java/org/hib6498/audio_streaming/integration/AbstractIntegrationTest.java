@@ -41,12 +41,12 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
- * The whole audio service, started for real against PostgreSQL, RabbitMQ and an S3-compatible
- * store (all in containers), and driven over HTTP the way a client would. The transcoding worker
- * and the auth service are played by the test. Needs Docker.
+ * The whole audio service, started for real against PostgreSQL, RabbitMQ and an S3-compatible store
+ * (all in containers), and driven over HTTP the way a client would. The transcoding worker and the
+ * auth service are played by the test. Needs Docker.
  *
- * <p>Containers start once per test run and are shared by every subclass, as is the Spring
- * context. Each test class uses its own user ids so tests do not step on each other.
+ * <p>Containers start once per test run and are shared by every subclass, as is the Spring context.
+ * Each test class uses its own user ids so tests do not step on each other.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractIntegrationTest {
@@ -56,7 +56,8 @@ public abstract class AbstractIntegrationTest {
   protected static final String RESULTS_QUEUE = "track.transcode.complete";
   protected static final ObjectMapper JSON = new ObjectMapper();
 
-  static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.4-bookworm");
+  static final PostgreSQLContainer<?> POSTGRES =
+      new PostgreSQLContainer<>("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.1-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static final TestKeys KEYS = TestKeys.generate();
@@ -114,7 +115,8 @@ public abstract class AbstractIntegrationTest {
     registry.add("management.endpoints.web.exposure.include", () -> "health,info,prometheus");
     registry.add("management.endpoint.health.probes.enabled", () -> "true");
     registry.add("management.endpoint.health.group.readiness.include", () -> "readinessState,db");
-    registry.add("management.endpoint.health.group.dependencies.include", () -> "db,rabbit,storage");
+    registry.add(
+        "management.endpoint.health.group.dependencies.include", () -> "db,rabbit,storage");
   }
 
   @LocalServerPort protected int port;
@@ -146,12 +148,11 @@ public abstract class AbstractIntegrationTest {
     publishUserEvent(userId, username, displayName);
     await()
         .atMost(Duration.ofSeconds(15))
-        .until(
-            () ->
-                userInfoRepository
-                    .findById(userId)
-                    .map(u -> displayName.equals(u.getDisplayName()))
-                    .orElse(false));
+        .until(() ->
+            userInfoRepository
+                .findById(userId)
+                .map(u -> displayName.equals(u.getDisplayName()))
+                .orElse(false));
   }
 
   protected void publishUserEvent(long userId, String username, String displayName) {
@@ -164,9 +165,7 @@ public abstract class AbstractIntegrationTest {
     properties.setContentType("application/json");
     try {
       rabbit.send(
-          "user.exchange",
-          "user.info",
-          new Message(JSON.writeValueAsBytes(event), properties));
+          "user.exchange", "user.info", new Message(JSON.writeValueAsBytes(event), properties));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -212,7 +211,8 @@ public abstract class AbstractIntegrationTest {
 
   /** The keys of the objects under a prefix in a bucket. */
   protected List<String> storedKeys(String bucket, String prefix) {
-    return s3.listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(prefix).build())
+    return s3
+        .listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(prefix).build())
         .contents()
         .stream()
         .map(S3Object::key)
@@ -304,18 +304,18 @@ public abstract class AbstractIntegrationTest {
 
   protected void workerFails(TrackProcessEvent job, String error) {
     rabbit.convertAndSend(
-        RESULTS_QUEUE, new TrackProcessingCompleteEvent(job.trackId(), null, "FAILED", error, null));
+        RESULTS_QUEUE,
+        new TrackProcessingCompleteEvent(job.trackId(), null, "FAILED", error, null));
   }
 
   protected void awaitTrackStatus(String token, long trackId, String status) {
     await()
         .atMost(Duration.ofSeconds(20))
         .pollInterval(Duration.ofMillis(250))
-        .until(
-            () -> {
-              Reply reply = api.get("/tracks/" + trackId, token);
-              return reply.status() == 200 && status.equals(reply.json().get("status").asText());
-            });
+        .until(() -> {
+          Reply reply = api.get("/tracks/" + trackId, token);
+          return reply.status() == 200 && status.equals(reply.json().get("status").asText());
+        });
   }
 
   /**
@@ -330,7 +330,8 @@ public abstract class AbstractIntegrationTest {
     long trackId = upload.get("trackId").asLong();
 
     assertThat(sendToStorage(upload, original)).isEqualTo(200);
-    Reply completed = api.postEmpty("/uploads/" + upload.get("uploadId").asLong() + "/complete", token);
+    Reply completed =
+        api.postEmpty("/uploads/" + upload.get("uploadId").asLong() + "/complete", token);
     assertThat(completed.status()).as(completed.text()).isEqualTo(202);
 
     List<TrackProcessEvent> jobs = jobsFor(trackId);

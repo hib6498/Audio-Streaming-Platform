@@ -22,7 +22,8 @@ class PlaylistArtworkServiceTest {
   void every_playlist_gets_the_default_image() {
     when(playlistQueryService.find(5L)).thenReturn(new PlaylistEntity().setPlaylistId(5L));
 
-    PlaylistArtworkService.Artwork artwork = new PlaylistArtworkService(playlistQueryService).get(5L);
+    PlaylistArtworkService.Artwork artwork =
+        new PlaylistArtworkService(playlistQueryService).get(5L);
 
     assertThat(artwork.contentType()).isEqualTo(MediaType.IMAGE_PNG);
     assertThat(artwork.resource().exists()).isTrue();

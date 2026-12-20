@@ -5,8 +5,8 @@ import java.util.OptionalLong;
 import java.util.function.Supplier;
 
 /**
- * One upload of one track's audio file: where the client was told to put it, what it declared,
- * and whether it has said it is done. Plain Java; the clock and the storage are passed in.
+ * One upload of one track's audio file: where the client was told to put it, what it declared, and
+ * whether it has said it is done. Plain Java; the clock and the storage are passed in.
  */
 public final class UploadSession {
   private final Long id;
@@ -93,8 +93,8 @@ public final class UploadSession {
 
   /**
    * The client says it is done. Already completed: nothing changes and false is returned, so a
-   * repeated call is harmless. Otherwise the session must not have expired, and storage must hold
-   * a file of exactly the declared size; {@code storedSize} is only asked for once the first
+   * repeated call is harmless. Otherwise the session must not have expired, and storage must hold a
+   * file of exactly the declared size; {@code storedSize} is only asked for once the first
    * condition holds, so an expired upload costs no storage call.
    */
   public boolean complete(Instant now, Supplier<OptionalLong> storedSize) {

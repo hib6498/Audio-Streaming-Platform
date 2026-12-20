@@ -110,8 +110,7 @@ class SecurityRulesTest {
               ((HttpServletRequest) invocation.getArgument(0)).getHeader("Authorization");
           return header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
         });
-    when(jwtUtils.validateTokenAndRetrieveUser("good"))
-        .thenReturn(new AuthenticatedUser(7L));
+    when(jwtUtils.validateTokenAndRetrieveUser("good")).thenReturn(new AuthenticatedUser(7L));
     when(jwtUtils.validateTokenAndRetrieveUser("expired"))
         .thenThrow(mock(TokenExpiredException.class));
     when(jwtUtils.validateTokenAndRetrieveUser("bad"))
@@ -142,7 +141,8 @@ class SecurityRulesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
+  @ValueSource(
+      strings = {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
   void the_health_status_is_open_on_the_application_port(String path) throws Exception {
     mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string("anonymous"));
   }

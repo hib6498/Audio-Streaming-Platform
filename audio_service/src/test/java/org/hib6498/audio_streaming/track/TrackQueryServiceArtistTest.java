@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -9,8 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +18,7 @@ import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
@@ -28,7 +28,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -57,9 +56,7 @@ class TrackQueryServiceArtistTest {
             new TrackResponseMapper(new ApiPaths("/api/v1")),
             userService,
             Duration.ofMinutes(20));
-    lenient()
-        .when(userService.refs(any()))
-        .thenAnswer(call -> refsFor(call.getArgument(0)));
+    lenient().when(userService.refs(any())).thenAnswer(call -> refsFor(call.getArgument(0)));
   }
 
   private static Map<Long, UserRef> refsFor(Collection<Long> ids) {

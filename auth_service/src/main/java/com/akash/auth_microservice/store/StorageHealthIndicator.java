@@ -16,7 +16,8 @@ import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /**
- * Health contributor {@code storage}: can the service reach its object store? It asks for an object that does not exist, which a working store answers with "not there".
+ * Health contributor {@code storage}: can the service reach its object store? It asks for an object
+ * that does not exist, which a working store answers with "not there".
  *
  * <p>A health check that can hang is worse than none, so the question is asked on a thread of its
  * own and given {@code health.storage.timeout-ms} (2 s) to answer, and the answer is kept for
@@ -33,12 +34,11 @@ public class StorageHealthIndicator implements HealthIndicator {
   private final long timeoutMillis;
   private final Duration cacheFor;
   private final ExecutorService asker =
-      Executors.newSingleThreadExecutor(
-          runnable -> {
-            Thread thread = new Thread(runnable, "storage-health");
-            thread.setDaemon(true);
-            return thread;
-          });
+      Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "storage-health");
+        thread.setDaemon(true);
+        return thread;
+      });
 
   private Health last;
   private Instant checkedAt;
@@ -64,12 +64,13 @@ public class StorageHealthIndicator implements HealthIndicator {
   }
 
   private Health check() {
-    Future<?> answer = asker.submit(() -> {
-      try (StoredObject ignored = storage.get(PROBE).orElse(null)) {
-        // an object that does not exist answers "empty"; a broken store throws
-      }
-      return null;
-    });
+    Future<?> answer =
+        asker.submit(() -> {
+          try (StoredObject ignored = storage.get(PROBE).orElse(null)) {
+            // an object that does not exist answers "empty"; a broken store throws
+          }
+          return null;
+        });
     try {
       answer.get(timeoutMillis, TimeUnit.MILLISECONDS);
       return Health.up().build();

@@ -57,12 +57,11 @@ public class InMemoryObjectStorage implements ObjectStorage {
   public Optional<StoredObject> get(StorageKey key) {
     failIfBroken();
     return Optional.ofNullable(objects.get(key))
-        .map(
-            entry ->
-                new StoredObject(
-                    new ByteArrayInputStream(Arrays.copyOf(entry.bytes(), entry.bytes().length)),
-                    entry.bytes().length,
-                    entry.contentType()));
+        .map(entry ->
+            new StoredObject(
+                new ByteArrayInputStream(Arrays.copyOf(entry.bytes(), entry.bytes().length)),
+                entry.bytes().length,
+                entry.contentType()));
   }
 
   @Override

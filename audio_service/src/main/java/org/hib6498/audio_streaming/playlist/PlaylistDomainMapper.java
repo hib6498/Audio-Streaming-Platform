@@ -2,7 +2,9 @@ package org.hib6498.audio_streaming.playlist;
 
 import org.hib6498.audio_streaming.playlist.domain.Playlist;
 
-/** The one place that translates between the stored playlist row and the domain's {@link Playlist}. */
+/**
+ * The one place that translates between the stored playlist row and the domain's {@link Playlist}.
+ */
 final class PlaylistDomainMapper {
   private PlaylistDomainMapper() {}
 

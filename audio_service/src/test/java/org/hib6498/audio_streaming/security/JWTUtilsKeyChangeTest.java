@@ -52,8 +52,10 @@ class JWTUtilsKeyChangeTest {
   void while_the_key_is_changed_tokens_of_both_keys_are_accepted() throws Exception {
     JWTUtils utils = utils(oldPair, newPair);
 
-    assertThat(utils.validateTokenAndRetrieveUser(userToken(oldPair, true)).userId()).isEqualTo(42L);
-    assertThat(utils.validateTokenAndRetrieveUser(userToken(newPair, true)).userId()).isEqualTo(42L);
+    assertThat(utils.validateTokenAndRetrieveUser(userToken(oldPair, true)).userId())
+        .isEqualTo(42L);
+    assertThat(utils.validateTokenAndRetrieveUser(userToken(newPair, true)).userId())
+        .isEqualTo(42L);
   }
 
   @Test
@@ -68,7 +70,8 @@ class JWTUtilsKeyChangeTest {
   void a_token_from_before_key_ids_still_works_with_the_current_key() throws Exception {
     JWTUtils utils = utils(oldPair);
 
-    assertThat(utils.validateTokenAndRetrieveUser(userToken(oldPair, false)).userId()).isEqualTo(42L);
+    assertThat(utils.validateTokenAndRetrieveUser(userToken(oldPair, false)).userId())
+        .isEqualTo(42L);
   }
 
   @Test

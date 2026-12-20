@@ -40,6 +40,7 @@ public class ProfileService {
 
   private static final ImageCaching.Served DEFAULT_SERVED =
       new ImageCaching.Served(DEFAULT_AVATAR, MediaType.IMAGE_PNG);
+
   /** Change the name when the built-in image changes, so browsers fetch the new one. */
   private static final String DEFAULT_ETAG = ImageCaching.etagOf("default:avatar:v1");
 
@@ -147,7 +148,9 @@ public class ProfileService {
     return DEFAULT_SERVED;
   }
 
-  /** Avatars are small (limited by {@code uploads.avatar.max-size-bytes}), so they are read whole. */
+  /**
+   * Avatars are small (limited by {@code uploads.avatar.max-size-bytes}), so they are read whole.
+   */
   private Optional<byte[]> read(String path) {
     StorageKey key;
     try {
@@ -167,9 +170,8 @@ public class ProfileService {
   private Profile profileOf(Long userId) {
     return profileRepository
         .findById(userId)
-        .orElseGet(
-            () ->
-                profileRepository.save(new Profile().setUser(userRepository.getReferenceById(userId))));
+        .orElseGet(() ->
+            profileRepository.save(new Profile().setUser(userRepository.getReferenceById(userId))));
   }
 
   /** Returns the real content type: the one that gets stored and served. */

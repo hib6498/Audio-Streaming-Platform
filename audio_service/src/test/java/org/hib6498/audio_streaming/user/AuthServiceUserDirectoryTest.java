@@ -276,7 +276,9 @@ class AuthServiceUserDirectoryTest {
                     + ADA
                     + ",{\"userId\":null,\"displayName\":\"Ghost\"}],\"remaining\":[]}"));
 
-    assertThat(directory.findAll(List.of(7L, 8L))).extracting(UserSnapshot::userId).containsExactly(7L);
+    assertThat(directory.findAll(List.of(7L, 8L)))
+        .extracting(UserSnapshot::userId)
+        .containsExactly(7L);
   }
 
   // ---------------------------------------------------------------- list

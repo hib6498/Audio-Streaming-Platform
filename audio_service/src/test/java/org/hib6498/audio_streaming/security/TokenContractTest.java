@@ -92,5 +92,4 @@ class TokenContractTest {
     byte[] der = Base64.getDecoder().decode(base64);
     return (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
   }
-
 }

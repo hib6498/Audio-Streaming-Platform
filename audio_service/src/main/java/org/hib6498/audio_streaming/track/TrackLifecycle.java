@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What the catalog offers the upload module: the steps of a track's life that ingestion drives
- * (a new draft, the file arrived, the transcoder answered). Nothing here hands out an entity, and
+ * What the catalog offers the upload module: the steps of a track's life that ingestion drives (a
+ * new draft, the file arrived, the transcoder answered). Nothing here hands out an entity, and
  * every rule is the domain's ({@link Track}); this class loads, asks and writes back. The owner's
  * own operations (edit, delete) are {@link TrackService}.
  */
@@ -97,9 +97,7 @@ public class TrackLifecycle {
     Track track = TrackDomainMapper.toDomain(entity);
     if (!track.failTranscode(reason)) {
       log.warn(
-          "Ignoring FAILED result for track {} because its status is {}",
-          trackId,
-          track.status());
+          "Ignoring FAILED result for track {} because its status is {}", trackId, track.status());
       return;
     }
     TrackDomainMapper.writeBack(track, entity);

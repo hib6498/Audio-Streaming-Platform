@@ -2,11 +2,10 @@ package com.akash.auth_microservice.user;
 
 import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
+import com.akash.auth_microservice.utils.ImageCaching;
 import java.util.List;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.web.bind.annotation.RequestHeader;
-import com.akash.auth_microservice.utils.ImageCaching;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,12 +35,15 @@ public class UserController {
 
   @GetMapping("/me")
   public MeResponse me(@AuthenticationPrincipal AuthenticatedUser principal) {
-    return meOf(userService.loadUserById(principal.userId()), profileService.descriptionOf(principal.userId()));
+    return meOf(
+        userService.loadUserById(principal.userId()),
+        profileService.descriptionOf(principal.userId()));
   }
 
   @PatchMapping("/me")
   public MeResponse updateMe(
-      @RequestBody PatchProfileRequest patch, @AuthenticationPrincipal AuthenticatedUser principal) {
+      @RequestBody PatchProfileRequest patch,
+      @AuthenticationPrincipal AuthenticatedUser principal) {
     if (!patch.hasDescription()) {
       throw new ValidationFailedException(
           List.of(new FieldIssue("body", "at least one of description is required")));

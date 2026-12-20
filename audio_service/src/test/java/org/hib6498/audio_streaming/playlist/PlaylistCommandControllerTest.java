@@ -19,24 +19,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
+import org.hib6498.audio_streaming.domain.InvalidInputException;
+import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
-import org.hib6498.audio_streaming.domain.InvalidInputException;
-import org.hib6498.audio_streaming.domain.Issue;
-import org.hib6498.audio_streaming.playlist.domain.NotPlaylistOwnerException;
-import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.playlist.domain.NotPlaylistOwnerException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
+import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.AfterEach;
@@ -243,9 +238,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void deleting_a_playlist_that_is_not_yours_is_403() throws Exception {
-    doThrow(new NotPlaylistOwnerException())
-        .when(playlistService)
-        .delete(5L, 7L);
+    doThrow(new NotPlaylistOwnerException()).when(playlistService).delete(5L, 7L);
 
     mvc.perform(delete("/playlists/5")).andExpect(status().isForbidden());
   }
@@ -285,9 +278,7 @@ class PlaylistCommandControllerTest {
 
   @Test
   void adding_to_a_playlist_that_is_not_yours_is_403() throws Exception {
-    doThrow(new NotPlaylistOwnerException())
-        .when(playlistService)
-        .addTrack(5L, 10L, 7L);
+    doThrow(new NotPlaylistOwnerException()).when(playlistService).addTrack(5L, 10L, 7L);
 
     mvc.perform(put("/playlists/5/tracks/10")).andExpect(status().isForbidden());
   }

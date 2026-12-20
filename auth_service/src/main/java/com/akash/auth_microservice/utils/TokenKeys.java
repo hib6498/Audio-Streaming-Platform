@@ -15,9 +15,9 @@ import java.util.Map;
  * The public keys a program accepts tokens from, found by the {@code kid} in the token's header.
  *
  * <p>A key's id is derived from the key itself (the first 16 bytes of the SHA-256 of its encoded
- * form, base64url), so the issuer and every verifier compute the same id with nothing to
- * configure or keep in step. Several keys can be accepted at once, which is what lets a key be
- * replaced without logging everyone out: see {@code contracts/tokens/README.md}.
+ * form, base64url), so the issuer and every verifier compute the same id with nothing to configure
+ * or keep in step. Several keys can be accepted at once, which is what lets a key be replaced
+ * without logging everyone out: see {@code contracts/tokens/README.md}.
  *
  * <p>A token without a {@code kid} (issued before ids existed) is checked against the current key.
  */

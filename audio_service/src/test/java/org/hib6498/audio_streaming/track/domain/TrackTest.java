@@ -20,7 +20,8 @@ class TrackTest {
   }
 
   private static Track ready() {
-    return Track.rehydrate(10L, "t", TrackStatus.READY, "tracks/10/audio.ogg", null, OWNER, List.of());
+    return Track.rehydrate(
+        10L, "t", TrackStatus.READY, "tracks/10/audio.ogg", null, OWNER, List.of());
   }
 
   // ---------------------------------------------------------------- a new track
@@ -166,7 +167,8 @@ class TrackTest {
     List<Long> eleven = java.util.stream.LongStream.rangeClosed(100, 110).boxed().toList();
     assertThatThrownBy(() -> track.replaceFeaturedArtists(eleven))
         .isInstanceOf(InvalidInputException.class);
-    track.replaceFeaturedArtists(java.util.stream.LongStream.rangeClosed(100, 109).boxed().toList());
+    track.replaceFeaturedArtists(
+        java.util.stream.LongStream.rangeClosed(100, 109).boxed().toList());
     assertThat(track.featuredArtistIds()).hasSize(10);
   }
 
@@ -256,8 +258,7 @@ class TrackTest {
 
   @Test
   void a_late_failure_never_undoes_a_track_that_works() {
-    for (TrackStatus status :
-        List.of(TrackStatus.DRAFT, TrackStatus.READY, TrackStatus.FAILED)) {
+    for (TrackStatus status : List.of(TrackStatus.DRAFT, TrackStatus.READY, TrackStatus.FAILED)) {
       Track track = track(status);
 
       assertThat(track.failTranscode("boom")).isFalse();

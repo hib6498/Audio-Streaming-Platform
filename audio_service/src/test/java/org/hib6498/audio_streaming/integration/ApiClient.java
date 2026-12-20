@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Supplier;
-
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.core.io.ByteArrayResource;
@@ -21,7 +20,9 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
-/** A small HTTP client for the API under test. Never throws on 4xx/5xx: the tests assert on them. */
+/**
+ * A small HTTP client for the API under test. Never throws on 4xx/5xx: the tests assert on them.
+ */
 public final class ApiClient {
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -45,7 +46,10 @@ public final class ApiClient {
   }
 
   private final TestRestTemplate rest =
-      new TestRestTemplate(new RestTemplateBuilder().requestFactory((Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
+      new TestRestTemplate(
+          new RestTemplateBuilder()
+              .requestFactory(
+                  (Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
   private final String base;
 
   public ApiClient(String base) {
@@ -97,7 +101,12 @@ public final class ApiClient {
   }
 
   public Reply send(
-      HttpMethod method, String path, String token, Object body, MediaType type, HttpHeaders extra) {
+      HttpMethod method,
+      String path,
+      String token,
+      Object body,
+      MediaType type,
+      HttpHeaders extra) {
     HttpHeaders headers = new HttpHeaders();
     headers.putAll(extra);
     if (token != null) headers.setBearerAuth(token);

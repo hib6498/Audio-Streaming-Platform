@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
@@ -13,21 +12,21 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
-import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.SignedUrl;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.track.domain.Track;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -175,13 +174,14 @@ public class TrackQueryService {
   private Map<Long, TrackResponse> respond(List<TrackEntity> tracks, Long callerId) {
     Map<Long, List<TrackUserEntity>> featuresByTrack = featuresOf(tracks);
     Set<Long> userIds = new HashSet<>();
-    featuresByTrack.values().forEach(features -> userIds.addAll(TrackDomainMapper.userIds(features)));
+    featuresByTrack
+        .values()
+        .forEach(features -> userIds.addAll(TrackDomainMapper.userIds(features)));
     Map<Long, UserRef> users = userService.refs(userIds);
 
     Map<Long, TrackResponse> responses = new HashMap<>();
     for (TrackEntity track : tracks) {
-      List<TrackUserEntity> features =
-          featuresByTrack.getOrDefault(track.getTrackId(), List.of());
+      List<TrackUserEntity> features = featuresByTrack.getOrDefault(track.getTrackId(), List.of());
       responses.put(track.getTrackId(), mapper.toResponse(track, features, users, callerId));
     }
     return responses;

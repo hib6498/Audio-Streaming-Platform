@@ -1,7 +1,5 @@
 package com.akash.auth_microservice.user;
 
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import com.akash.auth_microservice.utils.AuthMetrics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,8 +18,10 @@ import com.akash.auth_microservice.refreshToken.RefreshTokenService;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
 import com.akash.auth_microservice.user.AuthService.Session;
+import com.akash.auth_microservice.utils.AuthMetrics;
 import com.akash.auth_microservice.utils.JWTUtils;
 import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -139,9 +139,7 @@ class AuthServiceTest {
   @Test
   void if_the_event_cannot_be_stored_the_registration_fails_with_it() {
     saveAssignsId();
-    doThrow(new IllegalStateException("database error"))
-        .when(outbox)
-        .enqueue(any(), any(), any());
+    doThrow(new IllegalStateException("database error")).when(outbox).enqueue(any(), any(), any());
 
     assertThatThrownBy(() -> service.register("ada", "ada@example.com", "correct horse", "Ada"))
         .isInstanceOf(IllegalStateException.class);
@@ -303,7 +301,8 @@ class AuthServiceTest {
     when(authenticationManager.authenticate(any()))
         .thenReturn(new UsernamePasswordAuthenticationToken(account, null, List.of()));
     when(jwtUtils.generateAccessToken(7L)).thenReturn(new AccessToken("a", NOW.plusSeconds(60)));
-    when(refreshTokenService.issue(7L)).thenReturn(new IssuedRefreshToken("r", NOW.plusSeconds(600)));
+    when(refreshTokenService.issue(7L))
+        .thenReturn(new IssuedRefreshToken("r", NOW.plusSeconds(600)));
 
     service.login("ada", "correct horse");
 

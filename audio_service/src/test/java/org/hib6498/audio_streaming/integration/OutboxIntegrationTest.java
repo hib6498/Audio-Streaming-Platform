@@ -51,28 +51,26 @@ class OutboxIntegrationTest extends AbstractIntegrationTest {
   }
 
   private Long write(String queue, Map<String, Object> body) {
-    return transaction.execute(
-        status -> {
-          outbox.enqueue("", queue, body);
-          return jdbc.queryForObject("SELECT max(id) FROM outbox_message", Long.class);
-        });
+    return transaction.execute(status -> {
+      outbox.enqueue("", queue, body);
+      return jdbc.queryForObject("SELECT max(id) FROM outbox_message", Long.class);
+    });
   }
 
   /** Committed, but not due for an hour: no relay can see it from the moment it exists. */
   private Long writeNotYetDue(String queue, Map<String, Object> body) {
-    return transaction.execute(
-        status -> {
-          outbox.enqueue("", queue, body);
-          Long id = jdbc.queryForObject("SELECT max(id) FROM outbox_message", Long.class);
-          jdbc.update(
-              "UPDATE outbox_message SET next_attempt_at = now() + interval '1 hour' WHERE id = ?", id);
-          return id;
-        });
+    return transaction.execute(status -> {
+      outbox.enqueue("", queue, body);
+      Long id = jdbc.queryForObject("SELECT max(id) FROM outbox_message", Long.class);
+      jdbc.update(
+          "UPDATE outbox_message SET next_attempt_at = now() + interval '1 hour' WHERE id = ?", id);
+      return id;
+    });
   }
 
   private boolean published(Long id) {
     return jdbc.queryForObject(
-            "SELECT published_at IS NOT NULL FROM outbox_message WHERE id = ?", Boolean.class, id);
+        "SELECT published_at IS NOT NULL FROM outbox_message WHERE id = ?", Boolean.class, id);
   }
 
   @Test
@@ -83,7 +81,8 @@ class OutboxIntegrationTest extends AbstractIntegrationTest {
 
     Message received = rabbit.receive(queue, 10_000);
     assertThat(received).as("the relay should have sent it").isNotNull();
-    assertThat(new String(received.getBody(), StandardCharsets.UTF_8)).isEqualTo("{\"hello\":\"world\"}");
+    assertThat(new String(received.getBody(), StandardCharsets.UTF_8))
+        .isEqualTo("{\"hello\":\"world\"}");
     assertThat(received.getMessageProperties().getContentType()).isEqualTo("application/json");
     assertThat(received.getMessageProperties().getMessageId()).isEqualTo("outbox-" + id);
     await().atMost(Duration.ofSeconds(10)).until(() -> published(id));
@@ -130,16 +129,15 @@ class OutboxIntegrationTest extends AbstractIntegrationTest {
     String queue = newQueue();
     Long before = jdbc.queryForObject("SELECT count(*) FROM outbox_message", Long.class);
 
-    assertThatThrownBy(
-            () ->
-                transaction.executeWithoutResult(
-                    status -> {
-                      outbox.enqueue("", queue, Map.of("never", "sent"));
-                      throw new IllegalStateException("the change failed after the message was written");
-                    }))
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(status -> {
+              outbox.enqueue("", queue, Map.of("never", "sent"));
+              throw new IllegalStateException("the change failed after the message was written");
+            }))
         .isInstanceOf(IllegalStateException.class);
 
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_message", Long.class)).isEqualTo(before);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_message", Long.class))
+        .isEqualTo(before);
     assertThat(rabbit.receive(queue, 3_000)).isNull();
   }
 
@@ -153,25 +151,25 @@ class OutboxIntegrationTest extends AbstractIntegrationTest {
   void a_message_that_cannot_be_sent_is_kept_with_its_error_and_tried_again_later() {
     // A message addressed to an exchange that does not exist: the broker closes the channel.
     Long id =
-        transaction.execute(
-            status -> {
-              outbox.enqueue("no-such-exchange", "key", Map.of("a", "b"));
-              return jdbc.queryForObject("SELECT max(id) FROM outbox_message", Long.class);
-            });
+        transaction.execute(status -> {
+          outbox.enqueue("no-such-exchange", "key", Map.of("a", "b"));
+          return jdbc.queryForObject("SELECT max(id) FROM outbox_message", Long.class);
+        });
 
     await()
         .atMost(Duration.ofSeconds(15))
-        .until(
-            () ->
-                jdbc.queryForObject(
-                        "SELECT attempts >= 1 AND last_error IS NOT NULL FROM outbox_message WHERE id = ?",
-                        Boolean.class,
-                        id));
+        .until(() ->
+            jdbc.queryForObject(
+                "SELECT attempts >= 1 AND last_error IS NOT NULL FROM outbox_message WHERE id = ?",
+                Boolean.class,
+                id));
 
     assertThat(published(id)).isFalse();
     assertThat(
             jdbc.queryForObject(
-                "SELECT next_attempt_at > now() FROM outbox_message WHERE id = ?", Boolean.class, id))
+                "SELECT next_attempt_at > now() FROM outbox_message WHERE id = ?",
+                Boolean.class,
+                id))
         .as("it is not retried in a tight loop")
         .isTrue();
     // keep the table tidy for the other tests

@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 class LoginThrottleTest {
   /** A clock the test moves by hand. */
   static final class TestClock extends Clock {
-    final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-17T12:00:00Z"));
+    final AtomicReference<Instant> now =
+        new AtomicReference<>(Instant.parse("2026-12-17T12:00:00Z"));
 
     @Override
     public ZoneId getZone() {

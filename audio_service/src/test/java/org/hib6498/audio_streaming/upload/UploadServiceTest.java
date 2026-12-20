@@ -1,7 +1,5 @@
 package org.hib6498.audio_streaming.upload;
 
-import org.hib6498.audio_streaming.upload.domain.UploadState;
-import org.hib6498.audio_streaming.upload.domain.UploadStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
@@ -34,13 +31,15 @@ import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.UploadTicket;
 import org.hib6498.audio_streaming.track.TrackLifecycle;
-import org.hib6498.audio_streaming.user.UserService;
-import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.upload.domain.UploadExpiredException;
 import org.hib6498.audio_streaming.upload.domain.UploadObjectMissingException;
+import org.hib6498.audio_streaming.upload.domain.UploadState;
+import org.hib6498.audio_streaming.upload.domain.UploadStatus;
 import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
+import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,11 +95,10 @@ class UploadServiceTest {
     trackStatus = new AtomicReference<>(TrackStatus.DRAFT);
     lenient().when(trackService.statusOf(TRACK_ID)).thenAnswer(call -> trackStatus.get());
     lenient()
-        .doAnswer(
-            call -> {
-              trackStatus.set(TrackStatus.ENCODING);
-              return null;
-            })
+        .doAnswer(call -> {
+          trackStatus.set(TrackStatus.ENCODING);
+          return null;
+        })
         .when(trackService)
         .markEncoding(TRACK_ID);
   }
@@ -152,7 +150,10 @@ class UploadServiceTest {
   void a_file_of_exactly_the_maximum_size_is_accepted() throws Exception {
     when(trackService.createDraft("t", OWNER_ID)).thenReturn(TRACK_ID);
     when(objectStorage.createUploadTicket(
-            StorageKey.tracks("uploads/42/source"), "audio/ogg", 1_000_000L, Duration.ofMinutes(20)))
+            StorageKey.tracks("uploads/42/source"),
+            "audio/ogg",
+            1_000_000L,
+            Duration.ofMinutes(20)))
         .thenReturn(ticket("http://localhost:3900/signed", "audio/ogg"));
     when(storageStatusRepository.save(any(StorageStatusEntity.class)))
         .thenAnswer(call -> ((StorageStatusEntity) call.getArgument(0)).setId(UPLOAD_ID));
@@ -170,10 +171,7 @@ class UploadServiceTest {
     assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
             InvalidInputException.class,
-            e ->
-                assertThat(e.issues())
-                    .extracting(Issue::field)
-                    .containsExactly("contentType"));
+            e -> assertThat(e.issues()).extracting(Issue::field).containsExactly("contentType"));
 
     verifyNoInteractions(trackService, objectStorage);
   }
@@ -185,10 +183,7 @@ class UploadServiceTest {
     assertThatThrownBy(() -> service.start(OWNER_ID, request))
         .isInstanceOfSatisfying(
             InvalidInputException.class,
-            e ->
-                assertThat(e.issues())
-                    .extracting(Issue::field)
-                    .containsExactly("sizeBytes"));
+            e -> assertThat(e.issues()).extracting(Issue::field).containsExactly("sizeBytes"));
 
     verifyNoInteractions(trackService, objectStorage);
   }
@@ -209,12 +204,11 @@ class UploadServiceTest {
   @Test
   void the_caller_is_made_known_before_any_transaction_is_opened() throws Exception {
     when(userService.ensureKnown(OWNER_ID))
-        .thenAnswer(
-            call -> {
-              assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
-              assertThat(tx.started()).as("nothing was written before the caller is known").isZero();
-              return null;
-            });
+        .thenAnswer(call -> {
+          assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
+          assertThat(tx.started()).as("nothing was written before the caller is known").isZero();
+          return null;
+        });
     when(trackService.createDraft("Night Drive", OWNER_ID)).thenReturn(TRACK_ID);
     when(objectStorage.createUploadTicket(any(), any(), anyLong(), any()))
         .thenReturn(ticket("http://localhost:3900/signed", "audio/mpeg"));
@@ -233,10 +227,8 @@ class UploadServiceTest {
         .when(userService)
         .ensureKnown(OWNER_ID);
 
-    assertThatThrownBy(
-            () ->
-                service.start(
-                    OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L)))
+    assertThatThrownBy(() ->
+            service.start(OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 800_000L)))
         .isInstanceOf(NotFoundException.class);
 
     verifyNoInteractions(trackService, objectStorage, storageStatusRepository);
@@ -245,10 +237,9 @@ class UploadServiceTest {
 
   @Test
   void a_request_that_breaks_the_limits_never_opens_a_transaction() {
-    assertThatThrownBy(
-            () ->
-                service.start(
-                    OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 2_000_000L)))
+    assertThatThrownBy(() ->
+            service.start(
+                OWNER_ID, new CreateUploadRequest("Night Drive", "audio/mpeg", 2_000_000L)))
         .isInstanceOf(InvalidInputException.class);
 
     assertThat(tx.started()).isZero();

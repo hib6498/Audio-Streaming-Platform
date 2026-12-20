@@ -16,8 +16,8 @@ import org.springframework.amqp.support.converter.MessageConverter;
 
 /**
  * The message auth_service sends, checked against the golden example in contracts/events. The
- * audio_service tests read the same file, so a change here that audio_service does not follow
- * fails a test, not production. Rules: contracts/events/README.md.
+ * audio_service tests read the same file, so a change here that audio_service does not follow fails
+ * a test, not production. Rules: contracts/events/README.md.
  */
 class EventContractTest {
   private static final Path GOLDEN = Path.of("../contracts/events/user-profile-changed.v1.json");

@@ -39,17 +39,16 @@ public class OutboxQueue {
     Timestamp now = Timestamp.from(clock.instant());
     Timestamp leaseEnds = Timestamp.from(clock.instant().plus(lease));
     return repository.lockDue(now, limit).stream()
-        .map(
-            row -> {
-              row.setAttempts(row.getAttempts() + 1).setNextAttemptAt(leaseEnds);
-              return new Due(
-                  row.getId(),
-                  row.getExchange(),
-                  row.getRoutingKey(),
-                  row.getPayload(),
-                  row.getAttempts(),
-                  row.getCorrelationId());
-            })
+        .map(row -> {
+          row.setAttempts(row.getAttempts() + 1).setNextAttemptAt(leaseEnds);
+          return new Due(
+              row.getId(),
+              row.getExchange(),
+              row.getRoutingKey(),
+              row.getPayload(),
+              row.getAttempts(),
+              row.getCorrelationId());
+        })
         .toList();
   }
 
@@ -65,10 +64,9 @@ public class OutboxQueue {
   public void failed(Long id, String error, Duration retryIn) {
     repository
         .findById(id)
-        .ifPresent(
-            row ->
-                row.setLastError(truncated(error))
-                    .setNextAttemptAt(Timestamp.from(clock.instant().plus(retryIn))));
+        .ifPresent(row ->
+            row.setLastError(truncated(error))
+                .setNextAttemptAt(Timestamp.from(clock.instant().plus(retryIn))));
   }
 
   /** Forgets messages that were sent long ago. */

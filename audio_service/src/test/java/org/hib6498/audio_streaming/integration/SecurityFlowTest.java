@@ -68,7 +68,9 @@ class SecurityFlowTest extends AbstractIntegrationTest {
             .withIssuer("a-ms")
             .withClaim("id", String.valueOf(ADA))
             .withExpiresAt(new Date(System.currentTimeMillis() + 600_000))
-            .sign(Algorithm.RSA256((RSAPublicKey) stranger.getPublic(), (RSAPrivateKey) stranger.getPrivate()));
+            .sign(
+                Algorithm.RSA256(
+                    (RSAPublicKey) stranger.getPublic(), (RSAPrivateKey) stranger.getPrivate()));
 
     assertProblem(api.get("/me/tracks", forged), 401, "TOKEN_INVALID");
   }
@@ -88,16 +90,16 @@ class SecurityFlowTest extends AbstractIntegrationTest {
   void bad_upload_requests_get_field_errors_and_bad_paging_is_a_400() {
     // Stage 1: the shape of the body is wrong.
     Reply invalid =
-            api.postJson(
-                    "/uploads", ada, Map.of("title", "  ", "contentType", "audio/mpeg", "sizeBytes", 0));
+        api.postJson(
+            "/uploads", ada, Map.of("title", "  ", "contentType", "audio/mpeg", "sizeBytes", 0));
     assertProblem(invalid, 422, "VALIDATION_FAILED");
     assertThat(invalid.json().get("errors").findValuesAsText("field"))
-            .contains("title", "sizeBytes");
+        .contains("title", "sizeBytes");
 
     // Stage 2: the body is well formed, but the service refuses the content type.
     Reply wrongType =
-            api.postJson(
-                    "/uploads", ada, Map.of("title", "Clip", "contentType", "video/mp4", "sizeBytes", 10));
+        api.postJson(
+            "/uploads", ada, Map.of("title", "Clip", "contentType", "video/mp4", "sizeBytes", 10));
     assertProblem(wrongType, 422, "VALIDATION_FAILED");
     assertThat(wrongType.json().get("errors").findValuesAsText("field")).contains("contentType");
 

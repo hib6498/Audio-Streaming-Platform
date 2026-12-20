@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -21,8 +20,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,9 +35,10 @@ import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.ValidationFailedException;
-import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
+import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
 import org.junit.jupiter.api.AfterEach;
@@ -176,7 +176,9 @@ class TrackCommandControllerTest {
     signIn();
     doThrow(
             new ValidationFailedException(
-                List.of(new FieldIssue("featuredArtistIds", "must not contain the owner")))).when(trackService).updateTrack(eq(42L), eq(7L), any());
+                List.of(new FieldIssue("featuredArtistIds", "must not contain the owner"))))
+        .when(trackService)
+        .updateTrack(eq(42L), eq(7L), any());
 
     mvc.perform(
             patch("/tracks/42")
@@ -191,7 +193,9 @@ class TrackCommandControllerTest {
   @Test
   void patching_someone_elses_published_track_is_403() throws Exception {
     signIn();
-    doThrow(new ForbiddenException("You do not own this track")).when(trackService).updateTrack(eq(42L), eq(7L), any());
+    doThrow(new ForbiddenException("You do not own this track"))
+        .when(trackService)
+        .updateTrack(eq(42L), eq(7L), any());
 
     mvc.perform(
             patch("/tracks/42")
@@ -204,7 +208,9 @@ class TrackCommandControllerTest {
   @Test
   void patching_a_track_that_does_not_exist_for_the_caller_is_404() throws Exception {
     signIn();
-    doThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "no")).when(trackService).updateTrack(eq(42L), eq(7L), any());
+    doThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "no"))
+        .when(trackService)
+        .updateTrack(eq(42L), eq(7L), any());
 
     mvc.perform(
             patch("/tracks/42")
@@ -359,8 +365,10 @@ class TrackCommandControllerTest {
     mvc.perform(get("/tracks/42/artwork"))
         .andExpect(status().isOk())
         .andExpect(header().string("ETag", "\"v1\""))
-        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
-        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
+        .andExpect(
+            header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
+        .andExpect(
+            header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
   }
 
   @Test
@@ -373,8 +381,10 @@ class TrackCommandControllerTest {
 
     mvc.perform(get("/tracks/42/artwork"))
         .andExpect(status().isOk())
-        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-cache")))
-        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("private")));
+        .andExpect(
+            header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-cache")))
+        .andExpect(
+            header().string("Cache-Control", org.hamcrest.Matchers.containsString("private")));
   }
 
   @Test

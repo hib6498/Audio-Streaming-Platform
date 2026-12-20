@@ -67,14 +67,13 @@ class UploadSessionTest {
     UploadSession session = pending(NOW.minusSeconds(1));
     AtomicInteger asked = new AtomicInteger();
 
-    assertThatThrownBy(
-            () ->
-                session.complete(
-                    NOW,
-                    () -> {
-                      asked.incrementAndGet();
-                      return OptionalLong.of(1000L);
-                    }))
+    assertThatThrownBy(() ->
+            session.complete(
+                NOW,
+                () -> {
+                  asked.incrementAndGet();
+                  return OptionalLong.of(1000L);
+                }))
         .isInstanceOf(UploadExpiredException.class);
 
     assertThat(asked.get()).isZero();
@@ -104,7 +103,8 @@ class UploadSessionTest {
 
   @Test
   void the_policy_reports_every_problem_together_and_accepts_the_limit_itself() {
-    UploadPolicy policy = new UploadPolicy(1_000_000L, java.util.List.of("audio/mpeg", "audio/ogg"));
+    UploadPolicy policy =
+        new UploadPolicy(1_000_000L, java.util.List.of("audio/mpeg", "audio/ogg"));
 
     assertThat(policy.issuesWith("audio/mpeg", 1_000_000L)).isEmpty();
     assertThat(policy.issuesWith("video/mp4", 5_000_000L))

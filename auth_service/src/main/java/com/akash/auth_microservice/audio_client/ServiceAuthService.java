@@ -29,8 +29,8 @@ public class ServiceAuthService {
   }
 
   /**
-   * Signs a service in. {@code source} is where the request came from: too many wrong secrets
-   * from one source and it is refused for a while (see {@link LoginThrottle}).
+   * Signs a service in. {@code source} is where the request came from: too many wrong secrets from
+   * one source and it is refused for a while (see {@link LoginThrottle}).
    */
   public AccessToken login(String id, String secret, String source) {
     try {
@@ -41,7 +41,8 @@ public class ServiceAuthService {
     }
     Authentication auth;
     try {
-      auth = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(id, secret));
+      auth =
+          authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(id, secret));
     } catch (AuthenticationException e) {
       throttle.failed(source);
       metrics.serviceLogin(false);

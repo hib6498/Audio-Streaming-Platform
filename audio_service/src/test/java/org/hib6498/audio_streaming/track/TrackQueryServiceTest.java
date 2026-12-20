@@ -1,8 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackNotReadyException;
-import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +27,9 @@ import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.SignedUrl;
 import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.track.domain.TrackNotReadyException;
+import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
@@ -76,14 +76,13 @@ class TrackQueryServiceTest {
             userService,
             Duration.ofMinutes(20));
     // The user module answers for any id: this test is about tracks, not about users.
-    lenient()
-        .when(userService.refs(any()))
-        .thenAnswer(call -> refsFor(call.getArgument(0)));
+    lenient().when(userService.refs(any())).thenAnswer(call -> refsFor(call.getArgument(0)));
   }
 
   private static Map<Long, UserRef> refsFor(Collection<Long> ids) {
     Map<Long, UserRef> refs = new HashMap<>();
-    for (Long id : ids) refs.put(id, new UserRef(id, "User " + id, "/api/v1/users/" + id + "/avatar"));
+    for (Long id : ids)
+      refs.put(id, new UserRef(id, "User " + id, "/api/v1/users/" + id + "/avatar"));
     return refs;
   }
 
@@ -301,8 +300,7 @@ class TrackQueryServiceTest {
     Page<Long> ids = new PageImpl<>(List.of(3L, 2L, 1L), PageRequest.of(1, 3), 9);
     when(trackRepository.findAllById(List.of(3L, 2L, 1L))).thenReturn(List.of(first, third));
     when(trackUserRepository.findByTrackIds(List.of(3L, 1L)))
-        .thenReturn(
-            List.of(row(first, 7, TrackRole.OWNER), row(third, 8, TrackRole.OWNER)));
+        .thenReturn(List.of(row(first, 7, TrackRole.OWNER), row(third, 8, TrackRole.OWNER)));
 
     PageResponse<TrackResponse> response = service.byIds(ids, null);
 

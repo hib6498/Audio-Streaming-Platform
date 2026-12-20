@@ -24,8 +24,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Runs the playlist queries against a real PostgreSQL, with the schema built by Flyway and checked
- * against the entities: the insert that cannot fail twice, the deletes, and the lists of
- * playlists. (The tracks of a playlist are listed by the browse module.) Needs Docker.
+ * against the entities: the insert that cannot fail twice, the deletes, and the lists of playlists.
+ * (The tracks of a playlist are listed by the browse module.) Needs Docker.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -170,7 +170,8 @@ class PlaylistQueriesTest {
   }
 
   private PlaylistEntity playlist(String title, UserInfoEntity owner, String createdAt) {
-    PlaylistEntity playlist = em.persist(new PlaylistEntity().setTitle(title).setOwnerId(owner.getUserId()));
+    PlaylistEntity playlist =
+        em.persist(new PlaylistEntity().setTitle(title).setOwnerId(owner.getUserId()));
     em.flush();
     // created_at is set on insert, so pin it afterwards to control the order.
     em.getEntityManager()

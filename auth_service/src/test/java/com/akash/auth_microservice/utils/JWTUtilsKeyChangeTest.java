@@ -54,8 +54,7 @@ class JWTUtilsKeyChangeTest {
     JWTUtils changed = utils(newPair, oldPair);
 
     assertThat(changed.validateTokenAndRetrieveId(signedByOld, "User")).isEqualTo("42");
-    assertThat(
-            changed.validateTokenAndRetrieveId(changed.generateAccessToken(7L).token(), "User"))
+    assertThat(changed.validateTokenAndRetrieveId(changed.generateAccessToken(7L).token(), "User"))
         .isEqualTo("7");
     assertThat(JWT.decode(changed.generateAccessToken(7L).token()).getKeyId())
         .isEqualTo(TokenKeys.idOf(pub(newPair)));

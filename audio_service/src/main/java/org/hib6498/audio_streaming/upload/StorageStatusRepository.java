@@ -42,7 +42,8 @@ public interface StorageStatusRepository extends JpaRepository<StorageStatusEnti
       @Param("status") UploadStatus status, @Param("before") Timestamp before, Pageable page);
 
   /** For the metrics: uploads in this status whose answer has not been taken in. */
-  @Query("SELECT count(s) FROM StorageStatusEntity s WHERE s.status = :status AND s.settledAt IS NULL")
+  @Query(
+      "SELECT count(s) FROM StorageStatusEntity s WHERE s.status = :status AND s.settledAt IS NULL")
   long countUnsettled(@Param("status") UploadStatus status);
 
   /** For the metrics: when the oldest of those was completed, or null if there is none. */

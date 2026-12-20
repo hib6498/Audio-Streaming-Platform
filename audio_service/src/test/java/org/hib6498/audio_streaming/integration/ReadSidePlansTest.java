@@ -62,8 +62,7 @@ class ReadSidePlansTest extends AbstractIntegrationTest {
   }
 
   @Test
-  void the_artists_page_walks_the_display_name_index_with_no_table_scan()
-      throws SQLException {
+  void the_artists_page_walks_the_display_name_index_with_no_table_scan() throws SQLException {
     String plan = plan(ARTISTS);
 
     assertThat(plan).contains("ix_user_info_replica_display_name");

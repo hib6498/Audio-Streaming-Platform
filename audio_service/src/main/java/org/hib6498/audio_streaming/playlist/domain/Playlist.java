@@ -41,7 +41,9 @@ public final class Playlist {
     return new Playlist(null, ownerId, title.strip(), normalized(description));
   }
 
-  /** A playlist as it was stored. The rules are not re-checked: what is stored was accepted once. */
+  /**
+   * A playlist as it was stored. The rules are not re-checked: what is stored was accepted once.
+   */
   public static Playlist rehydrate(Long id, Long ownerId, String title, String description) {
     return new Playlist(id, ownerId, title, description);
   }
@@ -79,7 +81,8 @@ public final class Playlist {
    * clears the description and is an error for the title. At least one field must be given. Nothing
    * changes unless everything is valid.
    */
-  public void edit(boolean titleGiven, String newTitle, boolean descriptionGiven, String newDescription) {
+  public void edit(
+      boolean titleGiven, String newTitle, boolean descriptionGiven, String newDescription) {
     List<Issue> issues = new ArrayList<>();
     if (!titleGiven && !descriptionGiven) {
       issues.add(new Issue("body", "at least one of title or description is required"));

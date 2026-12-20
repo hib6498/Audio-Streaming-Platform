@@ -101,8 +101,10 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     long trackId = upload.get("trackId").asLong();
 
     // the client says it is done, but nothing was uploaded
-    assertProblem(api.postEmpty("/uploads/" + uploadId + "/complete", ada), 409, "UPLOAD_OBJECT_MISSING");
-    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asText()).isEqualTo("PENDING");
+    assertProblem(
+        api.postEmpty("/uploads/" + uploadId + "/complete", ada), 409, "UPLOAD_OBJECT_MISSING");
+    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asText())
+        .isEqualTo("PENDING");
     assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText()).isEqualTo("DRAFT");
 
     // it finishes the upload and tries again
@@ -126,7 +128,8 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     awaitTrackStatus(ada, trackId, "FAILED");
 
     Reply ownerView = api.get("/tracks/" + trackId, ada);
-    assertThat(ownerView.json().get("failureReason").asText()).isEqualTo("ffmpeg exited with code 1");
+    assertThat(ownerView.json().get("failureReason").asText())
+        .isEqualTo("ffmpeg exited with code 1");
     assertProblem(api.get("/tracks/" + trackId, null), 404, "TRACK_NOT_FOUND");
     assertProblem(api.get("/tracks/" + trackId + "/stream-url", ada), 409, "TRACK_NOT_READY");
 
@@ -224,10 +227,13 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     jobsFor(trackId);
 
     rabbit.convertAndSend(
-        RESULTS_QUEUE, new TrackProcessingCompleteEvent(trackId, null, "SOMETHING_ELSE", null, null));
+        RESULTS_QUEUE,
+        new TrackProcessingCompleteEvent(trackId, null, "SOMETHING_ELSE", null, null));
 
     Message dead = rabbit.receive("track.transcode.complete.dlq", 15_000);
-    assertThat(dead).as("the poison message should be dead-lettered, not retried forever").isNotNull();
+    assertThat(dead)
+        .as("the poison message should be dead-lettered, not retried forever")
+        .isNotNull();
     assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText())
         .isEqualTo("ENCODING");
   }
@@ -235,7 +241,8 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
   @Test
   void a_result_for_a_track_that_no_longer_exists_is_dropped_quietly() {
     rabbit.convertAndSend(
-        RESULTS_QUEUE, new TrackProcessingCompleteEvent(987654321L, "tracks/x/audio.ogg", "SUCCESS", null, null));
+        RESULTS_QUEUE,
+        new TrackProcessingCompleteEvent(987654321L, "tracks/x/audio.ogg", "SUCCESS", null, null));
 
     // The service stays healthy and keeps consuming: a later real track still becomes READY.
     long trackId = publishTrack(ada, "After the ghost");

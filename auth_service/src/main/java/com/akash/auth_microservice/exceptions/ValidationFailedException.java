@@ -1,8 +1,8 @@
 package com.akash.auth_microservice.exceptions;
 
+import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import java.util.List;
 import lombok.Getter;
-import com.akash.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 
 /**
  * For rules that annotations cannot express, such as limits read from configuration. It renders

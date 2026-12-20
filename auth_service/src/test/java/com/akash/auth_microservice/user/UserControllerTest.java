@@ -203,8 +203,7 @@ class UserControllerTest {
 
   @Test
   void a_public_user_has_no_username_or_email() throws Exception {
-    when(userService.loadUserById(9L))
-        .thenReturn(new UserAccount(9L, "bo99", "bo@x.com", "Bo"));
+    when(userService.loadUserById(9L)).thenReturn(new UserAccount(9L, "bo99", "bo@x.com", "Bo"));
     when(profileService.descriptionOf(9L)).thenReturn(null);
 
     mvc.perform(get("/users/9"))
@@ -258,9 +257,15 @@ class UserControllerTest {
 
     mvc.perform(get("/users/9/avatar"))
         .andExpect(status().isOk())
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("ETag", "\"v1\""))
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("ETag", "\"v1\""))
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=60")))
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("Cache-Control", org.hamcrest.Matchers.containsString("public")));
   }
 
   @Test
@@ -276,7 +281,9 @@ class UserControllerTest {
 
     mvc.perform(get("/users/9/avatar").header("If-None-Match", "\"v1\""))
         .andExpect(status().isNotModified())
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("ETag", "\"v1\""))
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("ETag", "\"v1\""))
         .andExpect(content().bytes(new byte[0]));
   }
 

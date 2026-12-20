@@ -35,7 +35,10 @@ class UserBackfillTest {
   @Test
   void users_the_replica_lacks_are_added_and_users_it_has_are_left_alone() {
     InMemoryUserDirectory directory =
-        new InMemoryUserDirectory().with(1, "u1", "One").with(2, "u2", "Two").with(3, "u3", "Three");
+        new InMemoryUserDirectory()
+            .with(1, "u1", "One")
+            .with(2, "u2", "Two")
+            .with(3, "u3", "Three");
     when(repository.findAllById(any())).thenReturn(List.of(stored(2, "Two")));
 
     UserBackfill.Result result = backfillOver(directory, 100).run();

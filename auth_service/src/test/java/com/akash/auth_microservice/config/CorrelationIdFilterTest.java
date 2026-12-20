@@ -20,7 +20,8 @@ class CorrelationIdFilterTest {
     MockFilterChain chain =
         new MockFilterChain() {
           @Override
-          public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
+          public void doFilter(
+              jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
             seen.set(MDC.get(CorrelationIdFilter.MDC_KEY));
           }
         };
@@ -55,7 +56,9 @@ class CorrelationIdFilterTest {
 
       String seen = run(hostile, response);
 
-      assertThat(seen).as("for %s", hostile.length() > 20 ? "a long value" : hostile).isNotEqualTo(hostile);
+      assertThat(seen)
+          .as("for %s", hostile.length() > 20 ? "a long value" : hostile)
+          .isNotEqualTo(hostile);
       assertThat(seen).matches("[0-9a-f-]{36}");
     }
   }

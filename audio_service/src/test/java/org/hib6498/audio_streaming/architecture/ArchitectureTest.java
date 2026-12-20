@@ -9,10 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
 /**
- * The architecture of audio_service, enforced on the compiled classes (Phase 9). Spring Modulith checks
- * the module structure; {@link ArchitectureRules} holds the rest. A failure lists every violation.
- * If a rule matches no class at all it fails too (ArchUnit's default), so a rule cannot go quiet by
- * accident. This replaces the guard tests that read import lines.
+ * The architecture of audio_service, enforced on the compiled classes (Phase 9). Spring Modulith
+ * checks the module structure; {@link ArchitectureRules} holds the rest. A failure lists every
+ * violation. If a rule matches no class at all it fails too (ArchUnit's default), so a rule cannot
+ * go quiet by accident. This replaces the guard tests that read import lines.
  */
 class ArchitectureTest {
   private static final String BASE = "org.hib6498.audio_streaming";

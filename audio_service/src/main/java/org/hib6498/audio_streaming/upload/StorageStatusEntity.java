@@ -1,11 +1,11 @@
 package org.hib6498.audio_streaming.upload;
 
-import org.hib6498.audio_streaming.upload.domain.UploadStatus;
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
+import org.hib6498.audio_streaming.upload.domain.UploadStatus;
 
 /**
  * One upload session of a track: where the client was told to put the file, what it declared, and

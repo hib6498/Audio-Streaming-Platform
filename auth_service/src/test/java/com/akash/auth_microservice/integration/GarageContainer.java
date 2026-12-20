@@ -8,8 +8,8 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * The same S3-compatible store the project runs on in development (Garage, same image and config
- * as docker-compose.yml), so tests meet the real behaviour of presigned URLs.
+ * The same S3-compatible store the project runs on in development (Garage, same image and config as
+ * docker-compose.yml), so tests meet the real behaviour of presigned URLs.
  */
 public class GarageContainer extends GenericContainer<GarageContainer> {
   public static final String ACCESS_KEY = "GK0123456789abcdef01234567";
@@ -26,7 +26,8 @@ public class GarageContainer extends GenericContainer<GarageContainer> {
     withEnv("GARAGE_DEFAULT_ACCESS_KEY", ACCESS_KEY);
     withEnv("GARAGE_DEFAULT_SECRET_KEY", SECRET_KEY);
     withEnv("GARAGE_DEFAULT_BUCKET", "my-bucket");
-    withCopyFileToContainer(MountableFile.forClasspathResource("garage-test.toml"), "/etc/garage.toml");
+    withCopyFileToContainer(
+        MountableFile.forClasspathResource("garage-test.toml"), "/etc/garage.toml");
     withCommand("/garage", "server", "--single-node", "--default-bucket");
     // The image has no shell, so wait on the admin API's health check instead of a port probe.
     waitingFor(
@@ -43,7 +44,8 @@ public class GarageContainer extends GenericContainer<GarageContainer> {
   /** Creates a bucket and lets the test key use it, like step 5 of the README. */
   public void createBucket(String bucket) {
     retry(() -> garage("bucket", "create", bucket));
-    retry(() -> garage("bucket", "allow", "--read", "--write", "--owner", bucket, "--key", ACCESS_KEY));
+    retry(() ->
+        garage("bucket", "allow", "--read", "--write", "--owner", bucket, "--key", ACCESS_KEY));
   }
 
   private void garage(String... args) throws IOException, InterruptedException {

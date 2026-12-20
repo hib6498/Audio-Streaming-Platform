@@ -55,8 +55,7 @@ class InMemoryUserDirectory implements UserDirectory {
   @Override
   public Page list(long afterId, int limit) {
     ask();
-    List<UserSnapshot> page =
-        users.tailMap(afterId, false).values().stream().limit(limit).toList();
+    List<UserSnapshot> page = users.tailMap(afterId, false).values().stream().limit(limit).toList();
     boolean more = users.tailMap(afterId, false).size() > limit;
     return new Page(page, more ? page.get(page.size() - 1).userId() : null);
   }

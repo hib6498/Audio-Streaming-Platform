@@ -8,9 +8,9 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * The key pair tokens are signed with, and any other public keys still to be accepted
- * ({@code rsa.additional-public-keys}) while a key is being replaced: the old key until the tokens
- * it signed have expired.
+ * The key pair tokens are signed with, and any other public keys still to be accepted ({@code
+ * rsa.additional-public-keys}) while a key is being replaced: the old key until the tokens it
+ * signed have expired.
  */
 @ConfigurationProperties(prefix = "rsa")
 public record AuthRSAKeyPairs(

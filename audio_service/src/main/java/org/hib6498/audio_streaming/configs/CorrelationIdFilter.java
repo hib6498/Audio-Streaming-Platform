@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Gives every request an id that follows it: into every log line it causes (the logging context
- * key {@value #MDC_KEY}), onto the response, and onto any message it makes the service send, all the
+ * Gives every request an id that follows it: into every log line it causes (the logging context key
+ * {@value #MDC_KEY}), onto the response, and onto any message it makes the service send, all the
  * way to the transcoding worker and back. A caller may supply its own id; anything that is not a
  * short, plain token is replaced, so a header can never inject text into the logs.
  */

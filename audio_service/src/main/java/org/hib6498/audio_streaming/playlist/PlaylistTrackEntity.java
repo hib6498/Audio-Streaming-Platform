@@ -1,10 +1,9 @@
 package org.hib6498.audio_streaming.playlist;
 
-import lombok.ToString;
-
 import jakarta.persistence.*;
 import java.sql.Timestamp;
 import lombok.Data;
+import lombok.ToString;
 import lombok.experimental.Accessors;
 
 /** One entry of a playlist. The track is held as an id (inside the key), not as an entity. */

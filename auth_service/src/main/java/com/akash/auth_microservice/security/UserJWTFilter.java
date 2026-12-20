@@ -67,8 +67,7 @@ public class UserJWTFilter extends OncePerRequestFilter {
     }
 
     SecurityContextHolder.getContext()
-        .setAuthentication(
-            new UsernamePasswordAuthenticationToken(caller, null, List.of()));
+        .setAuthentication(new UsernamePasswordAuthenticationToken(caller, null, List.of()));
     filterChain.doFilter(request, response);
   }
 

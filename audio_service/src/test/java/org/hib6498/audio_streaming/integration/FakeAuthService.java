@@ -24,10 +24,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * auth_service's internal endpoints (API contract, section 6) as a tiny HTTP server, so the real
- * client code runs over real HTTP in the integration tests. It is <b>not started</b> unless a test
- * starts it: until then the port refuses connections, which is what an auth_service outage looks
- * like to audio_service.
+ * auth_service's internal endpoints as a tiny HTTP server, so the real client code runs over real
+ * HTTP in the integration tests. It is <b>not started</b> unless a test starts it: until then the
+ * port refuses connections, which is what an auth_service outage looks like to audio_service.
  *
  * <p>Its address is fixed when the class is created (a free port is picked), because the Spring
  * context shared by the tests is configured with it once. {@link #stop()} and {@link #start()} may
@@ -70,12 +69,11 @@ public final class FakeAuthService {
       HttpServer created = HttpServer.create(new InetSocketAddress(port), 0);
       created.createContext(PREFIX, this::handle);
       created.setExecutor(
-          Executors.newCachedThreadPool(
-              task -> {
-                Thread thread = new Thread(task, "fake-auth");
-                thread.setDaemon(true);
-                return thread;
-              }));
+          Executors.newCachedThreadPool(task -> {
+            Thread thread = new Thread(task, "fake-auth");
+            thread.setDaemon(true);
+            return thread;
+          }));
       created.start();
       server = created;
     } catch (IOException e) {
@@ -238,10 +236,12 @@ public final class FakeAuthService {
       problem(exchange, 422, "VALIDATION_FAILED");
       return;
     }
-    List<Map.Entry<Long, String[]>> after = new ArrayList<>(users.tailMap(afterId, false).entrySet());
+    List<Map.Entry<Long, String[]>> after =
+        new ArrayList<>(users.tailMap(afterId, false).entrySet());
     List<Map.Entry<Long, String[]>> slice = after.subList(0, Math.min(limit, after.size()));
     ArrayNode items = JSON.createArrayNode();
-    for (Map.Entry<Long, String[]> entry : slice) items.add(userJson(entry.getKey(), entry.getValue()));
+    for (Map.Entry<Long, String[]> entry : slice)
+      items.add(userJson(entry.getKey(), entry.getValue()));
     ObjectNode answer = JSON.createObjectNode();
     answer.set("users", items);
     if (after.size() > limit) answer.put("nextAfterId", slice.get(slice.size() - 1).getKey());

@@ -12,19 +12,19 @@ import org.springframework.stereotype.Component;
 
 /**
  * Fills the replica with users it never heard about. A user event sent before audio_service had
- * declared its queue is dropped by the broker (an exchange with no queue bound discards messages,
- * D-009), so a replica can be missing users for good. This walks the directory page by page and
- * stores what is missing.
+ * declared its queue is dropped by the broker (an exchange with no queue bound discards messages),
+ * so a replica can be missing users for good. This walks the directory page by page and stores what
+ * is missing.
  *
  * <p>It is safe to run at any time and any number of times: a user that is already stored is left
  * alone (or has its display name corrected), and a row written by someone else in the meantime is
- * not an error. It makes network calls and no transaction is open while it does (D-056); each row
- * is saved on its own.
+ * not an error. It makes network calls and no transaction is open while it does; each row is saved
+ * on its own.
  */
 @Slf4j
 @Component
 public class UserBackfill {
-  /** auth_service's page limit (API contract, section 6). */
+  /** auth_service's page limit. */
   static final int MAX_PAGE_SIZE = 100;
 
   private final UserDirectory directory;

@@ -43,9 +43,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * every error is application/problem+json with a stable "code" (API contract, sections 1 and 7).
- * Uses a tiny controller that throws on demand and no Spring context, so it is fast and needs no
- * Docker.
+ * every error is application/problem+json with a stable "code". Uses a tiny controller that throws
+ * on demand and no Spring context, so it is fast and needs no Docker.
  */
 class ApiExceptionHandlerTest {
 
@@ -161,7 +160,8 @@ class ApiExceptionHandlerTest {
         .andExpect(content().string(not(containsString("bucket-secret-name"))));
   }
 
-  // ---- business rules (the domain says which contract code; this is where it becomes a status) ----
+  // ---- business rules (the domain says which contract code; this is where it becomes a status)
+  // ----
 
   @Test
   void a_track_the_caller_may_not_see_is_404_track_not_found() throws Exception {

@@ -9,8 +9,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * A transaction manager for plain unit tests: it opens nothing, but it knows whether a
  * "transaction" is open, so a test can assert that something (a call to another service, a file in
- * storage) happens while none is. Use {@link #template()} where a use case wants a
- * {@code TransactionTemplate}.
+ * storage) happens while none is. Use {@link #template()} where a use case wants a {@code
+ * TransactionTemplate}.
  */
 public final class NoTransactions implements PlatformTransactionManager {
   private int open;

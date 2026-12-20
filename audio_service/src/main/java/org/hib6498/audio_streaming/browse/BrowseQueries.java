@@ -64,8 +64,7 @@ public class BrowseQueries {
                 + " ORDER BY pt.added_at ASC, pt.track_id ASC LIMIT :limit OFFSET :offset",
             paged(params, pageable),
             Long.class);
-    Long total =
-        jdbc.queryForObject("SELECT COUNT(*) " + PLAYLIST_TRACKS_FROM, params, Long.class);
+    Long total = jdbc.queryForObject("SELECT COUNT(*) " + PLAYLIST_TRACKS_FROM, params, Long.class);
     return new PageImpl<>(ids, pageable, total == null ? 0 : total);
   }
 

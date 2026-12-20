@@ -76,12 +76,11 @@ public class InMemoryObjectStorage implements ObjectStorage {
   @Override
   public Optional<StoredObject> get(StorageKey key) {
     return Optional.ofNullable(objects.get(key))
-        .map(
-            entry ->
-                new StoredObject(
-                    new ByteArrayInputStream(Arrays.copyOf(entry.bytes(), entry.bytes().length)),
-                    entry.bytes().length,
-                    entry.contentType()));
+        .map(entry ->
+            new StoredObject(
+                new ByteArrayInputStream(Arrays.copyOf(entry.bytes(), entry.bytes().length)),
+                entry.bytes().length,
+                entry.contentType()));
   }
 
   @Override
@@ -92,7 +91,13 @@ public class InMemoryObjectStorage implements ObjectStorage {
   private static URL urlOf(String verb, StorageKey key) {
     try {
       return URI.create(
-              "http://fake-storage.test/" + verb + "/" + key.area() + "/" + key.path() + "?sig=fake")
+              "http://fake-storage.test/"
+                  + verb
+                  + "/"
+                  + key.area()
+                  + "/"
+                  + key.path()
+                  + "?sig=fake")
           .toURL();
     } catch (java.net.MalformedURLException e) {
       throw new IllegalStateException(e);

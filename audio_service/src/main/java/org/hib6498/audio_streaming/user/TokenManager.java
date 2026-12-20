@@ -18,10 +18,10 @@ import org.springframework.web.client.RestClientResponseException;
  * expires.
  *
  * <p>Logging in is one call with timeouts, made by one thread at a time on purpose: a burst of
- * requests must not become a burst of logins. If the login fails, every caller gets
- * {@link AuthUnavailableException} at once for {@code loginFailureBackoff} instead of each one
- * waiting out its own failing attempt. A token that has not yet expired keeps being used while
- * renewal is failing.
+ * requests must not become a burst of logins. If the login fails, every caller gets {@link
+ * AuthUnavailableException} at once for {@code loginFailureBackoff} instead of each one waiting out
+ * its own failing attempt. A token that has not yet expired keeps being used while renewal is
+ * failing.
  */
 @Slf4j
 @Component

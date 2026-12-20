@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.hamcrest.Matchers.hasKey;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -24,9 +23,10 @@ import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.security.AuthenticatedUser;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -186,7 +186,9 @@ class TrackQueryControllerTest {
 
     mvc.perform(get("/tracks/42/stream-url"))
         .andExpect(status().isOk())
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"))
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("Cache-Control", "no-store"))
         .andExpect(
             jsonPath("$.url")
                 .value("http://localhost:3900/music-store/tracks/42/audio.ogg?X-Amz-Signature=abc"))

@@ -2,7 +2,7 @@ package com.akash.auth_microservice.security;
 
 import java.util.List;
 
-/** The endpoints that work without a login (API contract, section 2). */
+/** The endpoints that work without a login. */
 public final class PublicEndpoints {
   private PublicEndpoints() {}
 

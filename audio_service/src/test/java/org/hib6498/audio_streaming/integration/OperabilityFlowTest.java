@@ -6,9 +6,9 @@ import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.junit.jupiter.api.Test;
 
 /**
- * The operational endpoints on the application's own port (D-090): health is open and says only
- * UP or DOWN, the readiness group and the dependency group are there, and nothing else under
- * /actuator is reachable, not even with a valid user token.
+ * The operational endpoints on the application's own port: health is open and says only UP or DOWN,
+ * the readiness group and the dependency group are there, and nothing else under /actuator is
+ * reachable, not even with a valid user token.
  */
 class OperabilityFlowTest extends AbstractIntegrationTest {
 

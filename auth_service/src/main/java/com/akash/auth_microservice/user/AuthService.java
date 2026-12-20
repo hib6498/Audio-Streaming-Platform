@@ -6,12 +6,12 @@ import com.akash.auth_microservice.exceptions.ErrorCode;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.outbox.OutboxWriter;
 import com.akash.auth_microservice.rabbitmq.RabbitMQConfig;
+import com.akash.auth_microservice.refreshToken.RefreshTokenService;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import com.akash.auth_microservice.refreshToken.RefreshTokenService.Rotation;
-import com.akash.auth_microservice.refreshToken.RefreshTokenService;
 import com.akash.auth_microservice.utils.AuthMetrics;
-import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
 import com.akash.auth_microservice.utils.JWTUtils;
+import com.akash.auth_microservice.utils.JWTUtils.AccessToken;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,9 +71,9 @@ public class AuthService {
 
   /**
    * Creates the user and its profile together, or neither. The event for audio_service is written
-   * to the outbox in the same transaction, so a registered user always has its event, and the
-   * relay sends it once this has committed. If the event is ever late, audio_service fetches the
-   * user from here the first time it needs them.
+   * to the outbox in the same transaction, so a registered user always has its event, and the relay
+   * sends it once this has committed. If the event is ever late, audio_service fetches the user
+   * from here the first time it needs them.
    */
   @Transactional
   public RegisteredUser register(
@@ -106,7 +106,10 @@ public class AuthService {
     UserProfileChanged message = UserProfileChanged.of(saved.getUserId(), name, shown);
     outbox.enqueue(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, message);
     return new RegisteredUser(
-        saved.getUserId(), saved.getUsername(), saved.getDisplayName(), saved.getCreatedAt().toInstant());
+        saved.getUserId(),
+        saved.getUsername(),
+        saved.getDisplayName(),
+        saved.getCreatedAt().toInstant());
   }
 
   /** A wrong password and an unknown user are the same answer: INVALID_CREDENTIALS. */

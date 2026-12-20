@@ -48,11 +48,13 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
     assertThat(titleOnly.json().get("featuredArtists")).hasSize(1);
 
     // [] removes them
-    Reply cleared = api.patchJson("/tracks/" + trackId, ada, Map.of("featuredArtistIds", List.of()));
+    Reply cleared =
+        api.patchJson("/tracks/" + trackId, ada, Map.of("featuredArtistIds", List.of()));
     assertThat(cleared.json().get("featuredArtists")).isEmpty();
 
     // the public sees the result
-    assertThat(api.get("/tracks/" + trackId, null).json().get("title").asText()).isEqualTo("Renamed");
+    assertThat(api.get("/tracks/" + trackId, null).json().get("title").asText())
+        .isEqualTo("Renamed");
   }
 
   @Test
@@ -61,7 +63,9 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
 
     assertProblem(api.patchJson("/tracks/" + trackId, ada, Map.of()), 422, "VALIDATION_FAILED");
     assertProblem(
-        api.patchJson("/tracks/" + trackId, ada, "{ \"title\": \"   \" }"), 422, "VALIDATION_FAILED");
+        api.patchJson("/tracks/" + trackId, ada, "{ \"title\": \"   \" }"),
+        422,
+        "VALIDATION_FAILED");
     assertProblem(
         api.patchJson("/tracks/" + trackId, ada, Map.of("featuredArtistIds", List.of(ADA))),
         422,
@@ -73,12 +77,17 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
     long published = publishTrack(ada, "Published");
     long draft = draftTrack(ada, "Draft");
 
-    assertProblem(api.patchJson("/tracks/" + published, bo, Map.of("title", "mine now")), 403, "FORBIDDEN");
-    assertProblem(api.patchJson("/tracks/" + draft, bo, Map.of("title", "mine now")), 404, "TRACK_NOT_FOUND");
-    assertProblem(api.putFile("/tracks/" + published + "/artwork", bo, png(), "image/png"), 403, "FORBIDDEN");
-    assertProblem(api.patchJson("/tracks/" + published, null, Map.of("title", "x")), 401, "UNAUTHENTICATED");
+    assertProblem(
+        api.patchJson("/tracks/" + published, bo, Map.of("title", "mine now")), 403, "FORBIDDEN");
+    assertProblem(
+        api.patchJson("/tracks/" + draft, bo, Map.of("title", "mine now")), 404, "TRACK_NOT_FOUND");
+    assertProblem(
+        api.putFile("/tracks/" + published + "/artwork", bo, png(), "image/png"), 403, "FORBIDDEN");
+    assertProblem(
+        api.patchJson("/tracks/" + published, null, Map.of("title", "x")), 401, "UNAUTHENTICATED");
 
-    assertThat(api.get("/tracks/" + published, null).json().get("title").asText()).isEqualTo("Published");
+    assertThat(api.get("/tracks/" + published, null).json().get("title").asText())
+        .isEqualTo("Published");
   }
 
   @Test
@@ -99,7 +108,8 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
     assertThat(after.body()).isEqualTo(cover);
 
     // text sent as an image is refused
-    Reply fake = api.putFile("/tracks/" + trackId + "/artwork", ada, "not an image".getBytes(), "image/png");
+    Reply fake =
+        api.putFile("/tracks/" + trackId + "/artwork", ada, "not an image".getBytes(), "image/png");
     assertThat(fake.status()).isBetween(400, 499);
     assertThat(api.get("/tracks/" + trackId + "/artwork", null).body()).isEqualTo(cover);
   }

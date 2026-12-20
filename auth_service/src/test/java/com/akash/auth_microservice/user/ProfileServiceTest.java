@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.akash.auth_microservice.exceptions.ApiException;
@@ -14,12 +13,12 @@ import com.akash.auth_microservice.exceptions.StorageException;
 import com.akash.auth_microservice.exceptions.ValidationFailedException;
 import com.akash.auth_microservice.store.InMemoryObjectStorage;
 import com.akash.auth_microservice.store.StorageKey;
-import java.io.ByteArrayInputStream;
-import com.akash.auth_microservice.utils.ImageCaching;
-import java.util.List;
 import com.akash.auth_microservice.store.StoredObject;
-import java.util.concurrent.atomic.AtomicInteger;
+import com.akash.auth_microservice.utils.ImageCaching;
+import java.io.ByteArrayInputStream;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -156,7 +155,8 @@ class ProfileServiceTest {
             throw new StorageException("store down", null);
           }
         };
-    ProfileService withFlakyStore = new ProfileService(profileRepository, userRepository, userService, flaky, 100);
+    ProfileService withFlakyStore =
+        new ProfileService(profileRepository, userRepository, userService, flaky, 100);
 
     withFlakyStore.replaceAvatar(user, file("image/png", PNG));
 

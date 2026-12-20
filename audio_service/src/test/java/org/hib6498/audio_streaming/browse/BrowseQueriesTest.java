@@ -9,8 +9,8 @@ import org.hib6498.audio_streaming.playlist.PlaylistTrackEntity;
 import org.hib6498.audio_streaming.playlist.PlaylistTrackKey;
 import org.hib6498.audio_streaming.track.TrackEntity;
 import org.hib6498.audio_streaming.track.TrackRole;
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.TrackUserEntity;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.user.UserInfoEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,9 +27,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Runs the two cross-module queries against a real PostgreSQL, with the schema built by Flyway:
- * who counts as an artist and in what order, and the READY tracks of a playlist in the order they
- * were added. Needs Docker.
+ * Runs the two cross-module queries against a real PostgreSQL, with the schema built by Flyway: who
+ * counts as an artist and in what order, and the READY tracks of a playlist in the order they were
+ * added. Needs Docker.
  */
 @DataJpaTest
 @Import(BrowseQueries.class)

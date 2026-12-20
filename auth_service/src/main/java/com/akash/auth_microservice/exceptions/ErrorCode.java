@@ -3,7 +3,7 @@ package com.akash.auth_microservice.exceptions;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 
-/** The stable error codes of the API contract (section 7). Clients branch on the name. */
+/** The stable error codes. Clients branch on the name. */
 public enum ErrorCode {
   UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Authentication is required."),
   TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "The access token has expired."),

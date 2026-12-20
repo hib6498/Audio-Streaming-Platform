@@ -5,9 +5,9 @@ import java.util.Optional;
 
 /**
  * The only way this service touches stored files. Written in business terms: nothing here mentions
- * buckets, SDK types or file systems. Failures of the store itself are
- * {@link com.akash.auth_microservice.exceptions.StorageException}; a missing object is never a
- * failure (it is an empty {@link Optional}, and deleting it is a no-op).
+ * buckets, SDK types or file systems. Failures of the store itself are {@link
+ * com.akash.auth_microservice.exceptions.StorageException}; a missing object is never a failure (it
+ * is an empty {@link Optional}, and deleting it is a no-op).
  *
  * <p>This is the part of the audio service's port that the auth service needs: it never hands out
  * signed links, so it has no upload tickets or download URLs.

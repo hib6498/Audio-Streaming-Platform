@@ -3,10 +3,10 @@ package org.hib6498.audio_streaming.playlist;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -15,20 +15,20 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import org.hib6498.audio_streaming.exceptions.ApiException;
-import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
-import org.hib6498.audio_streaming.playlist.domain.NotPlaylistOwnerException;
-import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.user.UserService;
-import org.hib6498.audio_streaming.utils.NoTransactions;
+import org.hib6498.audio_streaming.exceptions.ApiException;
+import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
+import org.hib6498.audio_streaming.playlist.domain.NotPlaylistOwnerException;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
+import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.track.TrackQueryService;
 import org.hib6498.audio_streaming.track.domain.TrackNotReadyException;
 import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
+import org.hib6498.audio_streaming.user.UserService;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -179,12 +179,11 @@ class PlaylistServiceTest {
   @Test
   void the_caller_is_made_known_before_a_transaction_is_opened() {
     when(userService.ensureKnown(OWNER_ID))
-        .thenAnswer(
-            call -> {
-              assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
-              assertThat(tx.started()).isZero();
-              return null;
-            });
+        .thenAnswer(call -> {
+          assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
+          assertThat(tx.started()).isZero();
+          return null;
+        });
     when(playlistRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
     service.create(OWNER_ID, new CreatePlaylistRequest("Road trip", null));
@@ -353,7 +352,9 @@ class PlaylistServiceTest {
   @Test
   void a_track_the_caller_may_not_see_is_404_track_not_found() {
     ownedPlaylist();
-    doThrow(new TrackNotVisibleException()).when(trackQueryService).requireReadyFor(TRACK_ID, OWNER_ID);
+    doThrow(new TrackNotVisibleException())
+        .when(trackQueryService)
+        .requireReadyFor(TRACK_ID, OWNER_ID);
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
         .isInstanceOf(TrackNotVisibleException.class);
@@ -364,7 +365,9 @@ class PlaylistServiceTest {
   @Test
   void the_callers_own_track_that_is_not_ready_is_409_track_not_ready() {
     ownedPlaylist();
-    doThrow(new TrackNotReadyException()).when(trackQueryService).requireReadyFor(TRACK_ID, OWNER_ID);
+    doThrow(new TrackNotReadyException())
+        .when(trackQueryService)
+        .requireReadyFor(TRACK_ID, OWNER_ID);
 
     assertThatThrownBy(() -> service.addTrack(PLAYLIST_ID, TRACK_ID, OWNER_ID))
         .isInstanceOf(TrackNotReadyException.class);

@@ -8,10 +8,11 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
-/** Who may reach /actuator, for both ways of running it (D-090). Needs no Spring context. */
+/** Who may reach /actuator, for both ways of running it. Needs no Spring context. */
 class ManagementAccessTest {
 
-  private final MockEnvironment samePort = new MockEnvironment().withProperty("server.port", "8090");
+  private final MockEnvironment samePort =
+      new MockEnvironment().withProperty("server.port", "8090");
   private final MockEnvironment ownPort =
       new MockEnvironment()
           .withProperty("server.port", "8090")

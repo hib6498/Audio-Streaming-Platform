@@ -107,10 +107,9 @@ class TokenManagerTest {
 
   @Test
   void a_connection_that_fails_is_an_outage_too() {
-    expectLogin(
-        request -> {
-          throw new IOException("Connection refused");
-        });
+    expectLogin(request -> {
+      throw new IOException("Connection refused");
+    });
 
     assertThatThrownBy(manager::getToken).isInstanceOf(AuthUnavailableException.class);
   }
@@ -172,7 +171,8 @@ class TokenManagerTest {
 
   @Test
   void an_answer_without_a_token_is_not_accepted() {
-    expectLogin(withSuccess("{\"accessToken\":\"\",\"expiresAt\":null}", MediaType.APPLICATION_JSON));
+    expectLogin(
+        withSuccess("{\"accessToken\":\"\",\"expiresAt\":null}", MediaType.APPLICATION_JSON));
 
     assertThatThrownBy(manager::getToken).isInstanceOf(AuthUnavailableException.class);
   }

@@ -53,8 +53,7 @@ class PlaylistTest {
 
   @Test
   void every_problem_is_reported_at_once() {
-    InvalidInputException e =
-        rejected(() -> Playlist.create(OWNER, "   ", "d".repeat(256)));
+    InvalidInputException e = rejected(() -> Playlist.create(OWNER, "   ", "d".repeat(256)));
 
     assertThat(e.issues()).extracting(Issue::field).containsExactly("title", "description");
   }

@@ -10,9 +10,9 @@ import org.hib6498.audio_streaming.exceptions.AuthUnavailableException;
  * users (today auth_service). Written in business terms: no URL, no HTTP client and no token appear
  * here, so the answer could come from anywhere and a test can use a plain in-memory fake.
  *
- * <p>Every method may block on a network call, so call it with no database transaction open
- * (D-056). "Not found" is an empty result; "could not ask" is {@link AuthUnavailableException}.
- * Never mixed up: a user that does not exist is a normal answer, an outage is not.
+ * <p>Every method may block on a network call, so call it with no database transaction open. "Not
+ * found" is an empty result; "could not ask" is {@link AuthUnavailableException}. Never mixed up: a
+ * user that does not exist is a normal answer, an outage is not.
  */
 public interface UserDirectory {
 

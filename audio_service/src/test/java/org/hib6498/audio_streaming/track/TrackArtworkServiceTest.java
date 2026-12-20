@@ -1,14 +1,13 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -28,7 +27,9 @@ import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StoredObject;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.utils.ImageCaching;
+import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +38,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.hib6498.audio_streaming.utils.NoTransactions;
 
 /**
  * Entities are never passed to assertThat: their Lombok toString() is circular. The signatures are
@@ -333,11 +333,10 @@ class TrackArtworkServiceTest {
     when(trackQueryService.artworkOf(TRACK_ID, null))
         .thenReturn(ref("artwork/tracks/10/a.png", "image/png"));
     when(objectStorage.get(StorageKey.assets("artwork/tracks/10/a.png")))
-        .thenAnswer(
-            call -> {
-              assertThat(tx.isOpen()).isFalse();
-              return Optional.empty();
-            });
+        .thenAnswer(call -> {
+          assertThat(tx.isOpen()).isFalse();
+          return Optional.empty();
+        });
 
     service.get(TRACK_ID, null).served(); // the file is fetched only when it is needed
 
@@ -411,7 +410,8 @@ class TrackArtworkServiceTest {
   @Test
   void whether_everyone_may_cache_it_comes_from_the_track() {
     when(trackQueryService.artworkOf(TRACK_ID, OWNER_ID))
-        .thenReturn(new TrackQueryService.ArtworkRef("artwork/tracks/10/a.png", "image/png", false));
+        .thenReturn(
+            new TrackQueryService.ArtworkRef("artwork/tracks/10/a.png", "image/png", false));
 
     assertThat(service.get(TRACK_ID, OWNER_ID).publicToAll()).isFalse();
   }

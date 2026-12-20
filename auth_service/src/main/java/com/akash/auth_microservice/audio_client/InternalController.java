@@ -20,9 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Service-to-service endpoints (API contract, section 6). Not for browsers: the service token is
- * required for everything except the login, and a gateway should not route {@code /internal} at
- * all.
+ * Service-to-service endpoints. Not for browsers: the service token is required for everything
+ * except the login, and a gateway should not route {@code /internal} at all.
  */
 @RestController
 @RequestMapping("/internal")
@@ -52,8 +51,8 @@ public class InternalController {
   }
 
   /**
-   * Every user, a page at a time, so a service can fill its copy of the users (API contract,
-   * section 6). Ascending id order; the next page starts at {@code nextAfterId}.
+   * Every user, a page at a time, so a service can fill its copy of the users. Ascending id order;
+   * the next page starts at {@code nextAfterId}.
    */
   @GetMapping("/users")
   public UserPageResponse users(

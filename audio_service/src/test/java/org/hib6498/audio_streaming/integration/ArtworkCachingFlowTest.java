@@ -9,9 +9,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 
 /**
- * HTTP caching of images and stream links, end to end (Phase 10): a tag from the storage key, a
- * 304 for a client that already has the image, one cache rule for what everyone may see and
- * another for what only some may, and no caching at all for signed links.
+ * HTTP caching of images and stream links, end to end (Phase 10): a tag from the storage key, a 304
+ * for a client that already has the image, one cache rule for what everyone may see and another for
+ * what only some may, and no caching at all for signed links.
  */
 class ArtworkCachingFlowTest extends AbstractIntegrationTest {
   private static final long OWNER = 9301;

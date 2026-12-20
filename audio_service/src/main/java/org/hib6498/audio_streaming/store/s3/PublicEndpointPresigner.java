@@ -16,7 +16,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
  * spring.cloud.aws.s3.endpoint}, for example {@code http://garage:3900}) means nothing to a
  * browser. Set {@code s3.public-endpoint} (for example {@code http://localhost:3900}, or the
  * store's public URL) and links are signed for that address, while the service itself keeps using
- * the internal one (D-094).
+ * the internal one.
  *
  * <p>Without the property nothing changes: Spring Cloud AWS builds the presigner from the one
  * endpoint, as before. The signature covers the host, so a link cannot simply be rewritten after

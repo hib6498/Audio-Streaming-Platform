@@ -114,8 +114,7 @@ class UploadReconciliationTest {
 
     assertThat(reconciliation.sweepStuckEncodings()).isEqualTo(1);
 
-    verify(jobs)
-        .publish(TrackProcessEvent.of(TRACK, "uploads/10/source", "tracks/10/audio.ogg"));
+    verify(jobs).publish(TrackProcessEvent.of(TRACK, "uploads/10/source", "tracks/10/audio.ogg"));
     assertThat(session.getRedispatches()).isEqualTo(2);
     assertThat(session.getCompletedAt().toInstant()).isEqualTo(NOW);
     assertThat(session.getSettledAt()).isNull();
@@ -165,7 +164,8 @@ class UploadReconciliationTest {
   @Test
   void a_track_that_was_deleted_is_settled_and_nothing_else_happens() {
     StorageStatusEntity session = overdue(0);
-    when(tracks.statusOf(TRACK)).thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "gone"));
+    when(tracks.statusOf(TRACK))
+        .thenThrow(new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "gone"));
     when(sessions.findByTrackId(TRACK)).thenReturn(Optional.of(session));
 
     assertThat(reconciliation.sweepStuckEncodings()).isZero();
@@ -203,8 +203,7 @@ class UploadReconciliationTest {
   void one_upload_that_cannot_be_handled_does_not_stop_the_others() {
     when(sessions.findUnansweredCompletedBefore(any(), any(), any(Pageable.class)))
         .thenReturn(List.of(7L, SESSION));
-    when(sessions.findById(7L))
-        .thenReturn(Optional.of(completed(0).setId(7L).setTrackId(70L)));
+    when(sessions.findById(7L)).thenReturn(Optional.of(completed(0).setId(7L).setTrackId(70L)));
     when(tracks.statusOf(70L)).thenThrow(new IllegalStateException("database hiccup"));
     StorageStatusEntity second = completed(0);
     when(sessions.findById(SESSION)).thenReturn(Optional.of(second));
@@ -221,11 +220,10 @@ class UploadReconciliationTest {
   void storage_is_asked_with_no_transaction_open() {
     overdue(0);
     when(storage.stat(any()))
-        .thenAnswer(
-            call -> {
-              assertThat(tx.isOpen()).as("a transaction is open while asking storage").isFalse();
-              return Optional.empty();
-            });
+        .thenAnswer(call -> {
+          assertThat(tx.isOpen()).as("a transaction is open while asking storage").isFalse();
+          return Optional.empty();
+        });
     when(sessions.findByTrackId(TRACK)).thenReturn(Optional.of(completed(0)));
 
     reconciliation.sweepStuckEncodings();
@@ -271,11 +269,10 @@ class UploadReconciliationTest {
   void settling_happens_inside_a_transaction_of_its_own_when_there_is_none() {
     StorageStatusEntity session = completed(0);
     when(sessions.findByTrackId(TRACK))
-        .thenAnswer(
-            call -> {
-              assertThat(tx.isOpen()).isTrue();
-              return Optional.of(session);
-            });
+        .thenAnswer(call -> {
+          assertThat(tx.isOpen()).isTrue();
+          return Optional.of(session);
+        });
 
     reconciliation.settle(TRACK);
 
@@ -363,7 +360,7 @@ class UploadReconciliationTest {
     verifyNoInteractions(tracks);
   }
 
-  // ---------------------------------------------------------------- metrics (D-091)
+  // ---------------------------------------------------------------- metrics
 
   @Test
   void an_answer_that_was_lost_is_counted_and_its_time_recorded() {

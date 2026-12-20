@@ -40,8 +40,7 @@ class OutboxMetricsTest {
 
   @Test
   void the_age_is_how_long_the_oldest_pending_message_has_waited() {
-    when(repository.oldestPendingCreatedAt())
-        .thenReturn(Timestamp.from(NOW.minusSeconds(90)));
+    when(repository.oldestPendingCreatedAt()).thenReturn(Timestamp.from(NOW.minusSeconds(90)));
     register();
 
     assertThat(gauge("outbox.oldest.pending.age")).isEqualTo(90.0);

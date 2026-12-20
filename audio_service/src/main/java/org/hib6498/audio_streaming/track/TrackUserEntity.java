@@ -1,9 +1,8 @@
 package org.hib6498.audio_streaming.track;
 
-import lombok.ToString;
-
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.ToString;
 import lombok.experimental.Accessors;
 
 /**

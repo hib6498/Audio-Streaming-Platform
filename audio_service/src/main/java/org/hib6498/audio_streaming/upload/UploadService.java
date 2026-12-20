@@ -13,8 +13,8 @@ import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
 import org.hib6498.audio_streaming.store.UploadTicket;
 import org.hib6498.audio_streaming.track.TrackLifecycle;
-import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.hib6498.audio_streaming.upload.domain.UploadSession;
+import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,8 +53,8 @@ public class UploadService {
   /**
    * Starts an upload for the caller. The caller must be a known user, which may mean a call to
    * auth_service, so that is settled first and no database transaction is open (nor a connection
-   * held) while it runs. The draft track, its owner and the upload session are then written in
-   * one transaction: a draft can never exist without its owner or its upload.
+   * held) while it runs. The draft track, its owner and the upload session are then written in one
+   * transaction: a draft can never exist without its owner or its upload.
    */
   public CreateUploadResponse start(Long callerId, CreateUploadRequest request) {
     userService.ensureKnown(callerId);

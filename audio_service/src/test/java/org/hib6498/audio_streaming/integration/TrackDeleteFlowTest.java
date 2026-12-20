@@ -30,9 +30,12 @@ class TrackDeleteFlowTest extends AbstractIntegrationTest {
     long trackId = publishTrack(ada, "Doomed");
     long adaPlaylist = createPlaylist(ada, "Ada's");
     long boPlaylist = createPlaylist(bo, "Bo's");
-    assertThat(api.putEmpty("/playlists/" + adaPlaylist + "/tracks/" + trackId, ada).status()).isEqualTo(204);
-    assertThat(api.putEmpty("/playlists/" + boPlaylist + "/tracks/" + trackId, bo).status()).isEqualTo(204);
-    assertThat(api.putFile("/tracks/" + trackId + "/artwork", ada, png(), "image/png").status()).isEqualTo(204);
+    assertThat(api.putEmpty("/playlists/" + adaPlaylist + "/tracks/" + trackId, ada).status())
+        .isEqualTo(204);
+    assertThat(api.putEmpty("/playlists/" + boPlaylist + "/tracks/" + trackId, bo).status())
+        .isEqualTo(204);
+    assertThat(api.putFile("/tracks/" + trackId + "/artwork", ada, png(), "image/png").status())
+        .isEqualTo(204);
 
     assertThat(exists(TRACK_BUCKET, "uploads/" + trackId + "/source")).isTrue();
     assertThat(exists(TRACK_BUCKET, "tracks/" + trackId + "/audio.ogg")).isTrue();
@@ -48,9 +51,15 @@ class TrackDeleteFlowTest extends AbstractIntegrationTest {
 
     assertProblem(api.get("/tracks/" + trackId, null), 404, "TRACK_NOT_FOUND");
     assertProblem(api.get("/tracks/" + trackId, ada), 404, "TRACK_NOT_FOUND");
-    assertThat(api.get("/playlists/" + adaPlaylist + "/tracks", null).json().get("totalItems").asInt()).isZero();
-    assertThat(api.get("/playlists/" + boPlaylist + "/tracks", null).json().get("totalItems").asInt()).isZero();
-    assertThat(api.get("/playlists/" + adaPlaylist, null).status()).as("the playlist itself stays").isEqualTo(200);
+    assertThat(
+            api.get("/playlists/" + adaPlaylist + "/tracks", null).json().get("totalItems").asInt())
+        .isZero();
+    assertThat(
+            api.get("/playlists/" + boPlaylist + "/tracks", null).json().get("totalItems").asInt())
+        .isZero();
+    assertThat(api.get("/playlists/" + adaPlaylist, null).status())
+        .as("the playlist itself stays")
+        .isEqualTo(200);
 
     assertThat(exists(TRACK_BUCKET, "uploads/" + trackId + "/source")).isFalse();
     assertThat(exists(TRACK_BUCKET, "tracks/" + trackId + "/audio.ogg")).isFalse();

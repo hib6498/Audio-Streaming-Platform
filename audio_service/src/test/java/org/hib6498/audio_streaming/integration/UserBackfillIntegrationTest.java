@@ -35,7 +35,8 @@ class UserBackfillIntegrationTest extends AbstractIntegrationTest {
     assertThat(first).isEqualTo(new UserBackfill.Result(COUNT, COUNT, 0));
     assertThat(AUTH.pageCalls() - pagesBefore).isEqualTo(3);
     assertThat(userInfoRepository.findById(FIRST + COUNT - 1))
-        .hasValueSatisfying(user -> assertThat(user.getUsername()).isEqualTo("backfill_" + (FIRST + COUNT - 1)));
+        .hasValueSatisfying(
+            user -> assertThat(user.getUsername()).isEqualTo("backfill_" + (FIRST + COUNT - 1)));
     assertThat(api.get("/users/" + FIRST + "/playlists", null).status())
         .as("after: they are a user here too")
         .isEqualTo(200);

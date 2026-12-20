@@ -28,7 +28,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * The single place where an exception becomes an HTTP response. Every response is RFC 9457
- * problem+json with a stable "code" (API contract, section 1). A 5xx never reveals internals.
+ * problem+json with a stable "code". A 5xx never reveals internals.
  */
 @Slf4j
 @RestControllerAdvice

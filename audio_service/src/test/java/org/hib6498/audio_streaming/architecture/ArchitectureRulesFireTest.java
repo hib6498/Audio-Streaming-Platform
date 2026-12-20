@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
  * Proves the rules are not vacuous: each one is run against the classes in {@code archfixture}
  * (src/test/java/archfixture), which break it on purpose, and must name exactly the offender and
  * not the well-behaved neighbour. The fixtures live outside the application's base package so
- * Spring never scans them. The rules are identical in auth_service (a copy guard enforces that),
- * so proving them here proves them there.
+ * Spring never scans them. The rules are identical in auth_service (a copy guard enforces that), so
+ * proving them here proves them there.
  */
 class ArchitectureRulesFireTest {
   private static final String BASE = "archfixture";

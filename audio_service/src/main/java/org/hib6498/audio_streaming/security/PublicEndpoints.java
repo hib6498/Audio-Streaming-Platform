@@ -2,7 +2,7 @@ package org.hib6498.audio_streaming.security;
 
 import java.util.List;
 
-/** The endpoints that work without a login (API contract, section 2). GET only. */
+/** The endpoints that work without a login. GET only. */
 public final class PublicEndpoints {
   private PublicEndpoints() {}
 

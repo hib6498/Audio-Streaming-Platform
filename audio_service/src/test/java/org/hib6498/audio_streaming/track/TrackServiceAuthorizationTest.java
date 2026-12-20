@@ -1,8 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.NotTrackOwnerException;
-import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +14,9 @@ import java.util.Optional;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.track.domain.NotTrackOwnerException;
+import org.hib6498.audio_streaming.track.domain.TrackNotVisibleException;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.user.UserService;
 import org.hib6498.audio_streaming.utils.NoTransactions;

@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The tokens auth_service issues and checks, against the golden file in contracts/tokens. The
- * audio_service tests read the same file, so a change here that audio_service does not follow
- * fails a test, not production. Rules: contracts/tokens/README.md.
+ * audio_service tests read the same file, so a change here that audio_service does not follow fails
+ * a test, not production. Rules: contracts/tokens/README.md.
  */
 class TokenContractTest {
   private static final Path GOLDEN = Path.of("../contracts/tokens/access-tokens.v1.json");

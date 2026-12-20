@@ -12,7 +12,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
-/** Links are signed for the public address, path style, whatever the internal one is (D-094). */
+/** Links are signed for the public address, path style, whatever the internal one is. */
 class PublicEndpointPresignerTest {
 
   @Test

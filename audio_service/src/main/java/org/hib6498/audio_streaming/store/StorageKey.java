@@ -19,7 +19,8 @@ public record StorageKey(Area area, String path) {
     Objects.requireNonNull(area, "area");
     Objects.requireNonNull(path, "path");
     if (path.isBlank() || path.length() > MAX_LENGTH) {
-      throw new IllegalArgumentException("A storage path must be 1 to " + MAX_LENGTH + " characters");
+      throw new IllegalArgumentException(
+          "A storage path must be 1 to " + MAX_LENGTH + " characters");
     }
     if (path.startsWith("/") || path.endsWith("/") || path.contains("//") || path.contains("\\")) {
       throw new IllegalArgumentException("Malformed storage path: " + path);

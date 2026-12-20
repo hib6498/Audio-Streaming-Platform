@@ -49,8 +49,7 @@ class EncodingMetricsTest {
     metrics.encoded(Duration.ofSeconds(42), EncodingMetrics.SUCCEEDED);
     metrics.encoded(Duration.ofSeconds(8), EncodingMetrics.FAILED);
 
-    var succeeded =
-        registry.get("uploads.encoding.duration").tag("outcome", "succeeded").timer();
+    var succeeded = registry.get("uploads.encoding.duration").tag("outcome", "succeeded").timer();
     assertThat(succeeded.count()).isEqualTo(1);
     assertThat(succeeded.totalTime(TimeUnit.SECONDS)).isEqualTo(42.0);
     assertThat(registry.get("uploads.encoding.duration").tag("outcome", "failed").timer().count())
@@ -64,7 +63,11 @@ class EncodingMetricsTest {
     metrics.reconciled(EncodingMetrics.LOST);
 
     assertThat(
-            registry.get("uploads.reconciliation.actions").tag("action", "resent").counter().count())
+            registry
+                .get("uploads.reconciliation.actions")
+                .tag("action", "resent")
+                .counter()
+                .count())
         .isEqualTo(2);
     assertThat(
             registry.get("uploads.reconciliation.actions").tag("action", "lost").counter().count())

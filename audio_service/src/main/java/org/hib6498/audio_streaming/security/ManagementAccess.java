@@ -8,7 +8,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * Who may reach the operational endpoints ({@code /actuator/...}), decided in one place (D-090).
+ * Who may reach the operational endpoints ({@code /actuator/...}), decided in one place.
  *
  * <p>With a separate management port ({@code management.server.port}) the endpoints exist only on
  * that port, which belongs to the platform (probes, Prometheus) and is not published to users, so

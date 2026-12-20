@@ -31,8 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       track is still ENCODING is looked at in storage. The result is there: the answer message
  *       was lost, so the track becomes READY. Only the source is there: the job is sent again (a
  *       limited number of times). Neither: the file is gone, the track FAILED.
- *   <li><b>Abandoned uploads.</b> A draft whose upload window closed long ago, with no
- *       completion, is removed together with whatever the client managed to upload.
+ *   <li><b>Abandoned uploads.</b> A draft whose upload window closed long ago, with no completion,
+ *       is removed together with whatever the client managed to upload.
  * </ul>
  *
  * Storage is asked with no database transaction open; each change is its own short transaction.
@@ -84,8 +84,8 @@ public class UploadReconciliation {
   /**
    * The answer for this track has been taken in; the upload needs no more watching. Uses the
    * transaction template, not {@code @Transactional}: this class calls it on itself, and a call
-   * from inside the object does not pass through Spring's proxy, so an annotation would silently
-   * do nothing there. (It joins the caller's transaction when there is one.)
+   * from inside the object does not pass through Spring's proxy, so an annotation would silently do
+   * nothing there. (It joins the caller's transaction when there is one.)
    */
   public void settle(Long trackId) {
     settle(trackId, null);
@@ -98,21 +98,17 @@ public class UploadReconciliation {
    */
   public void settle(Long trackId, String outcome) {
     AtomicReference<Duration> took = new AtomicReference<>();
-    transaction.executeWithoutResult(
-        status ->
-            sessions
-                .findByTrackId(trackId)
-                .filter(session -> session.getSettledAt() == null)
-                .ifPresent(
-                    session -> {
-                      Timestamp now = now();
-                      session.setSettledAt(now);
-                      if (session.getCompletedAt() != null) {
-                        took.set(
-                            Duration.between(
-                                session.getCompletedAt().toInstant(), now.toInstant()));
-                      }
-                    }));
+    transaction.executeWithoutResult(status ->
+        sessions
+            .findByTrackId(trackId)
+            .filter(session -> session.getSettledAt() == null)
+            .ifPresent(session -> {
+              Timestamp now = now();
+              session.setSettledAt(now);
+              if (session.getCompletedAt() != null) {
+                took.set(Duration.between(session.getCompletedAt().toInstant(), now.toInstant()));
+              }
+            }));
     if (outcome != null && took.get() != null) metrics.encoded(took.get(), outcome);
   }
 
@@ -152,12 +148,11 @@ public class UploadReconciliation {
 
   private boolean sweepOne(Long sessionId) {
     Optional<Overdue> overdue =
-        transaction.execute(
-            status ->
-                sessions
-                    .findById(sessionId)
-                    .filter(s -> s.getSettledAt() == null)
-                    .map(s -> new Overdue(s.getTrackId(), s.getS3Key(), s.getRedispatches())));
+        transaction.execute(status ->
+            sessions
+                .findById(sessionId)
+                .filter(s -> s.getSettledAt() == null)
+                .map(s -> new Overdue(s.getTrackId(), s.getS3Key(), s.getRedispatches())));
     if (overdue.isEmpty()) return false;
     Long trackId = overdue.get().trackId();
 
@@ -194,23 +189,23 @@ public class UploadReconciliation {
 
   private boolean sendAgain(Long sessionId, Overdue overdue) {
     Boolean sent =
-        transaction.execute(
-            status -> {
-              StorageStatusEntity session =
-                  sessions.findByIdForUpdate(sessionId).orElse(null);
-              // Someone answered, or another instance got here first, since step one.
-              if (session == null
-                  || session.getSettledAt() != null
-                  || session.getRedispatches() != overdue.redispatches()) {
-                return false;
-              }
-              session.setRedispatches(session.getRedispatches() + 1);
-              session.setCompletedAt(now()); // the clock starts again
-              jobs.publish(
-                  TrackProcessEvent.of(
-                      overdue.trackId(), overdue.objectKey(), StorageKeys.streamKey(overdue.trackId())));
-              return true;
-            });
+        transaction.execute(status -> {
+          StorageStatusEntity session = sessions.findByIdForUpdate(sessionId).orElse(null);
+          // Someone answered, or another instance got here first, since step one.
+          if (session == null
+              || session.getSettledAt() != null
+              || session.getRedispatches() != overdue.redispatches()) {
+            return false;
+          }
+          session.setRedispatches(session.getRedispatches() + 1);
+          session.setCompletedAt(now()); // the clock starts again
+          jobs.publish(
+              TrackProcessEvent.of(
+                  overdue.trackId(),
+                  overdue.objectKey(),
+                  StorageKeys.streamKey(overdue.trackId())));
+          return true;
+        });
     if (Boolean.TRUE.equals(sent)) {
       metrics.reconciled(EncodingMetrics.RESENT);
       log.warn(
@@ -238,22 +233,21 @@ public class UploadReconciliation {
 
   private boolean discardOne(Long sessionId, Timestamp before) {
     Boolean discarded =
-        transaction.execute(
-            status -> {
-              StorageStatusEntity session = sessions.findByIdForUpdate(sessionId).orElse(null);
-              // Completed, or its window moved, since the list was made.
-              if (session == null
-                  || session.getStatus() != UploadStatus.PENDING
-                  || !session.getExpiresAt().before(before)) {
-                return false;
-              }
-              Long trackId = session.getTrackId();
-              if (tracks.discardDraft(trackId)) {
-                return true; // the track's removal takes the session with it
-              }
-              sessions.deleteByTrackId(trackId); // no draft to remove: the session is leftover
-              return true;
-            });
+        transaction.execute(status -> {
+          StorageStatusEntity session = sessions.findByIdForUpdate(sessionId).orElse(null);
+          // Completed, or its window moved, since the list was made.
+          if (session == null
+              || session.getStatus() != UploadStatus.PENDING
+              || !session.getExpiresAt().before(before)) {
+            return false;
+          }
+          Long trackId = session.getTrackId();
+          if (tracks.discardDraft(trackId)) {
+            return true; // the track's removal takes the session with it
+          }
+          sessions.deleteByTrackId(trackId); // no draft to remove: the session is leftover
+          return true;
+        });
     if (Boolean.TRUE.equals(discarded)) {
       metrics.reconciled(EncodingMetrics.ABANDONED);
       log.info("Removed an abandoned upload | session={}", sessionId);

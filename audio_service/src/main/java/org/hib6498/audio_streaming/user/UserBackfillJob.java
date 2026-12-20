@@ -15,13 +15,13 @@ import org.springframework.stereotype.Component;
 
 /**
  * Runs {@link UserBackfill} once when the service has started and then on a schedule (hourly by
- * default, property {@code users.backfill.cron}; {@code -} switches the schedule off, and
- * {@code users.backfill.on-startup=false} the start-up run).
+ * default, property {@code users.backfill.cron}; {@code -} switches the schedule off, and {@code
+ * users.backfill.on-startup=false} the start-up run).
  *
- * <p>The work happens on its own thread, never on the scheduler's: the scheduler is shared with
- * the outbox relay and the upload reconciliation, and a slow auth_service must not delay those. A
- * run that finds the previous one still going does nothing. An outage is a warning, not a failure:
- * the next run tries again.
+ * <p>The work happens on its own thread, never on the scheduler's: the scheduler is shared with the
+ * outbox relay and the upload reconciliation, and a slow auth_service must not delay those. A run
+ * that finds the previous one still going does nothing. An outage is a warning, not a failure: the
+ * next run tries again.
  */
 @Slf4j
 @Component
@@ -30,12 +30,11 @@ public class UserBackfillJob {
   private final boolean runOnStartup;
   private final AtomicBoolean running = new AtomicBoolean(false);
   private final ExecutorService executor =
-      Executors.newSingleThreadExecutor(
-          task -> {
-            Thread thread = new Thread(task, "user-backfill");
-            thread.setDaemon(true);
-            return thread;
-          });
+      Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "user-backfill");
+        thread.setDaemon(true);
+        return thread;
+      });
 
   public UserBackfillJob(
       UserBackfill backfill, @Value("${users.backfill.on-startup:true}") boolean runOnStartup) {
@@ -57,14 +56,13 @@ public class UserBackfillJob {
   boolean trigger() {
     if (!running.compareAndSet(false, true)) return false;
     try {
-      executor.execute(
-          () -> {
-            try {
-              runOnce();
-            } finally {
-              running.set(false);
-            }
-          });
+      executor.execute(() -> {
+        try {
+          runOnce();
+        } finally {
+          running.set(false);
+        }
+      });
       return true;
     } catch (RejectedExecutionException shuttingDown) {
       running.set(false);

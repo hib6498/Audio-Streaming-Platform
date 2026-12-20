@@ -29,9 +29,9 @@ public final class StorageKeys {
   }
 
   /**
-   * A new artwork image of a track. Every replacement gets a new key (the version), so an old and
-   * a new image never overwrite each other and a failed request cannot corrupt the current one.
-   * The extension must come from the server's own idea of the file type, never from the client.
+   * A new artwork image of a track. Every replacement gets a new key (the version), so an old and a
+   * new image never overwrite each other and a failed request cannot corrupt the current one. The
+   * extension must come from the server's own idea of the file type, never from the client.
    */
   public static StorageKey trackArtwork(Long trackId, UUID version, String extension) {
     return StorageKey.assets(

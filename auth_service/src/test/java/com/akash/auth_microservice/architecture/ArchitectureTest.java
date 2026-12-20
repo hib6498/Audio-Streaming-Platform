@@ -1,18 +1,18 @@
 package com.akash.auth_microservice.architecture;
 
+import com.akash.auth_microservice.AuthMicroservice;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import com.akash.auth_microservice.AuthMicroservice;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
 /**
- * The architecture of auth_service, enforced on the compiled classes (Phase 9). Spring Modulith checks
- * the module structure; {@link ArchitectureRules} holds the rest. A failure lists every violation.
- * If a rule matches no class at all it fails too (ArchUnit's default), so a rule cannot go quiet by
- * accident. This replaces the guard tests that read import lines.
+ * The architecture of auth_service, enforced on the compiled classes (Phase 9). Spring Modulith
+ * checks the module structure; {@link ArchitectureRules} holds the rest. A failure lists every
+ * violation. If a rule matches no class at all it fails too (ArchUnit's default), so a rule cannot
+ * go quiet by accident. This replaces the guard tests that read import lines.
  */
 class ArchitectureTest {
   private static final String BASE = "com.akash.auth_microservice";

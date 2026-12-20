@@ -69,7 +69,8 @@ public class S3ObjectStorage implements ObjectStorage {
                   .putObjectRequest(request)
                   .signatureDuration(validFor)
                   .build());
-      return new UploadTicket(signed.url(), Map.of("Content-Type", contentType), signed.expiration());
+      return new UploadTicket(
+          signed.url(), Map.of("Content-Type", contentType), signed.expiration());
     } catch (SdkException e) {
       throw failed("sign an upload for", key, e);
     }

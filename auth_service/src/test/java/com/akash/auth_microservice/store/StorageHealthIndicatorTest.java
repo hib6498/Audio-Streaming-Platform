@@ -19,7 +19,8 @@ import org.springframework.boot.actuate.health.Status;
 class StorageHealthIndicatorTest {
   /** A clock the test moves by hand. */
   static final class TestClock extends Clock {
-    final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-17T12:00:00Z"));
+    final AtomicReference<Instant> now =
+        new AtomicReference<>(Instant.parse("2026-12-17T12:00:00Z"));
 
     @Override
     public ZoneId getZone() {
@@ -53,7 +54,10 @@ class StorageHealthIndicatorTest {
 
   @Test
   void a_store_that_fails_is_down_and_the_error_text_is_not_in_the_answer() {
-    when(storage.get(any())).thenThrow(new com.akash.auth_microservice.exceptions.StorageException("secret-internal-detail", null));
+    when(storage.get(any()))
+        .thenThrow(
+            new com.akash.auth_microservice.exceptions.StorageException(
+                "secret-internal-detail", null));
 
     var health = indicator(1000, 0).health();
 
@@ -63,7 +67,11 @@ class StorageHealthIndicatorTest {
 
   @Test
   void a_store_that_does_not_answer_in_time_is_down_without_waiting_for_it() {
-    when(storage.get(any())).thenAnswer(invocation -> { Thread.sleep(5000); return Optional.empty(); });
+    when(storage.get(any()))
+        .thenAnswer(invocation -> {
+          Thread.sleep(5000);
+          return Optional.empty();
+        });
 
     long started = System.nanoTime();
     var health = indicator(100, 0).health();

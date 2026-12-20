@@ -23,7 +23,8 @@ public class UploadMaintenanceJob {
       int encodings = reconciliation.sweepStuckEncodings();
       int abandoned = reconciliation.discardAbandonedUploads();
       if (encodings > 0 || abandoned > 0) {
-        log.info("Upload maintenance | encodingsHandled={} | abandonedRemoved={}", encodings, abandoned);
+        log.info(
+            "Upload maintenance | encodingsHandled={} | abandonedRemoved={}", encodings, abandoned);
       }
     } catch (RuntimeException e) {
       log.error("Upload maintenance failed; it will run again on schedule", e);

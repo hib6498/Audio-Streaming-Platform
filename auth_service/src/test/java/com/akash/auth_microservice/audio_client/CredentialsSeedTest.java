@@ -89,8 +89,7 @@ class CredentialsSeedTest {
 
   @Test
   void the_complaint_about_a_weak_secret_never_repeats_it() {
-    assertThatThrownBy(() -> seed("audio-service", "hunter2"))
-        .hasMessageNotContaining("hunter2");
+    assertThatThrownBy(() -> seed("audio-service", "hunter2")).hasMessageNotContaining("hunter2");
   }
 
   @Test

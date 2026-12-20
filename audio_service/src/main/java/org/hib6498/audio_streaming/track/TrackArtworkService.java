@@ -35,13 +35,14 @@ public class TrackArtworkService {
 
   private static final ImageCaching.Served DEFAULT_SERVED =
       new ImageCaching.Served(DEFAULT_ARTWORK, MediaType.IMAGE_PNG);
+
   /** Change the name when the built-in image changes, so browsers fetch the new one. */
   private static final String DEFAULT_ETAG = ImageCaching.etagOf("default:track-artwork:v1");
 
   /**
    * A track's artwork: its tag and who may cache it are known from the database alone; the image
-   * itself is fetched from storage only when {@link #served()} is called, so a request that
-   * already has the current image never causes a storage read.
+   * itself is fetched from storage only when {@link #served()} is called, so a request that already
+   * has the current image never causes a storage read.
    */
   public record Artwork(String etag, boolean publicToAll, Supplier<ImageCaching.Served> content) {
     public ImageCaching.Served served() {
@@ -57,7 +58,8 @@ public class TrackArtworkService {
     }
 
     /** An artwork whose image is already in hand. */
-    public static Artwork fixed(String etag, boolean publicToAll, Resource resource, MediaType type) {
+    public static Artwork fixed(
+        String etag, boolean publicToAll, Resource resource, MediaType type) {
       ImageCaching.Served served = new ImageCaching.Served(resource, type);
       return new Artwork(etag, publicToAll, () -> served);
     }
@@ -100,7 +102,10 @@ public class TrackArtworkService {
   private ImageCaching.Served load(Long trackId, TrackQueryService.ArtworkRef ref) {
     Optional<byte[]> stored = read(StorageKey.assets(ref.key()));
     if (stored.isEmpty()) {
-      log.warn("Artwork {} of track {} is missing from storage; serving the default", ref.key(), trackId);
+      log.warn(
+          "Artwork {} of track {} is missing from storage; serving the default",
+          ref.key(),
+          trackId);
       return DEFAULT_SERVED;
     }
     return new ImageCaching.Served(
@@ -131,13 +136,12 @@ public class TrackArtworkService {
     String previous;
     try {
       previous =
-          transaction.execute(
-              status -> {
-                TrackEntity track = trackService.requireOwned(trackId, callerId);
-                String old = track.getCoverArtKey();
-                track.setCoverArtKey(key.path()).setCoverArtContentType(contentType);
-                return old;
-              });
+          transaction.execute(status -> {
+            TrackEntity track = trackService.requireOwned(trackId, callerId);
+            String old = track.getCoverArtKey();
+            track.setCoverArtKey(key.path()).setCoverArtContentType(contentType);
+            return old;
+          });
     } catch (RuntimeException e) {
       // The row was not changed, so the file just written belongs to nobody.
       deleteQuietly(key.path());
@@ -174,7 +178,9 @@ public class TrackArtworkService {
     }
   }
 
-  /** Artwork is small (limited by {@link ArtworkLimits}), so it is read whole and the stream closed. */
+  /**
+   * Artwork is small (limited by {@link ArtworkLimits}), so it is read whole and the stream closed.
+   */
   private Optional<byte[]> read(StorageKey key) {
     Optional<StoredObject> stored = objectStorage.get(key);
     if (stored.isEmpty()) return Optional.empty();

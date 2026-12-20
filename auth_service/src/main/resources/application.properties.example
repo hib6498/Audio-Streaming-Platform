@@ -1,21 +1,16 @@
 spring.application.name=<your-application-name>
 server.servlet.context-path=/api/v1
-
 # The schema belongs to Flyway (src/main/resources/db/migration); Hibernate only checks it.
 spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=<true|false>
-
 spring.datasource.url=jdbc:postgresql://<db-host>:<db-port>/<db-name>
 spring.datasource.username=<db-username>
 spring.datasource.password=<db-password>
 spring.datasource.driver-class-name=org.postgresql.Driver
-
 # Avatars are uploaded as multipart: the default limit (1MB) is below the 5MB the API allows.
 spring.servlet.multipart.max-file-size=5MB
 spring.servlet.multipart.max-request-size=6MB
-
 logging.level.org.springframework.security=<DEBUG|INFO|WARN|ERROR>
-
 # Avatars are stored in the assets bucket of the S3-compatible store (Garage), under avatars/.
 # Use the same bucket and credentials as the audio service.
 s3.assets-bucket=<assets bucket, e.g. music-store-assets>
@@ -29,13 +24,11 @@ REFRESH_TOKEN_EXPIRATION=<days>
 # Secure flag of the refresh cookie: true in production, false for plain-HTTP development.
 REFRESH_COOKIE_SECURE=<true|false>
 # REFRESH_KEY is no longer used: refresh tokens are random values, not signed JWTs.
-
 # The audio service signs in to this service with this id and secret (it has the same pair as
 # CLIENT_ID / CLIENT_SECRET). There is no default: the application does not start without a
 # secret of at least 32 characters. Generate one with: openssl rand -base64 32
 AUDIO_SERVICE_CLIENT_ID=audio-service
 AUDIO_SERVICE_CLIENT_SECRET=<generated secret, same value as audio_service's CLIENT_SECRET>
-
 # --- Operations (Phase 11; see OPERATIONS.md) ---
 # Operational endpoints on a port of their own: no token there, and not published to users.
 management.server.port=8081

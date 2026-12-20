@@ -33,12 +33,15 @@ class BrokerQueueMetricsTest {
 
   @Test
   void the_values_are_what_the_broker_says_when_asked() {
-    when(admin.getQueueInfo("track.transcode")).thenReturn(new QueueInformation("track.transcode", 7, 2));
+    when(admin.getQueueInfo("track.transcode"))
+        .thenReturn(new QueueInformation("track.transcode", 7, 2));
     new BrokerQueueMetrics(admin, registry);
 
-    assertThat(registry.get("broker.queue.messages").tag("queue", "track.transcode").gauge().value())
+    assertThat(
+            registry.get("broker.queue.messages").tag("queue", "track.transcode").gauge().value())
         .isEqualTo(7);
-    assertThat(registry.get("broker.queue.consumers").tag("queue", "track.transcode").gauge().value())
+    assertThat(
+            registry.get("broker.queue.consumers").tag("queue", "track.transcode").gauge().value())
         .isEqualTo(2);
   }
 

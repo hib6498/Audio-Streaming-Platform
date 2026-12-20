@@ -85,7 +85,8 @@ class OutboxRelayTest {
     Message message = sent.getValue();
     assertThat(new String(message.getBody(), StandardCharsets.UTF_8)).isEqualTo("{\"trackId\":1}");
     assertThat(message.getMessageProperties().getContentType()).isEqualTo("application/json");
-    assertThat(message.getMessageProperties().getDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
+    assertThat(message.getMessageProperties().getDeliveryMode())
+        .isEqualTo(MessageDeliveryMode.PERSISTENT);
     assertThat(message.getMessageProperties().getMessageId()).isEqualTo("outbox-1");
   }
 
@@ -118,7 +119,9 @@ class OutboxRelayTest {
     rabbitRunsCallbacks();
     // A second call finds nothing: a stub that always answers "a full batch" would never let the
     // relay's loop end.
-    when(queue.claim(anyInt(), any())).thenReturn(List.of(due(1, 1), due(2, 3))).thenReturn(List.of());
+    when(queue.claim(anyInt(), any()))
+        .thenReturn(List.of(due(1, 1), due(2, 3)))
+        .thenReturn(List.of());
     doThrow(new AmqpIOException(new java.io.IOException("connection reset")))
         .when(operations)
         .waitForConfirmsOrDie(anyLong());
@@ -133,7 +136,9 @@ class OutboxRelayTest {
   @Test
   void one_failing_message_does_not_stop_the_others() {
     rabbitRunsCallbacks();
-    when(queue.claim(anyInt(), any())).thenReturn(List.of(due(1, 1), due(2, 1))).thenReturn(List.of());
+    when(queue.claim(anyInt(), any()))
+        .thenReturn(List.of(due(1, 1), due(2, 1)))
+        .thenReturn(List.of());
     doThrow(new AmqpIOException(new java.io.IOException("nack")))
         .doNothing()
         .when(operations)
@@ -190,7 +195,8 @@ class OutboxRelayTest {
   @Test
   void the_relay_refuses_to_start_without_publisher_confirms() {
     RabbitProperties without = new RabbitProperties();
-    OutboxRelay unconfirmed = new OutboxRelay(mock(OutboxQueue.class), rabbit, without, 50, 30, 5000, 7);
+    OutboxRelay unconfirmed =
+        new OutboxRelay(mock(OutboxQueue.class), rabbit, without, 50, 30, 5000, 7);
 
     assertThatThrownBy(unconfirmed::requireBrokerConfirms)
         .isInstanceOf(IllegalStateException.class)

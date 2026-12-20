@@ -1,10 +1,10 @@
 package org.hib6498.audio_streaming.upload;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,11 +16,11 @@ import org.hib6498.audio_streaming.track.domain.IllegalTrackTransitionException;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.BeforeEach;
-import org.slf4j.MDC;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.MDC;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,7 +46,8 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void failure_marks_track_failed_and_never_ready() {
-    consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad codec", null));
+    consumer.onTranscodeResult(
+        new TrackProcessingCompleteEvent(10L, null, "FAILED", "bad codec", null));
 
     verify(trackService).markFailed(10L, "bad codec");
     verify(trackService, never()).markReady(any(), any());
@@ -84,7 +85,8 @@ class TrackProcessingCompleteEventConsumerTest {
     doThrow(new NotFoundException("gone")).when(trackService).markFailed(10L, "x");
 
     assertThatCode(() ->
-            consumer.onTranscodeResult(new TrackProcessingCompleteEvent(10L, null, "FAILED", "x", null)))
+            consumer.onTranscodeResult(
+                new TrackProcessingCompleteEvent(10L, null, "FAILED", "x", null)))
         .doesNotThrowAnyException();
   }
 
@@ -94,7 +96,8 @@ class TrackProcessingCompleteEventConsumerTest {
         .when(trackService)
         .markReady(10L, "tracks/10/audio.ogg");
 
-    var message = new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null);
+    var message =
+        new TrackProcessingCompleteEvent(10L, "tracks/10/audio.ogg", "SUCCESS", null, null);
 
     assertThatThrownBy(() -> consumer.onTranscodeResult(message))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
@@ -140,11 +143,10 @@ class TrackProcessingCompleteEventConsumerTest {
         .when(trackService)
         .markReady(10L, "tracks/10/audio.ogg");
 
-    assertThatThrownBy(
-            () ->
-                consumer.onTranscodeResult(
-                    new TrackProcessingCompleteEvent(
-                        10L, "tracks/10/audio.ogg", "SUCCESS", null, null)))
+    assertThatThrownBy(() ->
+            consumer.onTranscodeResult(
+                new TrackProcessingCompleteEvent(
+                    10L, "tracks/10/audio.ogg", "SUCCESS", null, null)))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
 
     verifyNoInteractions(reconciliation);
@@ -170,10 +172,9 @@ class TrackProcessingCompleteEventConsumerTest {
 
   @Test
   void the_logging_context_is_cleared_even_when_the_result_is_rejected() {
-    assertThatThrownBy(
-            () ->
-                consumer.onTranscodeResult(
-                    new TrackProcessingCompleteEvent(null, null, "SUCCESS", null, null), "req-9"))
+    assertThatThrownBy(() ->
+            consumer.onTranscodeResult(
+                new TrackProcessingCompleteEvent(null, null, "SUCCESS", null, null), "req-9"))
         .isInstanceOf(AmqpRejectAndDontRequeueException.class);
 
     assertThat(MDC.get("correlationId")).isNull();

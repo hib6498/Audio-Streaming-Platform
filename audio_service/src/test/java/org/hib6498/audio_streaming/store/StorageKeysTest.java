@@ -69,7 +69,8 @@ class StorageKeysTest {
 
   @Test
   void a_missing_track_id_is_rejected_for_the_typed_keys_too() {
-    assertThatThrownBy(() -> StorageKeys.uploadObject(null)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> StorageKeys.uploadObject(null))
+        .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(() -> StorageKeys.trackArtwork(null, UUID.randomUUID(), "png"))
         .isInstanceOf(NullPointerException.class);
   }

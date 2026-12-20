@@ -14,7 +14,6 @@ import java.security.KeyPairGenerator;
 import java.util.Base64;
 import java.util.Map;
 import java.util.function.Supplier;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -28,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -35,11 +35,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.RabbitMQContainer;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -58,7 +57,8 @@ class AuthFlowTest {
   private static final String SERVICE_SECRET = "integration-test-secret-0123456789abcdef";
   private static final String ASSETS_BUCKET = "music-store-assets";
 
-  static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.4-bookworm");
+  static final PostgreSQLContainer<?> POSTGRES =
+      new PostgreSQLContainer<>("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static Path keysDir;
@@ -74,8 +74,10 @@ class AuthFlowTest {
       KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
       generator.initialize(2048);
       KeyPair pair = generator.generateKeyPair();
-      Files.writeString(keysDir.resolve("public.pem"), pem("PUBLIC KEY", pair.getPublic().getEncoded()));
-      Files.writeString(keysDir.resolve("private.pem"), pem("PRIVATE KEY", pair.getPrivate().getEncoded()));
+      Files.writeString(
+          keysDir.resolve("public.pem"), pem("PUBLIC KEY", pair.getPublic().getEncoded()));
+      Files.writeString(
+          keysDir.resolve("private.pem"), pem("PRIVATE KEY", pair.getPrivate().getEncoded()));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (java.security.NoSuchAlgorithmException e) {
@@ -121,7 +123,10 @@ class AuthFlowTest {
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   private final TestRestTemplate rest =
-      new TestRestTemplate(new RestTemplateBuilder().requestFactory((Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
+      new TestRestTemplate(
+          new RestTemplateBuilder()
+              .requestFactory(
+                  (Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
   private String base;
 
   @BeforeEach
@@ -145,13 +150,21 @@ class AuthFlowTest {
     String body =
         JSON.writeValueAsString(
             Map.of(
-                "username", "grace_" + suffix,
-                "email", "grace_" + suffix + "@example.com",
-                "password", "correct horse",
-                "displayName", "Grace"));
+                "username",
+                "grace_" + suffix,
+                "email",
+                "grace_" + suffix + "@example.com",
+                "password",
+                "correct horse",
+                "displayName",
+                "Grace"));
 
     ResponseEntity<byte[]> registered =
-        rest.exchange(base + "/auth/register", HttpMethod.POST, new HttpEntity<>(body, headers), byte[].class);
+        rest.exchange(
+            base + "/auth/register",
+            HttpMethod.POST,
+            new HttpEntity<>(body, headers),
+            byte[].class);
 
     assertThat(registered.getStatusCode().value()).isEqualTo(201);
     assertThat(registered.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("signup-" + suffix);
@@ -165,14 +178,13 @@ class AuthFlowTest {
 
     org.awaitility.Awaitility.await()
         .atMost(java.time.Duration.ofSeconds(10))
-        .until(
-            () ->
-                jdbc.queryForObject(
+        .until(() ->
+            jdbc.queryForObject(
                     "SELECT count(*) FROM outbox_message WHERE published_at IS NOT NULL"
                         + " AND correlation_id = ?",
                     Long.class,
                     "signup-" + suffix)
-                    == 1L);
+                == 1L);
   }
 
   @Test
@@ -184,10 +196,14 @@ class AuthFlowTest {
             "/auth/register",
             null,
             Map.of(
-                "username", "edsger_" + suffix,
-                "email", "edsger_" + suffix + "@example.com",
-                "password", "correct horse",
-                "displayName", "Edsger"));
+                "username",
+                "edsger_" + suffix,
+                "email",
+                "edsger_" + suffix + "@example.com",
+                "password",
+                "correct horse",
+                "displayName",
+                "Edsger"));
 
     assertThat(registered.status()).isEqualTo(201);
     long userId = registered.json().get("userId").asLong();
@@ -208,8 +224,18 @@ class AuthFlowTest {
 
     // --- register
     Reply registered =
-        post("/auth/register", null, Map.of(
-            "username", username, "email", email, "password", "correct horse", "displayName", "Ada"));
+        post(
+            "/auth/register",
+            null,
+            Map.of(
+                "username",
+                username,
+                "email",
+                email,
+                "password",
+                "correct horse",
+                "displayName",
+                "Ada"));
     assertThat(registered.status()).as(registered.text()).isEqualTo(201);
     long userId = registered.json().get("userId").asLong();
     assertThat(registered.headers.getLocation().getPath()).isEqualTo("/api/v1/users/" + userId);
@@ -224,25 +250,58 @@ class AuthFlowTest {
     assertThat(payload.get("displayName").asText()).isEqualTo("Ada");
 
     // --- duplicates and bad input
-    assertProblem(post("/auth/register", null, Map.of(
-        "username", username, "email", "other_" + email, "password", "correct horse", "displayName", "Dup")),
-        409, "USERNAME_TAKEN");
-    assertProblem(post("/auth/register", null, Map.of(
-        "username", "other_" + suffix, "email", email.toUpperCase(), "password", "correct horse", "displayName", "Dup")),
-        409, "EMAIL_TAKEN");
-    assertProblem(post("/auth/register", null, Map.of(
-        "username", "a!", "email", "nope", "password", "short", "displayName", "")),
-        422, "VALIDATION_FAILED");
+    assertProblem(
+        post(
+            "/auth/register",
+            null,
+            Map.of(
+                "username",
+                username,
+                "email",
+                "other_" + email,
+                "password",
+                "correct horse",
+                "displayName",
+                "Dup")),
+        409,
+        "USERNAME_TAKEN");
+    assertProblem(
+        post(
+            "/auth/register",
+            null,
+            Map.of(
+                "username",
+                "other_" + suffix,
+                "email",
+                email.toUpperCase(),
+                "password",
+                "correct horse",
+                "displayName",
+                "Dup")),
+        409,
+        "EMAIL_TAKEN");
+    assertProblem(
+        post(
+            "/auth/register",
+            null,
+            Map.of("username", "a!", "email", "nope", "password", "short", "displayName", "")),
+        422,
+        "VALIDATION_FAILED");
 
     // --- login, by username and by email
-    assertProblem(post("/auth/login", null, Map.of("username", username, "password", "wrong password")),
-        401, "INVALID_CREDENTIALS");
+    assertProblem(
+        post("/auth/login", null, Map.of("username", username, "password", "wrong password")),
+        401,
+        "INVALID_CREDENTIALS");
     Reply login = post("/auth/login", null, Map.of("username", email, "password", "correct horse"));
     assertThat(login.status()).as(login.text()).isEqualTo(200);
     String accessToken = login.json().get("accessToken").asText();
     assertThat(login.json().get("expiresAt").asText()).endsWith("Z");
     String setCookie = refreshCookieHeader(login);
-    assertThat(setCookie).contains("HttpOnly").contains("SameSite=Lax").contains("Path=/api/v1/auth");
+    assertThat(setCookie)
+        .contains("HttpOnly")
+        .contains("SameSite=Lax")
+        .contains("Path=/api/v1/auth");
     String firstRefresh = cookieValue(setCookie);
 
     // --- the private profile
@@ -252,7 +311,8 @@ class AuthFlowTest {
     assertProblem(get("/users/me", null), 401, "UNAUTHENTICATED");
     assertProblem(get("/users/me", "not.a.jwt"), 401, "TOKEN_INVALID");
 
-    Reply patched = send(HttpMethod.PATCH, "/users/me", accessToken, "{ \"description\": \"Hello\" }", null);
+    Reply patched =
+        send(HttpMethod.PATCH, "/users/me", accessToken, "{ \"description\": \"Hello\" }", null);
     assertThat(patched.status()).isEqualTo(200);
     assertThat(patched.json().get("description").asText()).isEqualTo("Hello");
 
@@ -269,14 +329,21 @@ class AuthFlowTest {
     assertThat(refreshed.status()).as(refreshed.text()).isEqualTo(200);
     String secondRefresh = cookieValue(refreshCookieHeader(refreshed));
     assertThat(secondRefresh).isNotEqualTo(firstRefresh);
-    assertProblem(send(HttpMethod.POST, "/auth/refresh", null, null, firstRefresh), 401, "REFRESH_TOKEN_INVALID");
+    assertProblem(
+        send(HttpMethod.POST, "/auth/refresh", null, null, firstRefresh),
+        401,
+        "REFRESH_TOKEN_INVALID");
 
     // --- a fresh session for the logout check (replaying a used token ends the old session)
-    Reply again = post("/auth/login", null, Map.of("username", username, "password", "correct horse"));
+    Reply again =
+        post("/auth/login", null, Map.of("username", username, "password", "correct horse"));
     String liveRefresh = cookieValue(refreshCookieHeader(again));
     Reply loggedOut = send(HttpMethod.POST, "/auth/logout", null, null, liveRefresh);
     assertThat(loggedOut.status()).isEqualTo(204);
-    assertProblem(send(HttpMethod.POST, "/auth/refresh", null, null, liveRefresh), 401, "REFRESH_TOKEN_INVALID");
+    assertProblem(
+        send(HttpMethod.POST, "/auth/refresh", null, null, liveRefresh),
+        401,
+        "REFRESH_TOKEN_INVALID");
     assertThat(send(HttpMethod.POST, "/auth/logout", null, null, null).status())
         .as("logging out without a cookie is still fine")
         .isEqualTo(204);
@@ -310,7 +377,8 @@ class AuthFlowTest {
     assertThat(get("/users/" + userId + "/avatar", null).body).isEqualTo(second);
 
     // bad uploads change nothing
-    assertProblem(putAvatar(token, "not an image".getBytes(), "image/png"), 415, "UNSUPPORTED_MEDIA_TYPE");
+    assertProblem(
+        putAvatar(token, "not an image".getBytes(), "image/png"), 415, "UNSUPPORTED_MEDIA_TYPE");
     assertProblem(putAvatar(null, second, "image/png"), 401, "UNAUTHENTICATED");
     assertThat(get("/users/" + userId + "/avatar", null).body).isEqualTo(second);
   }
@@ -330,7 +398,8 @@ class AuthFlowTest {
         post(
             "/internal/service/login",
             null,
-            Map.of("id", "audio-service", "secret", "WxHdcuRXtW/2QKoA6No99tMGaB4EYwq92YpOV70JeVs=")),
+            Map.of(
+                "id", "audio-service", "secret", "WxHdcuRXtW/2QKoA6No99tMGaB4EYwq92YpOV70JeVs=")),
         401,
         "INVALID_CREDENTIALS");
     Reply login =
@@ -409,9 +478,18 @@ class AuthFlowTest {
     String suffix = Long.toString(System.nanoTime(), 36);
     lastUsername = "bo_" + suffix;
     Reply registered =
-        post("/auth/register", null, Map.of(
-            "username", lastUsername, "email", lastUsername + "@example.com",
-            "password", "correct horse", "displayName", "Bo"));
+        post(
+            "/auth/register",
+            null,
+            Map.of(
+                "username",
+                lastUsername,
+                "email",
+                lastUsername + "@example.com",
+                "password",
+                "correct horse",
+                "displayName",
+                "Bo"));
     assertThat(registered.status()).as(registered.text()).isEqualTo(201);
     return registered.json().get("userId").asLong();
   }
@@ -438,13 +516,18 @@ class AuthFlowTest {
     if (token != null) headers.setBearerAuth(token);
     headers.setContentType(MediaType.MULTIPART_FORM_DATA);
     ResponseEntity<byte[]> response =
-        rest.exchange(base + "/users/me/avatar", HttpMethod.PUT, new HttpEntity<>(form, headers), byte[].class);
+        rest.exchange(
+            base + "/users/me/avatar",
+            HttpMethod.PUT,
+            new HttpEntity<>(form, headers),
+            byte[].class);
     byte[] body = response.getBody() == null ? new byte[0] : response.getBody();
     return new Reply(response.getStatusCode().value(), response.getHeaders(), body);
   }
 
   private java.util.List<String> storedKeys(String prefix) {
-    return s3.listObjectsV2(ListObjectsV2Request.builder().bucket(ASSETS_BUCKET).prefix(prefix).build())
+    return s3
+        .listObjectsV2(ListObjectsV2Request.builder().bucket(ASSETS_BUCKET).prefix(prefix).build())
         .contents()
         .stream()
         .map(S3Object::key)
@@ -493,7 +576,8 @@ class AuthFlowTest {
     }
   }
 
-  private Reply send(HttpMethod method, String path, String token, String jsonBody, String refreshCookie) {
+  private Reply send(
+      HttpMethod method, String path, String token, String jsonBody, String refreshCookie) {
     HttpHeaders headers = new HttpHeaders();
     if (token != null) headers.setBearerAuth(token);
     if (jsonBody != null) headers.setContentType(MediaType.APPLICATION_JSON);
@@ -512,7 +596,9 @@ class AuthFlowTest {
   }
 
   private static String cookieValue(String setCookie) {
-    String pair = setCookie.substring(0, setCookie.indexOf(';') < 0 ? setCookie.length() : setCookie.indexOf(';'));
+    String pair =
+        setCookie.substring(
+            0, setCookie.indexOf(';') < 0 ? setCookie.length() : setCookie.indexOf(';'));
     return pair.substring("jwtRT=".length());
   }
 
@@ -523,7 +609,8 @@ class AuthFlowTest {
   }
 
   private static String pem(String type, byte[] der) {
-    String body = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(der);
+    String body =
+        Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(der);
     return "-----BEGIN " + type + "-----\n" + body + "\n-----END " + type + "-----\n";
   }
 }

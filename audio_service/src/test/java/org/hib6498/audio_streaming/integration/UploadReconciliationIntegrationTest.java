@@ -19,9 +19,9 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /**
  * Nothing may stay half-way. Each test starts a real upload, breaks it the way a crash or a lost
- * message would, makes it look old, and runs the reconciliation by hand (the scheduled run is
- * every five minutes). Only the end state is asserted: the scheduled job of another cached test
- * context may get there first, and doing the same thing twice is the point.
+ * message would, makes it look old, and runs the reconciliation by hand (the scheduled run is every
+ * five minutes). Only the end state is asserted: the scheduled job of another cached test context
+ * may get there first, and doing the same thing twice is the point.
  */
 class UploadReconciliationIntegrationTest extends AbstractIntegrationTest {
   private static final long ADA = 2301;
@@ -125,7 +125,10 @@ class UploadReconciliationIntegrationTest extends AbstractIntegrationTest {
   void a_track_whose_file_is_gone_is_failed_with_a_reason() {
     long trackId = completedUpload();
     s3.deleteObject(
-        DeleteObjectRequest.builder().bucket(TRACK_BUCKET).key("uploads/" + trackId + "/source").build());
+        DeleteObjectRequest.builder()
+            .bucket(TRACK_BUCKET)
+            .key("uploads/" + trackId + "/source")
+            .build());
     makeOverdue(trackId);
 
     reconciliation.sweepStuckEncodings();
@@ -150,7 +153,8 @@ class UploadReconciliationIntegrationTest extends AbstractIntegrationTest {
 
     await()
         .atMost(Duration.ofSeconds(10))
-        .untilAsserted(() -> assertProblem(api.get("/tracks/" + trackId, ada), 404, "TRACK_NOT_FOUND"));
+        .untilAsserted(
+            () -> assertProblem(api.get("/tracks/" + trackId, ada), 404, "TRACK_NOT_FOUND"));
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM storage_status WHERE track_id = ?", Long.class, trackId))

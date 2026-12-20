@@ -67,8 +67,8 @@ public class TrackService {
    *
    * <p>Whether the featured users exist may need a call to auth_service, so it is asked with no
    * transaction open. That makes three steps: check what can be checked and authorize (first, so a
-   * stranger learns nothing); ask about the users; then, in a new transaction, authorize again
-   * (the track may have changed hands meanwhile) and apply.
+   * stranger learns nothing); ask about the users; then, in a new transaction, authorize again (the
+   * track may have changed hands meanwhile) and apply.
    */
   public TrackResponse updateTrack(Long trackId, Long callerId, PatchTrackRequest patch) {
     Check check = transaction.execute(status -> check(trackId, callerId, patch));
@@ -111,7 +111,8 @@ public class TrackService {
 
     List<Issue> issues = new ArrayList<>(check.issues());
     List<Long> unknown = check.toResolve().stream().filter(id -> !known.contains(id)).toList();
-    if (!unknown.isEmpty()) issues.add(new Issue("featuredArtistIds", "unknown user ids: " + unknown));
+    if (!unknown.isEmpty())
+      issues.add(new Issue("featuredArtistIds", "unknown user ids: " + unknown));
     if (!issues.isEmpty()) throw new InvalidInputException(issues);
 
     if (patch.hasTitle()) track.rename(patch.title());

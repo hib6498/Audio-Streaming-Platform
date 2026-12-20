@@ -29,6 +29,7 @@ import org.springframework.stereotype.Component;
 public class OutboxRelay {
   private static final Duration MAX_RETRY_PAUSE = Duration.ofMinutes(15);
   private static final Duration FIRST_RETRY_PAUSE = Duration.ofSeconds(30);
+
   /** One poll never runs forever, however much is waiting: the next poll carries on. */
   private static final int MAX_BATCHES_PER_POLL = 20;
 
@@ -94,12 +95,11 @@ public class OutboxRelay {
       if (message.correlationId() != null) properties.setCorrelationId(message.correlationId());
       Message amqp = new Message(message.payload().getBytes(StandardCharsets.UTF_8), properties);
 
-      rabbit.invoke(
-          operations -> {
-            operations.send(message.exchange(), message.routingKey(), amqp);
-            operations.waitForConfirmsOrDie(confirmTimeoutMillis);
-            return null;
-          });
+      rabbit.invoke(operations -> {
+        operations.send(message.exchange(), message.routingKey(), amqp);
+        operations.waitForConfirmsOrDie(confirmTimeoutMillis);
+        return null;
+      });
       queue.published(message.id());
     } catch (RuntimeException e) {
       Duration pause = retryPause(message.attempts());

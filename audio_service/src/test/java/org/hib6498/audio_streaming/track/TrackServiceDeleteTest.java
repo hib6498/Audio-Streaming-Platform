@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -10,6 +9,7 @@ import java.util.Optional;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.user.UserService;
 import org.hib6498.audio_streaming.utils.NoTransactions;
 import org.junit.jupiter.api.AfterEach;
@@ -59,7 +59,8 @@ class TrackServiceDeleteTest {
   }
 
   @Test
-  void the_owner_deletes_the_track_tells_the_other_modules_and_removes_both_audio_objects_and_the_artwork() {
+  void
+      the_owner_deletes_the_track_tells_the_other_modules_and_removes_both_audio_objects_and_the_artwork() {
     TrackEntity track = trackWithArtwork(ARTWORK.path());
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
 

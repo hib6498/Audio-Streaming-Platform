@@ -1,6 +1,5 @@
 package org.hib6498.audio_streaming.track;
 
-import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
@@ -16,6 +15,7 @@ import java.util.Set;
 import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.store.ObjectStorage;
+import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserService;
@@ -131,7 +131,8 @@ class TrackServiceUpdateTest {
     assertThat(track.getTitle()).hasSize(255);
   }
 
-  // ---------------------------------------------------------------- the answer and the transactions
+  // ---------------------------------------------------------------- the answer and the
+  // transactions
 
   @Test
   void the_answer_is_the_track_as_it_now_is_built_for_the_caller() {
@@ -148,11 +149,10 @@ class TrackServiceUpdateTest {
   @Test
   void the_users_are_looked_up_with_no_transaction_open() {
     when(userService.resolveKnown(List.of(9L)))
-        .thenAnswer(
-            call -> {
-              assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
-              return Set.of(9L);
-            });
+        .thenAnswer(call -> {
+          assertThat(tx.isOpen()).as("a transaction is open during the lookup").isFalse();
+          return Set.of(9L);
+        });
 
     service.updateTrack(TRACK_ID, OWNER_ID, patch("{\"featuredArtistIds\":[9]}"));
 
@@ -218,9 +218,7 @@ class TrackServiceUpdateTest {
         .isInstanceOfSatisfying(
             InvalidInputException.class,
             e -> {
-              assertThat(e.issues())
-                  .extracting(Issue::field)
-                  .containsExactly("featuredArtistIds");
+              assertThat(e.issues()).extracting(Issue::field).containsExactly("featuredArtistIds");
               assertThat(e.issues().get(0).message()).contains("404");
             });
   }

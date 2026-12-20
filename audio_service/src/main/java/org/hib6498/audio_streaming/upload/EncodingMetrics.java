@@ -38,8 +38,7 @@ public class EncodingMetrics {
   public EncodingMetrics(StorageStatusRepository sessions, MeterRegistry registry, Clock clock) {
     this.registry = registry;
     Gauge.builder(
-            "uploads.encoding.in.flight",
-            () -> sessions.countUnsettled(UploadStatus.COMPLETED))
+            "uploads.encoding.in.flight", () -> sessions.countUnsettled(UploadStatus.COMPLETED))
         .description("Tracks sent for encoding whose answer has not been taken in")
         .register(registry);
     Gauge.builder(
@@ -72,7 +71,10 @@ public class EncodingMetrics {
         .record(took);
   }
 
-  /** The reconciler had to act: {@code recovered}, {@code lost}, {@code resent} or {@code abandoned}. */
+  /**
+   * The reconciler had to act: {@code recovered}, {@code lost}, {@code resent} or {@code
+   * abandoned}.
+   */
   public void reconciled(String action) {
     registry.counter("uploads.reconciliation.actions", "action", action).increment();
   }

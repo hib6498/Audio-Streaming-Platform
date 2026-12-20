@@ -20,6 +20,7 @@ public class OutboxTranscodeJobPublisher implements TranscodeJobPublisher {
 
   @Override
   public void publish(TrackProcessEvent job) {
-    outbox.enqueue(RabbitMQConfig.TRACK_EVENTS_EXCHANGE, RabbitMQConfig.TRACK_EVENTS_ROUTING_KEY, job);
+    outbox.enqueue(
+        RabbitMQConfig.TRACK_EVENTS_EXCHANGE, RabbitMQConfig.TRACK_EVENTS_ROUTING_KEY, job);
   }
 }

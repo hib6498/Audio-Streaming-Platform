@@ -51,9 +51,7 @@ class PlaylistQueryServiceTest {
   void setUp() {
     service =
         new PlaylistQueryService(
-            playlistRepository,
-            new PlaylistResponseMapper(new ApiPaths("/api/v1")),
-            userService);
+            playlistRepository, new PlaylistResponseMapper(new ApiPaths("/api/v1")), userService);
   }
 
   private static PlaylistEntity playlist(long id) {
