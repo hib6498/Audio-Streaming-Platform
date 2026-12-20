@@ -120,6 +120,7 @@ async function run() {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   for (const host of ['auth.test', 'audio.test', 'storage.test']) await ctx.route(`http://${host}/**`, handle);
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   const pg = await ctx.newPage();
   const consoleErrors = [];
   pg.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
@@ -130,10 +131,10 @@ async function run() {
   // T1 anonymous home
   await pg.goto(ORIGIN + '/');
   await pg.getByRole('button', { name: /Play Track 25/ }).waitFor();
-  check('T1 home: 20 tracks on first page', (await pg.locator('h3 button').count()) === 20);
+  check('T1 home: 20 tracks on first page', (await pg.getByRole('button', { name: /^(Play|Pause) Track \d+$/ }).count()) === 20);
   await pg.getByRole('button', { name: 'Load more' }).last().click();
   await pg.getByRole('button', { name: /Play Track 1$/ }).waitFor();
-  check('T1 home: Load more adds the last 5 tracks (25)', (await pg.locator('h3 button').count()) === 25);
+  check('T1 home: Load more adds the last 5 tracks (25)', (await pg.getByRole('button', { name: /^(Play|Pause) Track \d+$/ }).count()) === 25);
   check('T1 home: tracks requested with page=0 then page=1', calls((l) => l.path === '/tracks').map((l) => l.q).join('|').includes('page=0') && calls((l) => l.path === '/tracks').some((l) => l.q.includes('page=1')));
   const avSrc = await pg.locator('img[src*="auth.test"]').first().getAttribute('src');
   check('T1 avatars resolve against auth origin', /^http:\/\/auth\.test\/api\/v1\/users\/\d+\/avatar$/.test(avSrc || ''), avSrc);
@@ -150,13 +151,13 @@ async function run() {
   check('T2 inputs have real labels', (await pg.getByLabel('Password').count()) === 1 && (await pg.getByLabel('Username or email').count()) === 1);
   await pg.getByLabel('Username or email').fill('ada');
   await pg.getByLabel('Password').fill('wrong');
-  await pg.getByRole('button', { name: 'Continue' }).click();
+  await pg.getByRole('button', { name: 'Log in' }).click();
   await pg.getByRole('alert').filter({ hasText: 'Invalid username or password.' }).waitFor();
   check('T2 wrong password shows the real error', true);
   check('T2 wrong password triggers no refresh', calls((l) => l.path === '/auth/refresh').length === 0);
   check('T2 /auth/login sent without Authorization', calls((l) => l.path === '/auth/login').every((l) => !l.auth));
   await pg.getByLabel('Password').fill('correct horse');
-  await pg.getByRole('button', { name: 'Continue' }).click();
+  await pg.getByRole('button', { name: 'Log in' }).click();
   await pg.getByRole('button', { name: 'Account menu' }).waitFor();
   check('T2 login lands on home with account menu', pg.url() === ORIGIN + '/');
   check('T2 token stored', (await pg.evaluate(() => localStorage.getItem('aT'))) === 'tok-1');
@@ -193,7 +194,7 @@ async function run() {
 
   // T7 upload
   await pg.goto(ORIGIN + '/upload');
-  await pg.getByRole('heading', { name: 'Upload your audio files' }).waitFor();
+  await pg.getByRole('heading', { name: 'Upload your audio' }).waitFor();
   await pg.locator('input[name=upload]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await pg.getByRole('alert').filter({ hasText: 'Use an MP3' }).waitFor();
   check('T7 unsupported file is rejected before any request', calls((l) => l.path === '/uploads').length === 0);
@@ -216,7 +217,7 @@ async function run() {
   await pg.getByLabel('Track name').fill('Night Drive (Remastered)');
   await pg.locator('input[name=artwork]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png });
   await pg.getByRole('button', { name: 'Save details' }).click();
-  await pg.getByText('✓ Saved').waitFor();
+  await pg.getByText('Saved', { exact: true }).waitFor();
   check('T7 PATCH body = title + featuredArtistIds', state.patch && state.patch.title === 'Night Drive (Remastered)' && JSON.stringify(state.patch.featuredArtistIds) === '[9,12]', JSON.stringify(state.patch));
   check('T7 artwork sent with PUT /tracks/42/artwork', state.artworkPut === true);
   check('T7 artwork is multipart with a part named "file"', /multipart\/form-data/.test(state.artworkCt || '') && /name="file"/.test(state.artworkBody || ''), (state.artworkCt||'') );
@@ -225,15 +226,15 @@ async function run() {
   // T8 my uploads
   await pg.goto(ORIGIN + '/uploads');
   await pg.getByRole('heading', { name: 'My uploads' }).waitFor();
-  await pg.getByText('Processing failed: ffmpeg exited 1').waitFor();
-  await pg.getByLabel('Status').selectOption('FAILED');
+  await pg.getByText('ffmpeg exited 1').waitFor();
+  await pg.getByRole('group', { name: 'Filter by status' }).getByRole('button', { name: 'Failed' }).click();
   await pg.waitForTimeout(400);
   check('T8 status filter sends ?status=FAILED', calls((l) => l.path === '/me/tracks' && l.q.includes('status=FAILED')).length === 1);
   check('T8 failed upload shows its reason', await pg.getByText('ffmpeg exited 1').count() > 0);
   await shot({ path: `${S}/e_uploads.png` });
 
   // T8b edit a track (owner actions on /uploads)
-  await pg.getByLabel('Status').selectOption('');
+  await pg.getByRole('group', { name: 'Filter by status' }).getByRole('button', { name: 'All' }).click();
   await pg.getByRole('button', { name: 'Edit Track 1', exact: true }).click();
   const dlg = pg.getByRole('dialog', { name: 'Edit track' });
   await dlg.waitFor();
@@ -333,9 +334,9 @@ async function run() {
   await pg.evaluate(() => { localStorage.setItem('aT', 'tok-1'); });
   await pg.goto(ORIGIN + '/login');
   await pg.getByLabel('Username or email').fill('ada'); await pg.getByLabel('Password').fill('correct horse');
-  await pg.getByRole('button', { name: 'Continue' }).click();
+  await pg.getByRole('button', { name: 'Log in' }).click();
   await pg.getByRole('button', { name: 'Account menu' }).click();
-  await pg.getByRole('button', { name: 'Logout' }).click();
+  await pg.getByRole('button', { name: 'Log out' }).click();
   await pg.waitForURL(ORIGIN + '/login');
   await pg.waitForTimeout(300);
   check('T12 logout calls POST /auth/logout and clears the token', calls((l) => l.path === '/auth/logout').length === 1 && (await pg.evaluate(() => localStorage.getItem('aT'))) === null);
@@ -377,17 +378,20 @@ try {
       VITE_AUDIO_API_BASE_URL: "http://audio.test/api/v1",
     },
   });
-  preview = spawn("npx", ["vite", "preview", "--outDir", out, "--port", String(PORT), "--strictPort"], {
-    cwd: root,
-    stdio: "ignore",
-    shell: true,
-  });
+  // Start Vite directly (no shell, no npx): with a shell wrapper, kill() only stopped the wrapper and
+  // left the server running on the port, which broke the next run.
+  preview = spawn(
+    process.execPath,
+    [path.join(root, "node_modules", "vite", "bin", "vite.js"), "preview", "--outDir", out, "--port", String(PORT), "--strictPort"],
+    { cwd: root, stdio: "ignore" },
+  );
   for (let i = 0; i < 50; i++) {
     try {
       if ((await fetch(ORIGIN)).ok) break;
     } catch {
-      await new Promise((r) => setTimeout(r, 200));
+      // not up yet
     }
+    await new Promise((r) => setTimeout(r, 200));
   }
   const ok = await run();
   stop();
