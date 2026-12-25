@@ -190,6 +190,10 @@ The audio service creates its own database tables on startup (Flyway migrations,
 
 To call the APIs directly, import `Audio Streaming.postman_collection.json` into Postman. It has requests for registering, logging in, uploading, playlists and more, and uses `auth_base_url` and `audio_base_url` variables.
 
+### Artist picker search
+
+`GET /api/v1/search/users?q=` on the audio service returns up to 8 users and needs a login. `q` is 2 to 50 characters and matches display names, allowing for typos. Start it with `@` to match the beginning of a username. Each user may search 120 times a minute (`search.rate-limit-per-minute`).
+
 ---
 
 ## Useful commands

@@ -24,6 +24,7 @@ public enum ErrorCode {
   VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "The request is not valid."),
   PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "The uploaded file is too large."),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This content type is not supported."),
+  RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Try again shortly."),
   STORAGE_UNAVAILABLE(
       HttpStatus.SERVICE_UNAVAILABLE, "Object storage is temporarily unavailable. Try again."),
   AUTH_UNAVAILABLE(
@@ -56,6 +57,7 @@ public enum ErrorCode {
       case 413 -> PAYLOAD_TOO_LARGE;
       case 415 -> UNSUPPORTED_MEDIA_TYPE;
       case 422 -> VALIDATION_FAILED;
+      case 429 -> RATE_LIMITED;
       case 503 -> STORAGE_UNAVAILABLE;
       default -> INTERNAL_ERROR;
     };

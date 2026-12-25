@@ -4,10 +4,12 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.exceptions.AuthUnavailableException;
@@ -84,6 +86,19 @@ public class UserService {
       refs.put(user.getUserId(), UserRef.from(user, paths));
     }
     return refs;
+  }
+
+  /** These users in the order of the ids, which is the order the search ranked them in. */
+  public List<UserSearchResult> searchResults(List<Long> ids) {
+    if (ids.isEmpty()) return List.of();
+    Map<Long, UserInfoEntity> users =
+        userInfoRepository.findAllById(ids).stream()
+            .collect(Collectors.toMap(UserInfoEntity::getUserId, Function.identity()));
+    return ids.stream()
+        .map(users::get)
+        .filter(Objects::nonNull)
+        .map(user -> UserSearchResult.from(user, paths))
+        .toList();
   }
 
   /** A user is unknown when the replica has no row for them. */

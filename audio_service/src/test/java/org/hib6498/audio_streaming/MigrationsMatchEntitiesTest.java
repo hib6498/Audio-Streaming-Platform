@@ -37,7 +37,7 @@ class MigrationsMatchEntitiesTest {
   @Test
   void all_migrations_apply_and_hibernate_accepts_the_resulting_schema() {
     // Reaching this line means the context started, i.e. Hibernate's validation passed.
-    assertThat(flyway.info().applied()).hasSize(11);
+    assertThat(flyway.info().applied()).hasSize(12);
     assertThat(flyway.info().pending()).isEmpty();
   }
 }

@@ -1,8 +1,8 @@
 package org.hib6498.audio_streaming.exceptions;
 
+import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 import java.util.List;
 import lombok.Getter;
-import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler.FieldIssue;
 
 /**
  * For rules that annotations cannot express, such as limits read from configuration. It renders
