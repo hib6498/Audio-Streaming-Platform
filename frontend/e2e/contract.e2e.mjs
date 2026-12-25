@@ -91,6 +91,14 @@ const handle = async (route) => {
     const term = q.get('q').toLowerCase();
     return send({ body: people.filter((u) => (term.startsWith('@') ? u.username.startsWith(term.slice(1)) : u.displayName.toLowerCase().includes(term))) });
   }
+  if (path === '/search/suggest' || path === '/search/tracks' || path === '/search/artists') {
+    const term = q.get('q').toLowerCase();
+    const songs = term === 'zzzz' ? [] : ready;
+    const people = term === 'zzzz' ? [] : [ada, bo];
+    if (path === '/search/tracks') return send({ body: page(songs, p, size) });
+    if (path === '/search/artists') return send({ body: page(people, p, size) });
+    return send({ body: { tracks: songs.slice(0, 5), artists: people } });
+  }
   if (path === '/artists') return send({ body: page([ada, bo], p, size) });
   if (path === '/playlists' && m === 'GET') return send({ body: page([pl], p, size) });
   if (path === '/playlists/5' && m === 'GET') return send({ body: pl });
@@ -370,11 +378,57 @@ async function run() {
   await pg.waitForTimeout(300);
   check('T12 logout calls POST /auth/logout and clears the token', calls((l) => l.path === '/auth/logout').length === 1 && (await pg.evaluate(() => localStorage.getItem('aT'))) === null);
 
+  // T15 search box and results page
+  await pg.setViewportSize({ width: 1280, height: 800 });
+  await pg.goto(ORIGIN + '/');
+  const box = pg.getByRole('combobox', { name: 'Search songs and artists' });
+  const asked = () => calls((l) => l.path === '/search/suggest').map((l) => new URLSearchParams(l.q).get('q'));
+  await box.fill('n');
+  await pg.waitForTimeout(500);
+  check('T15 one letter is not searched', asked().length === 0);
+  await box.pressSequentially('igh', { delay: 40 });
+  await pg.getByRole('option', { name: /Ada$/ }).last().waitFor();
+  check('T15 fast typing sends one suggestion request', asked().join() === 'nigh', asked().join());
+  check('T15 preview is grouped into songs and artists', (await pg.getByRole('group', { name: 'Songs' }).getByRole('option').count()) === 5 && (await pg.getByRole('group', { name: 'Artists' }).getByRole('option').count()) === 2);
+  await shot({ path: `${S}/e_search_preview.png` });
+  await box.press('Escape');
+  check('T15 Escape closes the preview and keeps the text', (await pg.getByRole('option').count()) === 0 && (await box.inputValue()) === 'nigh');
+  await box.press('ArrowDown');
+  await box.press('ArrowUp');
+  await box.press('Enter');
+  await pg.waitForURL(ORIGIN + '/search?q=nigh');
+  await pg.getByRole('heading', { name: 'Results for “nigh”' }).waitFor();
+  await pg.getByRole('button', { name: /^Play / }).first().waitFor();
+  check('T15 Enter with nothing highlighted opens the results page', calls((l) => l.path === '/search/tracks').length >= 1 && calls((l) => l.path === '/search/artists').length >= 1);
+  await box.fill('zzzz');
+  await pg.getByText('No matches.').waitFor();
+  check('T15 empty preview says so', (await pg.getByRole('group').count()) === 0);
+  await box.press('Enter');
+  await pg.getByText('No matching songs').waitFor();
+  check('T15 empty results page says so', (await pg.getByText('No matching artists').count()) === 1);
+  await pg.goBack();
+  await pg.waitForURL(ORIGIN + '/search?q=nigh');
+  check('T15 Back restores the text in the box', (await box.inputValue()) === 'nigh');
+  await box.fill('bo');
+  await pg.getByRole('option', { name: 'Bo', exact: true }).click();
+  await pg.waitForURL(ORIGIN + '/user/9');
+  check('T15 choosing an artist opens their page and empties the box', (await box.inputValue()) === '');
+  await pg.setViewportSize({ width: 320, height: 700 });
+  await pg.goto(ORIGIN + '/');
+  check('T15 small screen starts with a search button', !(await box.isVisible()));
+  await pg.getByRole('button', { name: 'Open search' }).click();
+  await box.fill('night');
+  await pg.getByRole('group', { name: 'Songs' }).waitFor();
+  check('T15 small screen shows the preview without overflow', await pg.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+  await shot({ path: `${S}/e_search_mobile.png` });
+  await pg.getByRole('button', { name: 'Close search' }).click();
+  check('T15 closing returns to the header', !(await box.isVisible()));
+
   // T13 layout at three widths (logged in)
   await pg.evaluate(() => { localStorage.setItem('aT', 'tok-1'); localStorage.setItem('cache-user', JSON.stringify({ userId: 7, username: 'ada', email: 'a@x', displayName: 'Ada', description: null, avatarUrl: '/api/v1/users/7/avatar' })); });
   for (const w of [320, 768, 1440]) {
     await pg.setViewportSize({ width: w, height: 800 });
-    for (const path of ['/', '/login', '/register', '/upload', '/uploads', '/playlist/5', '/user/7']) {
+    for (const path of ['/', '/login', '/register', '/upload', '/uploads', '/playlist/5', '/user/7', '/search?q=night']) {
       await pg.goto(ORIGIN + path);
       await pg.waitForTimeout(500);
       const o = await pg.evaluate(() => { const els = [document.documentElement, ...document.querySelectorAll('.fixed.overflow-auto')]; return els.some((e) => e.scrollWidth > e.clientWidth + 1); });

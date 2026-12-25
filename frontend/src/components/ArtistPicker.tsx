@@ -1,8 +1,8 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { cn } from "@sglara/cn";
-import { getProblem, messageFor } from "@/api/errors";
 import type { UserRef } from "@/api/types";
-import useUserSearch, { MAX_QUERY_LENGTH } from "@/hooks/useUserSearch";
+import useUserSearch from "@/hooks/useUserSearch";
+import { MAX_QUERY_LENGTH, searchErrorMessage } from "@/utils/searchRules";
 import { MAX_FEATURED_ARTISTS } from "@/utils/uploadRules";
 import Avatar from "./Avatar";
 import CloseButton from "./CloseButton";
@@ -73,9 +73,7 @@ const ArtistPicker: React.FC<ArtistPickerProps> = ({
   const status = !expanded
     ? ""
     : searchError
-      ? getProblem(searchError).code === "RATE_LIMITED"
-        ? "Too many searches. Wait a moment and try again."
-        : messageFor(searchError, "Could not search for artists.")
+      ? searchErrorMessage(searchError)
       : !users
         ? "Searching..."
         : options.length === 0

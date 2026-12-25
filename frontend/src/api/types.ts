@@ -23,6 +23,12 @@ export interface UserSearchResult extends UserRef {
   username: string | null;
 }
 
+/** `GET /search/suggest` */
+export interface SearchSuggestions {
+  tracks: Track[];
+  artists: UserRef[];
+}
+
 /** `GET /users/{id}` */
 export interface PublicUser extends UserRef {
   description: string | null;
