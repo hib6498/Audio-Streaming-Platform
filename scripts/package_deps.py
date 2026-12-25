@@ -14,7 +14,7 @@ from pathlib import Path
 
 SERVICES = {
     "audio_service": ("audio_service/src/main/java", "org.hib6498.audio_streaming"),
-    "auth_service": ("auth_service/src/main/java", "com.akash.auth_microservice"),
+    "auth_service": ("auth_service/src/main/java", "org.hib6498.auth_microservice"),
 }
 IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+)\s*;", re.M)
 

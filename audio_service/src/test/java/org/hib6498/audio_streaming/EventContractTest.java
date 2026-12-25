@@ -89,7 +89,7 @@ class EventContractTest {
         receive(
             golden("user-profile-changed.v1.json"),
             UserProfileChanged.class,
-            "com.akash.auth_microservice.user.UserProfileChanged");
+            "org.hib6498.auth_microservice.user.UserProfileChanged");
 
     assertThat(received).isEqualTo(new UserProfileChanged(1, 7L, "ada77", "Ada"));
   }

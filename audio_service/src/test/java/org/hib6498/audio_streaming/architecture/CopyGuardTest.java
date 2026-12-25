@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 class CopyGuardTest {
   private static final String OTHER_SERVICE = "auth_service";
   private static final String OWN_PACKAGE_PATH = "org/hib6498/audio_streaming";
-  private static final String OTHER_PACKAGE_PATH = "com/akash/auth_microservice";
+  private static final String OTHER_PACKAGE_PATH = "org/hib6498/auth_microservice";
   private static final boolean THIS_IS_AUDIO_SERVICE = true;
 
   /** {path in audio_service, path in auth_service}, under src/main/java/{package}. */
@@ -165,7 +165,7 @@ class CopyGuardTest {
         .filter(line -> !line.startsWith("package "))
         .map(line ->
             line.replace("org.hib6498.audio_streaming", "APP")
-                .replace("com.akash.auth_microservice", "APP")
+                .replace("org.hib6498.auth_microservice", "APP")
                 .stripTrailing())
         .collect(Collectors.joining("\n"))
         .strip();
