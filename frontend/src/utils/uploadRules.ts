@@ -83,35 +83,3 @@ export const titleFromFileName = (name: string): string => {
   const base = (dot > 0 ? name.slice(0, dot) : name).trim();
   return (base || "Untitled").slice(0, MAX_TITLE_LENGTH);
 };
-
-/**
- * Parses "9, 12" into ids and checks the contract's rules: whole numbers, no
- * repeats, at most 10, and never the owner. Returns a message on a problem.
- */
-export const parseArtistIds = (
-  raw: string,
-  ownerId: number | undefined,
-): { ids: number[]; error?: string } => {
-  const ids = raw
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => part !== "")
-    .map(Number);
-
-  if (ids.some((id) => !Number.isInteger(id) || id < 1)) {
-    return { ids: [], error: "Use whole numbers separated by commas." };
-  }
-  if (new Set(ids).size !== ids.length) {
-    return { ids: [], error: "Each artist id can only appear once." };
-  }
-  if (ids.length > MAX_FEATURED_ARTISTS) {
-    return {
-      ids: [],
-      error: `At most ${MAX_FEATURED_ARTISTS} featured artists.`,
-    };
-  }
-  if (ownerId !== undefined && ids.includes(ownerId)) {
-    return { ids: [], error: "You are already the owner of this track." };
-  }
-  return { ids };
-};

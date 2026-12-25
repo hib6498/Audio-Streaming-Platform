@@ -18,6 +18,11 @@ export interface UserRef {
   avatarUrl: string;
 }
 
+/** `GET /search/users`, for logged-in users only. */
+export interface UserSearchResult extends UserRef {
+  username: string | null;
+}
+
 /** `GET /users/{id}` */
 export interface PublicUser extends UserRef {
   description: string | null;

@@ -4,11 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import BrandMark from "@/components/BrandMark";
 import CloseButton from "@/components/CloseButton";
 import LabelInput from "@/components/LabelInput";
+import ArtistPicker from "@/components/ArtistPicker";
 import ActionButton from "@/components/ActionButton";
 import FieldError from "@/components/FieldError";
 import Icon from "@/components/Icon";
 import { StateMessage } from "@/components/State";
 import useAuth from "@/hooks/useAuth";
+import type { UserRef } from "@/api/types";
 import { fieldErrors, messageFor } from "@/api/errors";
 import {
   getTrack,
@@ -19,7 +21,6 @@ import {
   ARTWORK_TYPES,
   MAX_TITLE_LENGTH,
   checkArtworkFile,
-  parseArtistIds,
   titleFromFileName,
 } from "@/utils/uploadRules";
 import FileDragAndDrop from "./FileDragAndDrop";
@@ -39,6 +40,7 @@ const Upload: React.FC = () => {
   const [artworkError, setArtworkError] = useState<string | null>(null);
   const artworkInputRef = useRef<HTMLInputElement>(null);
 
+  const [artists, setArtists] = useState<UserRef[]>([]);
   const [errors, setErrors] = useState<{ title?: string; artists?: string }>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -74,6 +76,7 @@ const Upload: React.FC = () => {
     setFile(null);
     setArtwork(null);
     setArtworkPreview(null);
+    setArtists([]);
     setSaved(false);
     setErrors({});
     setFormMessage(null);
@@ -94,22 +97,18 @@ const Upload: React.FC = () => {
     const form = new FormData(event.currentTarget);
 
     const title = String(form.get("title") ?? "").trim();
-    const { ids, error: artistsError } = parseArtistIds(
-      String(form.get("artist_ids") ?? ""),
-      user?.userId,
-    );
-    const nextErrors = {
-      title: title ? undefined : "Enter a track name.",
-      artists: artistsError,
-    };
+    const nextErrors = { title: title ? undefined : "Enter a track name." };
     setErrors(nextErrors);
-    if (nextErrors.title || nextErrors.artists) return;
+    if (nextErrors.title) return;
 
     setSaving(true);
     setFormMessage(null);
     setSaved(false);
     try {
-      await updateTrack(trackId, { title, featuredArtistIds: ids });
+      await updateTrack(trackId, {
+        title,
+        featuredArtistIds: artists.map((a) => a.userId),
+      });
       if (artwork) await uploadArtwork(trackId, artwork);
       await queryClient.invalidateQueries({ queryKey: ["upload-track"] });
       await queryClient.invalidateQueries({ queryKey: ["tracks"] });
@@ -313,11 +312,15 @@ const Upload: React.FC = () => {
                     required: true,
                   }}
                 />
-                <LabelInput
-                  name="artist_ids"
-                  label="Featured artist ids (separate by commas)"
+                <ArtistPicker
+                  selected={artists}
+                  onChange={(next) => {
+                    setArtists(next);
+                    setSaved(false);
+                    setErrors((prev) => ({ ...prev, artists: undefined }));
+                  }}
+                  ownerId={user?.userId}
                   error={errors.artists}
-                  inputProps={{ inputMode: "numeric", autoComplete: "off" }}
                 />
                 {formMessage && <FieldError>{formMessage}</FieldError>}
                 <div role="status">

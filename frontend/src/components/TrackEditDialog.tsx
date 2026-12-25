@@ -7,10 +7,10 @@ import {
   ARTWORK_TYPES,
   MAX_TITLE_LENGTH,
   checkArtworkFile,
-  parseArtistIds,
 } from "@/utils/uploadRules";
 import ActionButton from "./ActionButton";
 import LabelInput from "./LabelInput";
+import ArtistPicker from "./ArtistPicker";
 import Modal from "./Modal";
 import FieldError from "./FieldError";
 
@@ -23,6 +23,7 @@ interface TrackEditDialogProps {
 const TrackEditDialog: React.FC<TrackEditDialogProps> = ({ track, onClose }) => {
   const refreshTrackLists = useRefreshTrackLists();
   const [artwork, setArtwork] = useState<File | null>(null);
+  const [artists, setArtists] = useState(track.featuredArtists);
   const [errors, setErrors] = useState<{
     title?: string;
     artists?: string;
@@ -35,23 +36,20 @@ const TrackEditDialog: React.FC<TrackEditDialogProps> = ({ track, onClose }) => 
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const title = String(form.get("title") ?? "").trim();
-    const { ids, error: artistsError } = parseArtistIds(
-      String(form.get("artist_ids") ?? ""),
-      track.owner.userId,
-    );
-
     const next = {
       title: title ? undefined : "Enter a track name.",
-      artists: artistsError,
       artwork: errors.artwork,
     };
     setErrors(next);
-    if (next.title || next.artists || next.artwork) return;
+    if (next.title || next.artwork) return;
 
     setSaving(true);
     setMessage(null);
     try {
-      await updateTrack(track.trackId, { title, featuredArtistIds: ids });
+      await updateTrack(track.trackId, {
+        title,
+        featuredArtistIds: artists.map((a) => a.userId),
+      });
       if (artwork) await uploadArtwork(track.trackId, artwork);
       await refreshTrackLists();
       onClose();
@@ -80,15 +78,14 @@ const TrackEditDialog: React.FC<TrackEditDialogProps> = ({ track, onClose }) => 
             required: true,
           }}
         />
-        <LabelInput
-          name="artist_ids"
-          label="Featured artist ids (separate by commas)"
-          error={errors.artists}
-          inputProps={{
-            value: track.featuredArtists.map((a) => a.userId).join(", "),
-            inputMode: "numeric",
-            autoComplete: "off",
+        <ArtistPicker
+          selected={artists}
+          onChange={(next) => {
+            setArtists(next);
+            setErrors((prev) => ({ ...prev, artists: undefined }));
           }}
+          ownerId={track.owner.userId}
+          error={errors.artists}
         />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="edit-artwork" className="text-sm font-semibold text-fg-muted">
