@@ -13,6 +13,10 @@ public final class PublicEndpoints {
           "/tracks/*/stream-url",
           "/tracks/*/artwork",
           "/artists",
+          // Listed one by one: a wildcard would also open /search/users, which returns usernames.
+          "/search/suggest",
+          "/search/tracks",
+          "/search/artists",
           "/users/*/tracks",
           "/users/*/playlists",
           "/playlists",

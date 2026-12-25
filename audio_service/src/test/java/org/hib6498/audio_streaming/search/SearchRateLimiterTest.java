@@ -14,15 +14,15 @@ class SearchRateLimiterTest {
   private final SearchRateLimiter limiter = new SearchRateLimiter(clock, 2);
 
   @Test
-  void the_limit_is_per_user_and_resets_with_the_next_minute() {
+  void the_limit_is_per_caller_and_resets_with_the_next_minute() {
     when(clock.millis()).thenReturn(60_000L);
-    limiter.acquire(7L);
-    limiter.acquire(7L);
+    limiter.acquire("user:7");
+    limiter.acquire("user:7");
 
-    assertThatThrownBy(() -> limiter.acquire(7L)).isInstanceOf(ApiException.class);
-    assertThatCode(() -> limiter.acquire(9L)).doesNotThrowAnyException();
+    assertThatThrownBy(() -> limiter.acquire("user:7")).isInstanceOf(ApiException.class);
+    assertThatCode(() -> limiter.acquire("ip:10.0.0.1")).doesNotThrowAnyException();
 
     when(clock.millis()).thenReturn(120_000L);
-    assertThatCode(() -> limiter.acquire(7L)).doesNotThrowAnyException();
+    assertThatCode(() -> limiter.acquire("user:7")).doesNotThrowAnyException();
   }
 }

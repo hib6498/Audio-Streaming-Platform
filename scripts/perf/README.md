@@ -20,3 +20,5 @@ in `V11__read_side_indexes.sql` and in section 14 of the refactoring plan.
 
 Production hint: on SSD storage set `random_page_cost = 1.1` (PostgreSQL's default of 4 assumes a
 spinning disk and makes the planner avoid indexes it should use).
+
+`search.sql` does the same for the search suggestions: `psql -h localhost -p 5433 -U postgres -d audio -f scripts/perf/search.sql`.

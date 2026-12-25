@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 public class SearchRateLimiter {
   private final Clock clock;
   private final int perMinute;
-  private final Map<Long, Integer> counts = new HashMap<>();
+  private final Map<String, Integer> counts = new HashMap<>();
   private long window;
 
   public SearchRateLimiter(
@@ -25,13 +25,13 @@ public class SearchRateLimiter {
     this.perMinute = perMinute;
   }
 
-  synchronized void acquire(Long userId) {
+  synchronized void acquire(String caller) {
     long now = clock.millis() / 60_000;
     if (now != window) {
       window = now;
       counts.clear();
     }
-    if (counts.merge(userId, 1, Integer::sum) > perMinute) {
+    if (counts.merge(caller, 1, Integer::sum) > perMinute) {
       throw new ApiException(ErrorCode.RATE_LIMITED, "Too many searches. Try again in a minute.");
     }
   }
