@@ -1,0 +1,1200 @@
+{
+ "artist tracks": {
+  "body": {
+   "items": [
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [
+      {
+       "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+       "displayName": "string",
+       "userId": "int"
+      }
+     ],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Baseline {run}",
+     "trackId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "artists": {
+  "body": {
+   "items": [
+    {
+     "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+     "displayName": "string",
+     "userId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "artwork": {
+  "body": "not-json",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "max-age=60, public",
+   "content-type": "image/png",
+   "etag": "present"
+  },
+  "status": 200
+ },
+ "artwork upload": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 204
+ },
+ "artwork: not modified": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "max-age=60, public",
+   "etag": "present"
+  },
+  "status": 304
+ },
+ "avatar upload": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 204
+ },
+ "cors preflight": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 200
+ },
+ "internal: no token": {
+  "body": {
+   "code": "UNAUTHENTICATED",
+   "detail": "Authentication is required.",
+   "instance": "path:/api/v{n}/internal/users",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "login": {
+  "body": {
+   "accessToken": {
+    "jwt-alg": "RS256",
+    "jwt-claims": [
+     "exp",
+     "iat",
+     "id",
+     "iss",
+     "sub"
+    ]
+   },
+   "expiresAt": "timestamp(Z)"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json",
+   "set-cookie": [
+    [
+     "jwtRT",
+     "set",
+     "HttpOnly",
+     "Max-Age=2591999",
+     "Path=/api/v1/auth",
+     "SameSite=Lax"
+    ]
+   ]
+  },
+  "status": 200
+ },
+ "login: nothing given": {
+  "body": {
+   "code": "VALIDATION_FAILED",
+   "detail": "The request is not valid.",
+   "errors": [
+    {
+     "field": "password",
+     "message": "is required"
+    },
+    {
+     "field": "username",
+     "message": "is required"
+    }
+   ],
+   "instance": "path:/api/v{n}/auth/login",
+   "status": 422,
+   "title": "Unprocessable Entity",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 422
+ },
+ "login: wrong password": {
+  "body": {
+   "code": "INVALID_CREDENTIALS",
+   "detail": "The username or password is wrong.",
+   "instance": "path:/api/v{n}/auth/login",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "logout": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "set-cookie": [
+    [
+     "jwtRT",
+     "cleared",
+     "HttpOnly",
+     "Max-Age=0",
+     "Path=/api/v1/auth",
+     "SameSite=Lax"
+    ]
+   ]
+  },
+  "status": 204
+ },
+ "me": {
+  "body": {
+   "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+   "description": "null",
+   "displayName": "string",
+   "email": "string",
+   "userId": "int",
+   "username": "string"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "me: bad token": {
+  "body": {
+   "code": "TOKEN_INVALID",
+   "detail": "The access token is not valid.",
+   "instance": "path:/api/v{n}/users/me",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "me: no token": {
+  "body": {
+   "code": "UNAUTHENTICATED",
+   "detail": "Authentication is required.",
+   "instance": "path:/api/v{n}/users/me",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "my tracks": {
+  "body": {
+   "items": [
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [
+      {
+       "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+       "displayName": "string",
+       "userId": "int"
+      }
+     ],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Baseline {run}",
+     "trackId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "my tracks: no token": {
+  "body": {
+   "code": "UNAUTHENTICATED",
+   "detail": "Authentication is required.",
+   "instance": "path:/api/v{n}/me/tracks",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "page size too large": {
+  "body": {
+   "items": [
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Attention",
+     "trackId": "int"
+    },
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Shape of You",
+     "trackId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "patch me": {
+  "body": {
+   "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+   "description": "string",
+   "displayName": "string",
+   "email": "string",
+   "userId": "int",
+   "username": "string"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "patch me: clear": {
+  "body": {
+   "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+   "description": "null",
+   "displayName": "string",
+   "email": "string",
+   "userId": "int",
+   "username": "string"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "patch me: nothing": {
+  "body": {
+   "code": "VALIDATION_FAILED",
+   "detail": "The request is not valid.",
+   "errors": [
+    {
+     "field": "body",
+     "message": "at least one of description is required"
+    }
+   ],
+   "instance": "path:/api/v{n}/users/me",
+   "status": 422,
+   "title": "Unprocessable Entity",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 422
+ },
+ "patch track": {
+  "body": {
+   "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+   "createdAt": "timestamp(Z)",
+   "failureReason": "null",
+   "featuredArtists": [
+    {
+     "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+     "displayName": "string",
+     "userId": "int"
+    }
+   ],
+   "owner": {
+    "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+    "displayName": "string",
+    "userId": "int"
+   },
+   "status": "READY",
+   "title": "Baseline {run}",
+   "trackId": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "patch track: not owner": {
+  "body": {
+   "code": "FORBIDDEN",
+   "detail": "You do not own this track",
+   "instance": "path:/api/v{n}/tracks/{n}",
+   "status": 403,
+   "title": "Forbidden",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 403
+ },
+ "patch track: null title": {
+  "body": {
+   "code": "VALIDATION_FAILED",
+   "detail": "The request is not valid.",
+   "errors": [
+    {
+     "field": "title",
+     "message": "must not be null"
+    }
+   ],
+   "instance": "path:/api/v{n}/tracks/{n}",
+   "status": 422,
+   "title": "Unprocessable Entity",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 422
+ },
+ "playlist": {
+  "body": {
+   "artworkUrl": "path:/api/v{n}/playlists/{n}/artwork",
+   "createdAt": "timestamp(Z)",
+   "description": "null",
+   "owner": {
+    "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+    "displayName": "string",
+    "userId": "int"
+   },
+   "playlistId": "int",
+   "title": "Baseline {run}"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "playlist: add track": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 204
+ },
+ "playlist: create": {
+  "body": {
+   "artworkUrl": "path:/api/v{n}/playlists/{n}/artwork",
+   "createdAt": "timestamp(Z)",
+   "description": "null",
+   "owner": {
+    "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+    "displayName": "string",
+    "userId": "int"
+   },
+   "playlistId": "int",
+   "title": "Baseline {run}"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json",
+   "location": "path:/api/v{n}/playlists/{n}"
+  },
+  "status": 201
+ },
+ "playlist: delete": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 204
+ },
+ "playlist: not owner": {
+  "body": {
+   "code": "FORBIDDEN",
+   "detail": "You do not own this playlist",
+   "instance": "path:/api/v{n}/playlists/{n}",
+   "status": 403,
+   "title": "Forbidden",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 403
+ },
+ "playlist: patch": {
+  "body": {
+   "artworkUrl": "path:/api/v{n}/playlists/{n}/artwork",
+   "createdAt": "timestamp(Z)",
+   "description": "string",
+   "owner": {
+    "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+    "displayName": "string",
+    "userId": "int"
+   },
+   "playlistId": "int",
+   "title": "Baseline {run}"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "playlist: remove track": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 204
+ },
+ "playlist: tracks": {
+  "body": {
+   "items": [
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [
+      {
+       "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+       "displayName": "string",
+       "userId": "int"
+      }
+     ],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Baseline {run}",
+     "trackId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "playlists of user": {
+  "body": {
+   "items": [
+    {
+     "artworkUrl": "path:/api/v{n}/playlists/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "description": "null",
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "playlistId": "int",
+     "title": "Baseline {run}"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "public user": {
+  "body": {
+   "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+   "description": "null",
+   "displayName": "string",
+   "userId": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "public user: unknown": {
+  "body": {
+   "code": "USER_NOT_FOUND",
+   "detail": "The user was not found.",
+   "instance": "path:/api/v{n}/users/{n}",
+   "status": 404,
+   "title": "Not Found",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 404
+ },
+ "refresh": {
+  "body": {
+   "accessToken": {
+    "jwt-alg": "RS256",
+    "jwt-claims": [
+     "exp",
+     "iat",
+     "id",
+     "iss",
+     "sub"
+    ]
+   },
+   "expiresAt": "timestamp(Z)"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json",
+   "set-cookie": [
+    [
+     "jwtRT",
+     "set",
+     "HttpOnly",
+     "Max-Age=2591999",
+     "Path=/api/v1/auth",
+     "SameSite=Lax"
+    ]
+   ]
+  },
+  "status": 200
+ },
+ "refresh: after logout": {
+  "body": {
+   "code": "REFRESH_TOKEN_INVALID",
+   "detail": "The refresh token cannot be used. Log in again.",
+   "instance": "path:/api/v{n}/auth/refresh",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json",
+   "set-cookie": [
+    [
+     "jwtRT",
+     "cleared",
+     "HttpOnly",
+     "Max-Age=0",
+     "Path=/api/v1/auth",
+     "SameSite=Lax"
+    ]
+   ]
+  },
+  "status": 401
+ },
+ "refresh: no cookie": {
+  "body": {
+   "code": "REFRESH_TOKEN_INVALID",
+   "detail": "The refresh token cannot be used. Log in again.",
+   "instance": "path:/api/v{n}/auth/refresh",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json",
+   "set-cookie": [
+    [
+     "jwtRT",
+     "cleared",
+     "HttpOnly",
+     "Max-Age=0",
+     "Path=/api/v1/auth",
+     "SameSite=Lax"
+    ]
+   ]
+  },
+  "status": 401
+ },
+ "register": {
+  "body": {
+   "createdAt": "timestamp(Z)",
+   "displayName": "string",
+   "userId": "int",
+   "username": "string"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json",
+   "location": "path:/api/v{n}/users/{n}"
+  },
+  "status": 201
+ },
+ "register: broken json": {
+  "body": {
+   "code": "MALFORMED_REQUEST",
+   "detail": "Failed to read request",
+   "instance": "path:/api/v{n}/auth/register",
+   "status": 400,
+   "title": "Bad Request",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 400
+ },
+ "register: invalid": {
+  "body": {
+   "code": "VALIDATION_FAILED",
+   "detail": "The request is not valid.",
+   "errors": [
+    {
+     "field": "displayName",
+     "message": "must be {n} to {n} characters"
+    },
+    {
+     "field": "email",
+     "message": "must be a valid address of at most {n} characters"
+    },
+    {
+     "field": "password",
+     "message": "must be {n} to {n} characters"
+    },
+    {
+     "field": "username",
+     "message": "must be {n} to {n} characters: letters, digits, '_', '.' or '-'"
+    }
+   ],
+   "instance": "path:/api/v{n}/auth/register",
+   "status": 422,
+   "title": "Unprocessable Entity",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 422
+ },
+ "register: name taken": {
+  "body": {
+   "code": "USERNAME_TAKEN",
+   "detail": "That username is already taken.",
+   "instance": "path:/api/v{n}/auth/register",
+   "status": 409,
+   "title": "Conflict",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 409
+ },
+ "search artists": {
+  "body": {
+   "items": [
+    {
+     "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+     "displayName": "string",
+     "userId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "search suggest": {
+  "body": {
+   "artists": [
+    {
+     "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+     "displayName": "string",
+     "userId": "int"
+    }
+   ],
+   "tracks": [
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [
+      {
+       "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+       "displayName": "string",
+       "userId": "int"
+      }
+     ],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Baseline {run}",
+     "trackId": "int"
+    }
+   ]
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "search tracks": {
+  "body": {
+   "items": [
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [
+      {
+       "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+       "displayName": "string",
+       "userId": "int"
+      }
+     ],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Baseline {run}",
+     "trackId": "int"
+    }
+   ],
+   "page": "int",
+   "size": "int",
+   "totalItems": "int",
+   "totalPages": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "search users": {
+  "body": [
+   {
+    "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+    "displayName": "string",
+    "userId": "int",
+    "username": "string"
+   }
+  ],
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "search users: no token": {
+  "body": {
+   "code": "UNAUTHENTICATED",
+   "detail": "Authentication is required.",
+   "instance": "path:/api/v{n}/search/users",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "search: too short": {
+  "body": {
+   "code": "MALFORMED_REQUEST",
+   "detail": "'q' must be {n} to {n} characters.",
+   "instance": "path:/api/v{n}/search/tracks",
+   "status": 400,
+   "title": "Bad Request",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 400
+ },
+ "stream file": {
+  "status": 206
+ },
+ "stream url": {
+  "body": {
+   "expiresAt": "timestamp(Z)",
+   "url": "url:/music-store/tracks/{n}/audio.ogg?X-Amz-Algorithm&X-Amz-Credential&X-Amz-Date&X-Amz-Expires&X-Amz-Signature&X-Amz-SignedHeaders"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "track": {
+  "body": {
+   "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+   "createdAt": "timestamp(Z)",
+   "failureReason": "null",
+   "featuredArtists": [],
+   "owner": {
+    "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+    "displayName": "string",
+    "userId": "int"
+   },
+   "status": "READY",
+   "title": "Baseline {run}",
+   "trackId": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ },
+ "track: after delete": {
+  "body": {
+   "code": "TRACK_NOT_FOUND",
+   "detail": "The track was not found.",
+   "instance": "path:/api/v{n}/tracks/{n}",
+   "status": 404,
+   "title": "Not Found",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 404
+ },
+ "track: delete": {
+  "body": "empty",
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate"
+  },
+  "status": 204
+ },
+ "track: unknown": {
+  "body": {
+   "code": "TRACK_NOT_FOUND",
+   "detail": "The track was not found.",
+   "instance": "path:/api/v{n}/tracks/{n}",
+   "status": 404,
+   "title": "Not Found",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 404
+ },
+ "upload: complete": {
+  "body": {
+   "status": "ENCODING",
+   "trackId": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 202
+ },
+ "upload: create": {
+  "body": {
+   "expiresAt": "timestamp(Z)",
+   "headers": {
+    "Content-Type": "string"
+   },
+   "method": "PUT",
+   "trackId": "int",
+   "uploadId": "int",
+   "uploadUrl": "url:/music-store/uploads/{n}/source?X-Amz-Algorithm&X-Amz-Credential&X-Amz-Date&X-Amz-Expires&X-Amz-Signature&X-Amz-SignedHeaders"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json",
+   "location": "path:/api/v{n}/uploads/{n}"
+  },
+  "status": 201
+ },
+ "upload: invalid": {
+  "body": {
+   "code": "VALIDATION_FAILED",
+   "detail": "The request is not valid.",
+   "errors": [
+    {
+     "field": "sizeBytes",
+     "message": "must be greater than {n}"
+    },
+    {
+     "field": "title",
+     "message": "must not be blank"
+    }
+   ],
+   "instance": "path:/api/v{n}/uploads",
+   "status": 422,
+   "title": "Unprocessable Entity",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 422
+ },
+ "upload: no token": {
+  "body": {
+   "code": "UNAUTHENTICATED",
+   "detail": "Authentication is required.",
+   "instance": "path:/api/v{n}/uploads",
+   "status": 401,
+   "title": "Unauthorized",
+   "type": "about:blank"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/problem+json"
+  },
+  "status": 401
+ },
+ "upload: status": {
+  "body": {
+   "expiresAt": "timestamp(Z)",
+   "status": "COMPLETED",
+   "trackId": "int",
+   "trackStatus": "READY",
+   "uploadId": "int"
+  },
+  "headers": {
+   "access-control-allow-credentials": "true",
+   "access-control-allow-origin": "http://localhost:5173",
+   "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+   "content-type": "application/json"
+  },
+  "status": 200
+ }
+}
