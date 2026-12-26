@@ -50,7 +50,7 @@ class TokenContractTest {
 
   @Test
   void each_golden_token_is_accepted_only_for_the_subject_it_carries_and_only_when_it_is_good() {
-    Iterator<Map.Entry<String, JsonNode>> tokens = golden.get("tokens").fields();
+    Iterator<Map.Entry<String, JsonNode>> tokens = golden.get("tokens").properties().iterator();
     while (tokens.hasNext()) {
       Map.Entry<String, JsonNode> entry = tokens.next();
       JsonNode token = entry.getValue();

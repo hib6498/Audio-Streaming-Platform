@@ -47,7 +47,7 @@ class TokenContractTest {
   @Test
   void every_other_token_in_the_contract_is_refused() {
     int refused = 0;
-    Iterator<Map.Entry<String, JsonNode>> tokens = golden.get("tokens").fields();
+    Iterator<Map.Entry<String, JsonNode>> tokens = golden.get("tokens").properties().iterator();
     while (tokens.hasNext()) {
       Map.Entry<String, JsonNode> entry = tokens.next();
       JsonNode token = entry.getValue();
