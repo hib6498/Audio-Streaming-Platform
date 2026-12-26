@@ -50,7 +50,7 @@ class CopyGuardTest {
     {"configs/CorrelationIdFilter.java", "config/CorrelationIdFilter.java"},
     {"configs/JacksonConfig.java", "config/JacksonConfig.java"},
     {"configs/CorsConfig.java", "security/CorsConfig.java"},
-    {"store/s3/S3ChecksumCompatibility.java", "store/s3/S3ChecksumCompatibility.java"}
+    {"store/s3/S3ClientConfig.java", "store/s3/S3ClientConfig.java"}
   };
 
   /** The same, under src/test/java/{package}. */

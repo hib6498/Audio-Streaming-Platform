@@ -21,6 +21,7 @@ dependencyManagement {
     imports {
         // the line that matches Spring Boot 3.5; the 2.x line is for Boot 4
         mavenBom 'org.springframework.modulith:spring-modulith-bom:1.4.3'
+        mavenBom 'software.amazon.awssdk:bom:2.31.78'
     }
 }
 
@@ -34,7 +35,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'io.micrometer:micrometer-registry-prometheus'
-    implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3:3.4.2'
+    implementation 'software.amazon.awssdk:s3'
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-database-postgresql'   // Flyway 10+ needs this separate module
 
