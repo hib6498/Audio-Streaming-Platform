@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.5.0'
+    id 'org.springframework.boot' version '3.5.16'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -56,6 +56,11 @@ dependencies {
     testImplementation 'org.springframework.modulith:spring-modulith-api'
     testImplementation 'org.testcontainers:rabbitmq'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // names each deprecated call, not just the fact that there are some
+    options.deprecation = true
 }
 
 tasks.named('test') {
