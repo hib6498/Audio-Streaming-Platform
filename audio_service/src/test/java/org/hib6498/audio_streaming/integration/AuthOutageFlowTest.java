@@ -2,12 +2,12 @@ package org.hib6498.audio_streaming.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /**
  * What auth_service being down, slow or forgetful means for audio_service (Phase 8). The point:
@@ -38,7 +38,10 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
     Reply stream = api.get("/tracks/" + trackId + "/stream-url", owner);
     assertThat(stream.status()).as(stream.text()).isEqualTo(200);
     assertThat(
-            api.get("/artists?size=100", null).json().get("items").findValuesAsText("displayName"))
+            api.get("/artists?size=100", null)
+                .json()
+                .get("items")
+                .findValuesAsString("displayName"))
         .contains("Owner Out");
     assertThat(api.get("/users/" + OWNER + "/tracks", null).status()).isEqualTo(200);
     assertThat(api.get("/users/" + OWNER + "/playlists", null).status()).isEqualTo(200);
@@ -62,7 +65,7 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
 
     Reply upload = startUpload(newcomer, "Cannot start", 100);
     assertProblem(upload, 503, "AUTH_UNAVAILABLE");
-    assertThat(upload.json().get("detail").asText()).doesNotContain("localhost");
+    assertThat(upload.json().get("detail").asString()).doesNotContain("localhost");
 
     Reply playlist = api.postJson("/playlists", newcomer, Map.of("title", "Cannot create"));
     assertProblem(playlist, 503, "AUTH_UNAVAILABLE");
@@ -107,7 +110,7 @@ class AuthOutageFlowTest extends AbstractIntegrationTest {
     assertThat(up.status()).as(up.text()).isEqualTo(200);
     JsonNode featured = up.json().get("featuredArtists");
     assertThat(featured).hasSize(1);
-    assertThat(featured.get(0).get("displayName").asText()).isEqualTo("Dee Featured");
+    assertThat(featured.get(0).get("displayName").asString()).isEqualTo("Dee Featured");
   }
 
   @Test

@@ -3,9 +3,9 @@ package org.hib6498.audio_streaming.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /** The user replica: events from auth_service on the user queue become rows and show in the API. */
 class UserReplicaFlowTest extends AbstractIntegrationTest {
@@ -37,6 +37,6 @@ class UserReplicaFlowTest extends AbstractIntegrationTest {
 
   private java.util.List<String> artistNames() {
     JsonNode artists = api.get("/artists?size=100", null).json();
-    return artists.get("items").findValuesAsText("displayName");
+    return artists.get("items").findValuesAsString("displayName");
   }
 }

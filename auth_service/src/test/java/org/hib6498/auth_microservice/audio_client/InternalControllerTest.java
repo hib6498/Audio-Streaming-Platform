@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -28,11 +27,11 @@ import org.hib6498.auth_microservice.utils.JWTUtils.AccessToken;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The service-to-service endpoints. That they need a service token is SecurityRulesTest. */
 class InternalControllerTest {
@@ -44,13 +43,12 @@ class InternalControllerTest {
 
   @BeforeEach
   void setUp() {
-    Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
+    JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
     new JacksonConfig().apiJsonCustomizer().customize(builder);
-    ObjectMapper mapper = builder.build();
     mvc =
         MockMvcBuilders.standaloneSetup(new InternalController(serviceAuthService, userService))
             .setControllerAdvice(new ApiExceptionHandler())
-            .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
+            .setMessageConverters(new JacksonJsonHttpMessageConverter(builder))
             .build();
   }
 
@@ -131,7 +129,7 @@ class InternalControllerTest {
         List.of("{}", "{\"ids\":[]}", "{\"ids\":[1,null]}", "{\"ids\":[" + tooMany + "]}")) {
       mvc.perform(
               post("/internal/users/lookup").contentType(MediaType.APPLICATION_JSON).content(body))
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.errors[0].field").value("ids"));
     }
     verifyNoInteractions(userService);
@@ -168,11 +166,11 @@ class InternalControllerTest {
   @Test
   void a_user_list_with_a_negative_start_or_a_bad_limit_is_422() throws Exception {
     mvc.perform(get("/internal/users").param("afterId", "-1"))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.errors[0].field").value("afterId"));
     for (String limit : List.of("0", "-5", "101")) {
       mvc.perform(get("/internal/users").param("limit", limit))
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.errors[0].field").value("limit"));
     }
     verifyNoInteractions(userService);

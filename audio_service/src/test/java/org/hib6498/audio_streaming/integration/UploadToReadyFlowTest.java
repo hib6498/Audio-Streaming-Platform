@@ -2,13 +2,14 @@ package org.hib6498.audio_streaming.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
 import org.hib6498.audio_streaming.upload.events.TrackProcessingCompleteEvent;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 /** Upload -> complete -> transcode -> READY or FAILED, as seen through the public API. */
 class UploadToReadyFlowTest extends AbstractIntegrationTest {
@@ -34,18 +35,18 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     long uploadId = upload.get("uploadId").asLong();
     long trackId = upload.get("trackId").asLong();
     assertThat(created.headers().getLocation().getPath()).isEqualTo("/api/v1/uploads/" + uploadId);
-    assertThat(upload.get("method").asText()).isEqualTo("PUT");
-    assertThat(upload.get("headers").get("Content-Type").asText()).isEqualTo("audio/mpeg");
+    assertThat(upload.get("method").asString()).isEqualTo("PUT");
+    assertThat(upload.get("headers").get("Content-Type").asString()).isEqualTo("audio/mpeg");
 
     Reply status = api.get("/uploads/" + uploadId, ada);
     assertThat(status.status()).isEqualTo(200);
-    assertThat(status.json().get("status").asText()).isEqualTo("PENDING");
-    assertThat(status.json().get("trackStatus").asText()).isEqualTo("DRAFT");
+    assertThat(status.json().get("status").asString()).isEqualTo("PENDING");
+    assertThat(status.json().get("trackStatus").asString()).isEqualTo("DRAFT");
 
     // 2. a draft is the owner's secret
     Reply ownerView = api.get("/tracks/" + trackId, ada);
     assertThat(ownerView.status()).isEqualTo(200);
-    assertThat(ownerView.json().get("status").asText()).isEqualTo("DRAFT");
+    assertThat(ownerView.json().get("status").asString()).isEqualTo("DRAFT");
     assertProblem(api.get("/tracks/" + trackId, null), 404, "TRACK_NOT_FOUND");
 
     // 3. the browser sends the file straight to storage
@@ -55,21 +56,21 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     Reply first = api.postEmpty("/uploads/" + uploadId + "/complete", ada);
     assertThat(first.status()).isEqualTo(202);
     assertThat(first.json().get("trackId").asLong()).isEqualTo(trackId);
-    assertThat(first.json().get("status").asText()).isEqualTo("ENCODING");
+    assertThat(first.json().get("status").asString()).isEqualTo("ENCODING");
     Reply second = api.postEmpty("/uploads/" + uploadId + "/complete", ada);
     assertThat(second.status()).isEqualTo(202);
-    assertThat(second.json().get("status").asText()).isEqualTo("ENCODING");
+    assertThat(second.json().get("status").asString()).isEqualTo("ENCODING");
 
     List<TrackProcessEvent> jobs = jobsFor(trackId);
     assertThat(jobs).as("completing twice must queue exactly one transcode job").hasSize(1);
     assertThat(jobs.get(0).s3Key()).isEqualTo("uploads/" + trackId + "/source");
     assertThat(jobs.get(0).outputKey()).isEqualTo("tracks/" + trackId + "/audio.ogg");
 
-    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asText())
+    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asString())
         .isEqualTo("COMPLETED");
 
     // 5. while encoding: visible to the owner only
-    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText())
+    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asString())
         .isEqualTo("ENCODING");
     assertProblem(api.get("/tracks/" + trackId, null), 404, "TRACK_NOT_FOUND");
     assertProblem(api.get("/tracks/" + trackId + "/stream-url", ada), 409, "TRACK_NOT_READY");
@@ -81,16 +82,16 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     // 7. now everybody can see and play it
     Reply published = api.get("/tracks/" + trackId, null);
     assertThat(published.status()).isEqualTo(200);
-    assertThat(published.json().get("status").asText()).isEqualTo("READY");
+    assertThat(published.json().get("status").asString()).isEqualTo("READY");
     assertThat(published.json().get("failureReason").isNull()).isTrue();
     assertThat(published.json().get("owner").get("userId").asLong()).isEqualTo(ADA);
 
     JsonNode listed = api.get("/tracks?size=100", null).json();
-    assertThat(listed.get("items").findValuesAsText("trackId")).contains(String.valueOf(trackId));
+    assertThat(listed.get("items").findValuesAsString("trackId")).contains(String.valueOf(trackId));
 
     Reply stream = api.get("/tracks/" + trackId + "/stream-url", null);
     assertThat(stream.status()).isEqualTo(200);
-    assertThat(download(stream.json().get("url").asText())).isEqualTo(transcoded);
+    assertThat(download(stream.json().get("url").asString())).isEqualTo(transcoded);
   }
 
   @Test
@@ -103,9 +104,10 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     // the client says it is done, but nothing was uploaded
     assertProblem(
         api.postEmpty("/uploads/" + uploadId + "/complete", ada), 409, "UPLOAD_OBJECT_MISSING");
-    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asText())
+    assertThat(api.get("/uploads/" + uploadId, ada).json().get("status").asString())
         .isEqualTo("PENDING");
-    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText()).isEqualTo("DRAFT");
+    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asString())
+        .isEqualTo("DRAFT");
 
     // it finishes the upload and tries again
     assertThat(sendToStorage(upload, original)).isEqualTo(200);
@@ -128,14 +130,14 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     awaitTrackStatus(ada, trackId, "FAILED");
 
     Reply ownerView = api.get("/tracks/" + trackId, ada);
-    assertThat(ownerView.json().get("failureReason").asText())
+    assertThat(ownerView.json().get("failureReason").asString())
         .isEqualTo("ffmpeg exited with code 1");
     assertProblem(api.get("/tracks/" + trackId, null), 404, "TRACK_NOT_FOUND");
     assertProblem(api.get("/tracks/" + trackId + "/stream-url", ada), 409, "TRACK_NOT_READY");
 
     Reply mine = api.get("/me/tracks?status=FAILED&size=100", ada);
     assertThat(mine.status()).isEqualTo(200);
-    assertThat(mine.json().get("items").findValuesAsText("trackId"))
+    assertThat(mine.json().get("items").findValuesAsString("trackId"))
         .contains(String.valueOf(trackId));
   }
 
@@ -148,7 +150,7 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
 
     Reply track = api.get("/tracks/" + trackId, null);
     assertThat(track.status()).isEqualTo(200);
-    assertThat(track.json().get("status").asText()).isEqualTo("READY");
+    assertThat(track.json().get("status").asString()).isEqualTo("READY");
     assertThat(track.json().get("failureReason").isNull()).isTrue();
   }
 
@@ -192,8 +194,8 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
   private static boolean bodyMentionsTrack(Message message, long trackId) {
     try {
       return JSON.readTree(message.getBody()).path("trackId").asLong() == trackId;
-    } catch (java.io.IOException e) {
-      throw new java.io.UncheckedIOException(e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -234,7 +236,7 @@ class UploadToReadyFlowTest extends AbstractIntegrationTest {
     assertThat(dead)
         .as("the poison message should be dead-lettered, not retried forever")
         .isNotNull();
-    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText())
+    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asString())
         .isEqualTo("ENCODING");
   }
 

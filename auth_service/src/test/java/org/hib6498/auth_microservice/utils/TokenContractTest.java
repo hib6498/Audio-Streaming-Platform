@@ -7,8 +7,6 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import com.auth0.jwt.interfaces.DecodedJWT;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;
@@ -25,6 +23,8 @@ import java.util.Iterator;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The tokens auth_service issues and checks, against the golden file in contracts/tokens. The
@@ -40,9 +40,9 @@ class TokenContractTest {
   @BeforeAll
   static void load() throws Exception {
     assertThat(GOLDEN).as("run the tests from auth_service/").exists();
-    golden = new ObjectMapper().readTree(Files.readString(GOLDEN));
+    golden = JsonMapper.builder().build().readTree(Files.readString(GOLDEN));
     // Only the public half: these tokens were signed elsewhere, and are only checked here.
-    RSAPublicKey publicKey = publicKey(golden.get("publicKeyPem").asText());
+    RSAPublicKey publicKey = publicKey(golden.get("publicKeyPem").asString());
     verifier =
         new JWTUtils(
             new AuthRSAKeyPairs(null, publicKey), Clock.fixed(Instant.now(), ZoneOffset.UTC), 15);
@@ -54,16 +54,16 @@ class TokenContractTest {
     while (tokens.hasNext()) {
       Map.Entry<String, JsonNode> entry = tokens.next();
       JsonNode token = entry.getValue();
-      String value = token.get("token").asText();
-      String acceptedAs = token.get("acceptedAs").asText(null);
+      String value = token.get("token").asString();
+      String acceptedAs = token.get("acceptedAs").asString(null);
 
       for (String subject : new String[] {JWTUtils.USER_SUBJECT, JWTUtils.SERVICE_SUBJECT}) {
         String label = entry.getKey() + " as " + subject;
         if (subject.equals(acceptedAs)) {
           assertThat(verifier.validateTokenAndRetrieveId(value, subject))
               .as(label)
-              .isEqualTo(token.get("id").asText());
-        } else if ("expired".equals(token.get("rejection").asText(null))
+              .isEqualTo(token.get("id").asString());
+        } else if ("expired".equals(token.get("rejection").asString(null))
             && JWTUtils.USER_SUBJECT.equals(subject)) {
           assertThatThrownBy(() -> verifier.validateTokenAndRetrieveId(value, subject))
               .as(label)
@@ -79,10 +79,10 @@ class TokenContractTest {
 
   @Test
   void the_contract_says_what_this_service_uses() {
-    assertThat(golden.get("algorithm").asText()).isEqualTo("RS256");
-    assertThat(golden.get("userSubject").asText()).isEqualTo(JWTUtils.USER_SUBJECT);
-    assertThat(golden.get("serviceSubject").asText()).isEqualTo(JWTUtils.SERVICE_SUBJECT);
-    assertThat(golden.get("idClaim").asText()).isEqualTo("id");
+    assertThat(golden.get("algorithm").asString()).isEqualTo("RS256");
+    assertThat(golden.get("userSubject").asString()).isEqualTo(JWTUtils.USER_SUBJECT);
+    assertThat(golden.get("serviceSubject").asString()).isEqualTo(JWTUtils.SERVICE_SUBJECT);
+    assertThat(golden.get("idClaim").asString()).isEqualTo("id");
   }
 
   @Test
@@ -100,15 +100,15 @@ class TokenContractTest {
     DecodedJWT service = JWT.decode(issuer.generateServiceToken("audio-service").token());
 
     for (DecodedJWT jwt : new DecodedJWT[] {user, service}) {
-      assertThat(jwt.getAlgorithm()).isEqualTo(golden.get("algorithm").asText());
-      assertThat(jwt.getIssuer()).isEqualTo(golden.get("issuer").asText());
+      assertThat(jwt.getAlgorithm()).isEqualTo(golden.get("algorithm").asString());
+      assertThat(jwt.getIssuer()).isEqualTo(golden.get("issuer").asString());
       assertThat(jwt.getIssuedAt()).isNotNull();
       assertThat(jwt.getExpiresAt()).isNotNull();
-      assertThat(jwt.getClaim(golden.get("idClaim").asText()).isMissing()).isFalse();
+      assertThat(jwt.getClaim(golden.get("idClaim").asString()).isMissing()).isFalse();
     }
-    assertThat(user.getSubject()).isEqualTo(golden.get("userSubject").asText());
+    assertThat(user.getSubject()).isEqualTo(golden.get("userSubject").asString());
     assertThat(user.getClaim("id").asString()).isEqualTo("7");
-    assertThat(service.getSubject()).isEqualTo(golden.get("serviceSubject").asText());
+    assertThat(service.getSubject()).isEqualTo(golden.get("serviceSubject").asString());
     assertThat(service.getClaim("id").asString()).isEqualTo("audio-service");
   }
 

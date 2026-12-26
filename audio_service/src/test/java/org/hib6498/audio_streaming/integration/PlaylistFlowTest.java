@@ -2,11 +2,11 @@ package org.hib6498.audio_streaming.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /** Playlists: create, fill, edit, empty, delete, and who may do what. */
 class PlaylistFlowTest extends AbstractIntegrationTest {
@@ -51,7 +51,7 @@ class PlaylistFlowTest extends AbstractIntegrationTest {
             api.get("/users/" + ADA + "/playlists?size=100", null)
                 .json()
                 .get("items")
-                .findValuesAsText("playlistId"))
+                .findValuesAsString("playlistId"))
         .contains(String.valueOf(playlistId));
     assertThat(api.get("/playlists/" + playlistId + "/artwork", null).contentType())
         .startsWith("image/");
@@ -59,8 +59,8 @@ class PlaylistFlowTest extends AbstractIntegrationTest {
     // edit
     Reply edited = api.patchJson("/playlists/" + playlistId, ada, Map.of("title", "Road trip 2"));
     assertThat(edited.status()).isEqualTo(200);
-    assertThat(edited.json().get("title").asText()).isEqualTo("Road trip 2");
-    assertThat(edited.json().get("description").asText()).isEqualTo("Long drives");
+    assertThat(edited.json().get("title").asString()).isEqualTo("Road trip 2");
+    assertThat(edited.json().get("description").asString()).isEqualTo("Long drives");
     Reply cleared = api.patchJson("/playlists/" + playlistId, ada, "{ \"description\": null }");
     assertThat(cleared.json().get("description").isNull()).isTrue();
     assertProblem(

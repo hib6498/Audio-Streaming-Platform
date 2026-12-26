@@ -1,9 +1,5 @@
 package org.hib6498.audio_streaming.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -22,6 +18,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * auth_service's internal endpoints as a tiny HTTP server, so the real client code runs over real
@@ -36,7 +36,7 @@ public final class FakeAuthService {
   public static final String CLIENT_ID = "audio-service";
   public static final String SECRET = "integration-test-secret";
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String PREFIX = "/api/v1/internal";
 
   private final int port;
@@ -172,7 +172,8 @@ public final class FakeAuthService {
   private void login(HttpExchange exchange) throws IOException {
     JsonNode body = JSON.readTree(read(exchange));
     boolean ok =
-        CLIENT_ID.equals(body.path("id").asText()) && SECRET.equals(body.path("secret").asText());
+        CLIENT_ID.equals(body.path("id").asString())
+            && SECRET.equals(body.path("secret").asString());
     if (!ok) {
       problem(exchange, 401, "INVALID_CREDENTIALS");
       return;

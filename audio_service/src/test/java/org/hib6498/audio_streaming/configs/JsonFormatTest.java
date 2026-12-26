@@ -2,13 +2,12 @@ package org.hib6498.audio_streaming.configs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Date;
 import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * times are ISO-8601 strings in UTC (trailing Z), never numbers, whatever the server's time zone.
@@ -18,10 +17,10 @@ class JsonFormatTest {
 
   public record Sample(String name, Instant at) {}
 
-  private final ObjectMapper mapper = buildMapper();
+  private final JsonMapper mapper = buildMapper();
 
-  private static ObjectMapper buildMapper() {
-    Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
+  private static JsonMapper buildMapper() {
+    JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
     new JacksonConfig().apiJsonCustomizer().customize(builder);
     return builder.build();
   }

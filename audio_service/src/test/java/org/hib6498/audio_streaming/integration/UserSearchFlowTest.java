@@ -2,11 +2,11 @@ package org.hib6498.audio_streaming.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 class UserSearchFlowTest extends AbstractIntegrationTest {
   @BeforeEach
@@ -40,7 +40,7 @@ class UserSearchFlowTest extends AbstractIntegrationTest {
   @Test
   void the_result_carries_the_username() {
     JsonNode first = api.get("/search/users?q=quentin", token(8101)).json().get(0);
-    assertThat(first.get("username").asText()).isEqualTo("qz_marlow");
+    assertThat(first.get("username").asString()).isEqualTo("qz_marlow");
   }
 
   @Test

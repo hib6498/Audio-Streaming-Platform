@@ -3,7 +3,6 @@ package org.hib6498.audio_streaming.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
@@ -16,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Nothing may stay half-way. Each test starts a real upload, breaks it the way a crash or a lost
@@ -96,7 +96,7 @@ class UploadReconciliationIntegrationTest extends AbstractIntegrationTest {
                 Integer.class,
                 trackId))
         .isEqualTo(1);
-    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText())
+    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asString())
         .isEqualTo("ENCODING");
 
     workerSucceeds(again.get(0), randomBytes(1000));
@@ -117,7 +117,7 @@ class UploadReconciliationIntegrationTest extends AbstractIntegrationTest {
                 Integer.class,
                 trackId))
         .isZero();
-    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asText())
+    assertThat(api.get("/tracks/" + trackId, ada).json().get("status").asString())
         .isEqualTo("ENCODING");
   }
 
@@ -135,7 +135,7 @@ class UploadReconciliationIntegrationTest extends AbstractIntegrationTest {
 
     awaitTrackStatus(ada, trackId, "FAILED");
     Reply owner = api.get("/tracks/" + trackId, ada);
-    assertThat(owner.json().get("failureReason").asText()).contains("lost");
+    assertThat(owner.json().get("failureReason").asString()).contains("lost");
     await().atMost(Duration.ofSeconds(10)).until(() -> settled(trackId));
   }
 

@@ -2,8 +2,8 @@ package org.hib6498.audio_streaming.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 class PublicSearchFlowTest extends AbstractIntegrationTest {
   @Test

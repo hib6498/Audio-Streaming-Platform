@@ -11,7 +11,7 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory.ConfirmType;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.amqp.RabbitProperties;
+import org.springframework.boot.rabbitmq.autoconfigure.RabbitProperties;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -63,7 +63,8 @@ public class OutboxRelay {
   void requireBrokerConfirms() {
     if (rabbitProperties.getPublisherConfirmType() != ConfirmType.SIMPLE) {
       throw new IllegalStateException(
-          "The outbox relay needs publisher confirms: set spring.rabbitmq.publisher-confirm-type=simple");
+          "The outbox relay needs publisher confirms: set"
+              + " spring.rabbitmq.publisher-confirm-type=simple");
     }
   }
 

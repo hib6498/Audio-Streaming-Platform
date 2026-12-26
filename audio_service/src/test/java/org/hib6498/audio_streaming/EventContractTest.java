@@ -2,8 +2,6 @@ package org.hib6498.audio_streaming;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.support.converter.MessageConverter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The messages that cross a service boundary, checked against the golden examples in
@@ -24,7 +24,7 @@ import org.springframework.amqp.support.converter.MessageConverter;
  */
 class EventContractTest {
   private static final Path CONTRACTS = Path.of("../contracts/events");
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final MessageConverter converter = new RabbitMQConfig().converter();
 

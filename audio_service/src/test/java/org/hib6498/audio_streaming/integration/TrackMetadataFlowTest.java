@@ -2,12 +2,12 @@ package org.hib6498.audio_streaming.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /** Editing a track: who may, what changes, and the artwork. */
 class TrackMetadataFlowTest extends AbstractIntegrationTest {
@@ -37,7 +37,7 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
 
     assertThat(patched.status()).as(patched.text()).isEqualTo(200);
     JsonNode track = patched.json();
-    assertThat(track.get("title").asText()).isEqualTo("Final title");
+    assertThat(track.get("title").asString()).isEqualTo("Final title");
     assertThat(track.get("owner").get("userId").asLong()).isEqualTo(ADA);
     assertThat(track.get("featuredArtists")).hasSize(1);
     assertThat(track.get("featuredArtists").get(0).get("userId").asLong()).isEqualTo(BO);
@@ -53,7 +53,7 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
     assertThat(cleared.json().get("featuredArtists")).isEmpty();
 
     // the public sees the result
-    assertThat(api.get("/tracks/" + trackId, null).json().get("title").asText())
+    assertThat(api.get("/tracks/" + trackId, null).json().get("title").asString())
         .isEqualTo("Renamed");
   }
 
@@ -86,7 +86,7 @@ class TrackMetadataFlowTest extends AbstractIntegrationTest {
     assertProblem(
         api.patchJson("/tracks/" + published, null, Map.of("title", "x")), 401, "UNAUTHENTICATED");
 
-    assertThat(api.get("/tracks/" + published, null).json().get("title").asText())
+    assertThat(api.get("/tracks/" + published, null).json().get("title").asString())
         .isEqualTo("Published");
   }
 

@@ -2,13 +2,13 @@ package org.hib6498.audio_streaming.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import tools.jackson.databind.json.JsonMapper;
 
 /** the page envelope is {items, page, size, totalItems, totalPages}. */
 class PageResponseTest {
@@ -51,8 +51,11 @@ class PageResponseTest {
     Page<String> page = new PageImpl<>(List.of("a"), PageRequest.of(0, 20), 1);
 
     Map<String, Object> json =
-        new ObjectMapper()
-            .readValue(new ObjectMapper().writeValueAsString(PageResponse.from(page)), Map.class);
+        JsonMapper.builder()
+            .build()
+            .readValue(
+                JsonMapper.builder().build().writeValueAsString(PageResponse.from(page)),
+                Map.class);
 
     assertThat(json.keySet())
         .containsExactlyInAnyOrder("items", "page", "size", "totalItems", "totalPages");

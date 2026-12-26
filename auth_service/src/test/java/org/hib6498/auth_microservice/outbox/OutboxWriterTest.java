@@ -7,6 +7,7 @@ import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import org.hib6498.auth_microservice.rabbitmq.RabbitMQConfig;
 import org.hib6498.auth_microservice.user.UserProfileChanged;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,7 +15,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.MDC;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +26,7 @@ class OutboxWriterTest {
 
   private OutboxWriter writer() {
     return new OutboxWriter(
-        repository, new Jackson2JsonMessageConverter(), Clock.fixed(NOW, ZoneOffset.UTC));
+        repository, new RabbitMQConfig().converter(), Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Test

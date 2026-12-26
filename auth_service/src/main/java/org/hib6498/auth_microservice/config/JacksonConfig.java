@@ -1,31 +1,30 @@
 package org.hib6498.auth_microservice.config;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
-import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 /** times are ISO-8601 in UTC, never numbers; unknown request fields are ignored. */
 @Configuration
 public class JacksonConfig {
 
   @Bean
-  public Jackson2ObjectMapperBuilderCustomizer apiJsonCustomizer() {
+  public JsonMapperBuilderCustomizer apiJsonCustomizer() {
     return builder ->
         builder
-            .featuresToDisable(
-                SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
-                DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .serializerByType(Date.class, new IsoUtcDateSerializer());
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .addModule(new SimpleModule().addSerializer(Date.class, new IsoUtcDateSerializer()));
   }
 
   /** java.util.Date and java.sql.Timestamp (the entities still use Timestamp) as ISO UTC. */
@@ -35,8 +34,7 @@ public class JacksonConfig {
     }
 
     @Override
-    public void serialize(Date value, JsonGenerator gen, SerializerProvider provider)
-        throws IOException {
+    public void serialize(Date value, JsonGenerator gen, SerializationContext context) {
       Instant instant =
           value instanceof Timestamp timestamp
               ? timestamp.toInstant()

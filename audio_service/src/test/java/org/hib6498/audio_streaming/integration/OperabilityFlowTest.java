@@ -17,7 +17,7 @@ class OperabilityFlowTest extends AbstractIntegrationTest {
     Reply reply = api.get("/actuator/health", null);
 
     assertThat(reply.status()).isEqualTo(200);
-    assertThat(reply.json().get("status").asText()).isEqualTo("UP");
+    assertThat(reply.json().get("status").asString()).isEqualTo("UP");
     assertThat(reply.json().has("components")).as("no details for strangers").isFalse();
   }
 
@@ -26,7 +26,7 @@ class OperabilityFlowTest extends AbstractIntegrationTest {
     assertThat(api.get("/actuator/health/liveness", null).status()).isEqualTo(200);
     Reply readiness = api.get("/actuator/health/readiness", null);
     assertThat(readiness.status()).isEqualTo(200);
-    assertThat(readiness.json().get("status").asText()).isEqualTo("UP");
+    assertThat(readiness.json().get("status").asString()).isEqualTo("UP");
   }
 
   @Test
@@ -34,7 +34,7 @@ class OperabilityFlowTest extends AbstractIntegrationTest {
     Reply reply = api.get("/actuator/health/dependencies", null);
 
     assertThat(reply.status()).as(reply.text()).isEqualTo(200);
-    assertThat(reply.json().get("status").asText()).isEqualTo("UP");
+    assertThat(reply.json().get("status").asString()).isEqualTo("UP");
   }
 
   @Test

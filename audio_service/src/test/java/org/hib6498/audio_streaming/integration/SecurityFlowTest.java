@@ -93,7 +93,7 @@ class SecurityFlowTest extends AbstractIntegrationTest {
         api.postJson(
             "/uploads", ada, Map.of("title", "  ", "contentType", "audio/mpeg", "sizeBytes", 0));
     assertProblem(invalid, 422, "VALIDATION_FAILED");
-    assertThat(invalid.json().get("errors").findValuesAsText("field"))
+    assertThat(invalid.json().get("errors").findValuesAsString("field"))
         .contains("title", "sizeBytes");
 
     // Stage 2: the body is well formed, but the service refuses the content type.
@@ -101,7 +101,7 @@ class SecurityFlowTest extends AbstractIntegrationTest {
         api.postJson(
             "/uploads", ada, Map.of("title", "Clip", "contentType", "video/mp4", "sizeBytes", 10));
     assertProblem(wrongType, 422, "VALIDATION_FAILED");
-    assertThat(wrongType.json().get("errors").findValuesAsText("field")).contains("contentType");
+    assertThat(wrongType.json().get("errors").findValuesAsString("field")).contains("contentType");
 
     assertProblem(api.postJson("/uploads", ada, "{ \"title\": "), 400, "MALFORMED_REQUEST");
     assertProblem(api.get("/tracks?page=-1", null), 400, "MALFORMED_REQUEST");

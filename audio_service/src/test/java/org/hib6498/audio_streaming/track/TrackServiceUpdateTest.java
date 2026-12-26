@@ -7,7 +7,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The rules of PATCH /tracks/{id} for its owner. The patches are built from JSON, as the controller
@@ -38,7 +38,7 @@ class TrackServiceUpdateTest {
   private static final long TRACK_ID = 10L;
   private static final long OWNER_ID = 1L;
 
-  private final ObjectMapper json = new ObjectMapper();
+  private final JsonMapper json = JsonMapper.builder().build();
 
   @Mock TrackRepository trackRepository;
   @Mock ObjectStorage objectStorage;

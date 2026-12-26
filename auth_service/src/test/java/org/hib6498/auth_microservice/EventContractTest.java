@@ -2,8 +2,6 @@ package org.hib6498.auth_microservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.support.converter.MessageConverter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The message auth_service sends, checked against the golden example in contracts/events. The
@@ -21,7 +21,7 @@ import org.springframework.amqp.support.converter.MessageConverter;
  */
 class EventContractTest {
   private static final Path GOLDEN = Path.of("../contracts/events/user-profile-changed.v1.json");
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final MessageConverter converter = new RabbitMQConfig().converter();
 

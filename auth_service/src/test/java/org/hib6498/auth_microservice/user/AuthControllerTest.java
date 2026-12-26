@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,11 +28,11 @@ import org.hib6498.auth_microservice.user.AuthService.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The HTTP side of register, login, refresh and logout. The service is mocked. */
 class AuthControllerTest {
@@ -45,13 +44,12 @@ class AuthControllerTest {
   private final AuthService authService = mock(AuthService.class);
 
   private MockMvc mvcWith(boolean secureCookie) {
-    Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
+    JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
     new JacksonConfig().apiJsonCustomizer().customize(builder);
-    ObjectMapper mapper = builder.build();
     RefreshCookies cookies = new RefreshCookies(secureCookie, Clock.fixed(NOW, ZoneOffset.UTC));
     return MockMvcBuilders.standaloneSetup(new AuthController(authService, cookies))
         .setControllerAdvice(new ApiExceptionHandler())
-        .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
+        .setMessageConverters(new JacksonJsonHttpMessageConverter(builder))
         .build();
   }
 
@@ -100,7 +98,7 @@ class AuthControllerTest {
                     new FieldIssue("email", "is required"))));
 
     mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("{}"))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.errors[0].field").value("username"))

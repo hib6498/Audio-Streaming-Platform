@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import org.hib6498.audio_streaming.api.PageParams;
@@ -24,10 +23,10 @@ import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The HTTP side of the public artist, user and playlist-track pages. The service is mocked. */
 class BrowseControllerTest {
@@ -41,14 +40,13 @@ class BrowseControllerTest {
 
   @BeforeEach
   void setUp() {
-    Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
+    JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
     new JacksonConfig().apiJsonCustomizer().customize(builder);
-    ObjectMapper mapper = builder.build();
 
     mvc =
         MockMvcBuilders.standaloneSetup(new BrowseController(service))
             .setControllerAdvice(new ApiExceptionHandler())
-            .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
+            .setMessageConverters(new JacksonJsonHttpMessageConverter(builder))
             .build();
   }
 

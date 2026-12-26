@@ -21,8 +21,8 @@ public enum ErrorCode {
   UPLOAD_EXPIRED(HttpStatus.CONFLICT, "The upload has expired. Start a new upload."),
   UPLOAD_OBJECT_MISSING(HttpStatus.CONFLICT, "The uploaded file was not found in storage."),
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request could not be understood."),
-  VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "The request is not valid."),
-  PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "The uploaded file is too large."),
+  VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "The request is not valid."),
+  PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "The uploaded file is too large."),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This content type is not supported."),
   RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Try again shortly."),
   STORAGE_UNAVAILABLE(

@@ -7,7 +7,7 @@ import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import org.hib6498.audio_streaming.integration.ApiClient.Reply;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -16,7 +16,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * and do not exist on the application's port. Runs in a context of its own (one more start-up),
  * because the management port is a start-up property.
  */
-@AutoConfigureObservability
+@AutoConfigureMetrics
 class ManagementPortFlowTest extends AbstractIntegrationTest {
   private static final int MANAGEMENT_PORT = freePort();
 

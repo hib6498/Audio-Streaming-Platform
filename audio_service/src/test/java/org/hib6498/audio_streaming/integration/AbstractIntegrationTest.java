@@ -3,8 +3,6 @@ package org.hib6498.audio_streaming.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -32,13 +30,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.RabbitMQContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The whole audio service, started for real against PostgreSQL, RabbitMQ and an S3-compatible store
@@ -54,10 +55,9 @@ public abstract class AbstractIntegrationTest {
   protected static final String ASSET_BUCKET = "music-store-assets";
   protected static final String JOBS_QUEUE = "track.transcode";
   protected static final String RESULTS_QUEUE = "track.transcode.complete";
-  protected static final ObjectMapper JSON = new ObjectMapper();
+  protected static final JsonMapper JSON = JsonMapper.builder().build();
 
-  static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>("postgres:18.4-bookworm");
+  static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.1-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static final TestKeys KEYS = TestKeys.generate();
@@ -166,8 +166,8 @@ public abstract class AbstractIntegrationTest {
     try {
       rabbit.send(
           "user.exchange", "user.info", new Message(JSON.writeValueAsBytes(event), properties));
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -186,7 +186,7 @@ public abstract class AbstractIntegrationTest {
     assertThat(reply.contentType()).contains("application/problem+json");
     JsonNode body = reply.json();
     assertThat(body.get("status").asInt()).isEqualTo(status);
-    assertThat(body.get("code").asText()).isEqualTo(code);
+    assertThat(body.get("code").asString()).isEqualTo(code);
   }
 
   protected static byte[] randomBytes(int size) {
@@ -232,8 +232,8 @@ public abstract class AbstractIntegrationTest {
   /** Sends the file to storage with the upload URL, like the browser does. Returns the status. */
   protected int sendToStorage(JsonNode upload, byte[] bytes) {
     HttpRequest request =
-        HttpRequest.newBuilder(URI.create(upload.get("uploadUrl").asText()))
-            .header("Content-Type", upload.get("headers").get("Content-Type").asText())
+        HttpRequest.newBuilder(URI.create(upload.get("uploadUrl").asString()))
+            .header("Content-Type", upload.get("headers").get("Content-Type").asString())
             .PUT(HttpRequest.BodyPublishers.ofByteArray(bytes))
             .build();
     try {
@@ -282,8 +282,8 @@ public abstract class AbstractIntegrationTest {
       try {
         TrackProcessEvent job = JSON.readValue(message.getBody(), TrackProcessEvent.class);
         if (job.trackId() != null && job.trackId() == trackId) into.add(job);
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
+      } catch (JacksonException e) {
+        throw new IllegalStateException(e);
       }
     }
   }
@@ -314,7 +314,7 @@ public abstract class AbstractIntegrationTest {
         .pollInterval(Duration.ofMillis(250))
         .until(() -> {
           Reply reply = api.get("/tracks/" + trackId, token);
-          return reply.status() == 200 && status.equals(reply.json().get("status").asText());
+          return reply.status() == 200 && status.equals(reply.json().get("status").asString());
         });
   }
 
@@ -360,8 +360,8 @@ public abstract class AbstractIntegrationTest {
   protected static String bodyOf(Object value) {
     try {
       return JSON.writeValueAsString(value);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(e);
     }
   }
 

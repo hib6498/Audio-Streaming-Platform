@@ -1,5 +1,8 @@
 # src/test/resources/application.yaml
 spring:
+  jackson:
+    # responses keep the format clients already know
+    use-jackson2-defaults: true
   cloud:
     config:
       enabled: false

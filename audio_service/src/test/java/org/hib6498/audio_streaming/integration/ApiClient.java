@@ -1,38 +1,31 @@
 package org.hib6498.audio_streaming.integration;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.function.Supplier;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A small HTTP client for the API under test. Never throws on 4xx/5xx: the tests assert on them.
  */
 public final class ApiClient {
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   /** One HTTP answer. */
   public record Reply(int status, HttpHeaders headers, byte[] body) {
     public JsonNode json() {
       try {
         return JSON.readTree(body);
-      } catch (IOException e) {
-        throw new UncheckedIOException("Body is not JSON: " + text(), e);
+      } catch (JacksonException e) {
+        throw new IllegalStateException("Body is not JSON: " + text(), e);
       }
     }
 
@@ -45,11 +38,7 @@ public final class ApiClient {
     }
   }
 
-  private final TestRestTemplate rest =
-      new TestRestTemplate(
-          new RestTemplateBuilder()
-              .requestFactory(
-                  (Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
+  private final LenientRest rest = new LenientRest();
   private final String base;
 
   public ApiClient(String base) {
@@ -121,7 +110,7 @@ public final class ApiClient {
     if (body instanceof String s) return s;
     try {
       return JSON.writeValueAsString(body);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalArgumentException(e);
     }
   }

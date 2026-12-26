@@ -7,14 +7,14 @@ import java.time.Instant;
 import org.hib6498.auth_microservice.user.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.TestPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Runs the refresh-token statements against a real PostgreSQL. Needs Docker. */
 @DataJpaTest
@@ -24,7 +24,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class RefreshTokenQueriesTest {
 
   @Container @ServiceConnection
-  static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18.4-bookworm");
+  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.4-bookworm");
 
   private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
 

@@ -14,7 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.hib6498.auth_microservice.config.JacksonConfig;
 import org.hib6498.auth_microservice.exceptions.ApiException;
@@ -31,14 +30,14 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.ResourceHttpMessageConverter;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The HTTP side of /users. The services are mocked; who may call what is SecurityRulesTest. */
 class UserControllerTest {
@@ -51,16 +50,15 @@ class UserControllerTest {
 
   @BeforeEach
   void setUp() {
-    Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
+    JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
     new JacksonConfig().apiJsonCustomizer().customize(builder);
-    ObjectMapper mapper = builder.build();
     mvc =
         MockMvcBuilders.standaloneSetup(
                 new UserController(userService, profileService, new UserPaths("/api/v1")))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(
-                new ResourceHttpMessageConverter(), new MappingJackson2HttpMessageConverter(mapper))
+                new ResourceHttpMessageConverter(), new JacksonJsonHttpMessageConverter(builder))
             .build();
     when(userService.loadUserById(7L))
         .thenReturn(new UserAccount(7L, "ada77", "ada@example.com", "Ada"));
@@ -124,7 +122,7 @@ class UserControllerTest {
   @Test
   void an_empty_patch_is_422_on_the_field_body_and_changes_nothing() throws Exception {
     mvc.perform(patch("/users/me").contentType(MediaType.APPLICATION_JSON).content("{}"))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.errors[0].field").value("body"));
 
@@ -141,7 +139,7 @@ class UserControllerTest {
             patch("/users/me")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"description\":\"x\"}"))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.errors[0].field").value("description"));
   }
 
@@ -178,7 +176,7 @@ class UserControllerTest {
         .replaceAvatar(any(), any());
 
     mvc.perform(multipart(HttpMethod.PUT, "/users/me/avatar").file(image()))
-        .andExpect(status().isPayloadTooLarge())
+        .andExpect(status().isContentTooLarge())
         .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
     mvc.perform(multipart(HttpMethod.PUT, "/users/me/avatar").file(image()))
         .andExpect(status().isUnsupportedMediaType())
@@ -195,7 +193,7 @@ class UserControllerTest {
     mvc.perform(
             multipart(HttpMethod.PUT, "/users/me/avatar")
                 .file(new MockMultipartFile("other", new byte[] {1})))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.errors[0].field").value("file"));
   }
 

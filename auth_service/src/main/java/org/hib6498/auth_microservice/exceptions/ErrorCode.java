@@ -18,8 +18,8 @@ public enum ErrorCode {
   USERNAME_TAKEN(HttpStatus.CONFLICT, "That username is already taken."),
   EMAIL_TAKEN(HttpStatus.CONFLICT, "That email address is already registered."),
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request could not be understood."),
-  VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "The request is not valid."),
-  PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "The uploaded file is too large."),
+  VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "The request is not valid."),
+  PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "The uploaded file is too large."),
   TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again later."),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This content type is not supported."),
   STORAGE_UNAVAILABLE(

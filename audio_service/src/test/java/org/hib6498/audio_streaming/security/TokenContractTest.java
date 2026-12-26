@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;
@@ -17,6 +15,8 @@ import java.util.Iterator;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The tokens this service accepts, checked against the golden file in contracts/tokens. The
@@ -32,16 +32,16 @@ class TokenContractTest {
   @BeforeAll
   static void load() throws Exception {
     assertThat(GOLDEN).as("run the tests from audio_service/").exists();
-    golden = new ObjectMapper().readTree(Files.readString(GOLDEN));
-    utils = new JWTUtils(new AuthRSAPublicKey(publicKey(golden.get("publicKeyPem").asText())));
+    golden = JsonMapper.builder().build().readTree(Files.readString(GOLDEN));
+    utils = new JWTUtils(new AuthRSAPublicKey(publicKey(golden.get("publicKeyPem").asString())));
   }
 
   @Test
   void a_user_token_is_accepted_and_names_the_user() {
-    String token = golden.at("/tokens/validUser/token").asText();
+    String token = golden.at("/tokens/validUser/token").asString();
 
     assertThat(utils.validateTokenAndRetrieveUser(token).userId())
-        .isEqualTo(Long.parseLong(golden.at("/tokens/validUser/id").asText()));
+        .isEqualTo(Long.parseLong(golden.at("/tokens/validUser/id").asString()));
   }
 
   @Test
@@ -51,10 +51,10 @@ class TokenContractTest {
     while (tokens.hasNext()) {
       Map.Entry<String, JsonNode> entry = tokens.next();
       JsonNode token = entry.getValue();
-      if ("User".equals(token.get("acceptedAs").asText(null))) continue;
+      if ("User".equals(token.get("acceptedAs").asString(null))) continue;
 
-      String value = token.get("token").asText();
-      if ("expired".equals(token.get("rejection").asText(null))) {
+      String value = token.get("token").asString();
+      if ("expired".equals(token.get("rejection").asString(null))) {
         assertThatThrownBy(() -> utils.validateTokenAndRetrieveUser(value))
             .as(entry.getKey())
             .isInstanceOf(TokenExpiredException.class);
@@ -70,7 +70,7 @@ class TokenContractTest {
 
   @Test
   void a_service_token_does_not_open_a_user_endpoint() {
-    String token = golden.at("/tokens/validService/token").asText();
+    String token = golden.at("/tokens/validService/token").asString();
 
     assertThatThrownBy(() -> utils.validateTokenAndRetrieveUser(token))
         .isInstanceOf(JWTVerificationException.class);
@@ -78,10 +78,10 @@ class TokenContractTest {
 
   @Test
   void the_contract_says_what_this_service_assumes() {
-    assertThat(golden.get("algorithm").asText()).isEqualTo("RS256");
-    assertThat(golden.get("issuer").asText()).isEqualTo("a-ms");
-    assertThat(golden.get("userSubject").asText()).isEqualTo("User");
-    assertThat(golden.get("idClaim").asText()).isEqualTo("id");
+    assertThat(golden.get("algorithm").asString()).isEqualTo("RS256");
+    assertThat(golden.get("issuer").asString()).isEqualTo("a-ms");
+    assertThat(golden.get("userSubject").asString()).isEqualTo("User");
+    assertThat(golden.get("idClaim").asString()).isEqualTo("id");
   }
 
   private static RSAPublicKey publicKey(String pem) throws Exception {

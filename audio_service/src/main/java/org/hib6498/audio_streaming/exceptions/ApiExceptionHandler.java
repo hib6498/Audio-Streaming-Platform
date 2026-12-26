@@ -133,10 +133,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             .toList();
     ProblemDetail problem =
         ProblemDetail.forStatusAndDetail(
-            HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.VALIDATION_FAILED.defaultDetail());
+            HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.VALIDATION_FAILED.defaultDetail());
     problem.setProperty("code", ErrorCode.VALIDATION_FAILED.name());
     problem.setProperty("errors", issues);
-    return handleExceptionInternal(ex, problem, headers, HttpStatus.UNPROCESSABLE_ENTITY, request);
+    return handleExceptionInternal(ex, problem, headers, HttpStatus.UNPROCESSABLE_CONTENT, request);
   }
 
   @Override
@@ -180,6 +180,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         // an odd path: leave "instance" out rather than fail the error response
       }
     }
+
+    // Spring 7 leaves "type" unset, which would drop the field from the response.
+    if (problem.getType() == null) problem.setType(URI.create("about:blank"));
+
+    // Clients have been sent these titles so far; Spring 7 would derive newer wording.
+    if (statusCode.value() == 422) problem.setTitle("Unprocessable Entity");
+    if (statusCode.value() == 413) problem.setTitle("Payload Too Large");
 
     HttpHeaders responseHeaders = new HttpHeaders();
     if (headers != null) {

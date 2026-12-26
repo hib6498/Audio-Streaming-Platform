@@ -3,11 +3,13 @@ package org.hib6498.audio_streaming.configs;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.amqp.core.*;
-import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.DefaultJacksonJavaTypeMapper;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class RabbitMQConfig {
@@ -66,8 +68,8 @@ public class RabbitMQConfig {
   // both use json messages
   @Bean
   public MessageConverter converter() {
-    Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter();
-    DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
+    JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter(messageJsonMapper());
+    DefaultJacksonJavaTypeMapper typeMapper = new DefaultJacksonJavaTypeMapper();
     // The type of an incoming message is the type its listener asks for (the default), never the
     // class name in the __TypeId__ header: other services (and the worker) do not know our classes.
     typeMapper.setTrustedPackages(
@@ -106,5 +108,16 @@ public class RabbitMQConfig {
               .with(deadLetterQueueName(queue)));
     }
     return new Declarables(declarables);
+  }
+
+  /*
+   * Jackson 2 behaviour is kept on purpose: the worker and messages already queued expect it, for
+   * dates as much as for anything else.
+   */
+  private static JsonMapper messageJsonMapper() {
+    return JsonMapper.builder()
+        .configureForJackson2()
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .build();
   }
 }

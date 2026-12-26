@@ -205,7 +205,7 @@ class ApiExceptionHandlerTest {
   @Test
   void invalid_input_found_by_a_rule_is_422_with_every_problem() throws Exception {
     mvc.perform(get("/test/rule-invalid"))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("title", "sizeBytes")))
         .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
@@ -228,7 +228,7 @@ class ApiExceptionHandlerTest {
             post("/test/validate")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"   \",\"note\":\"far too long\"}"))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("title", "note")))

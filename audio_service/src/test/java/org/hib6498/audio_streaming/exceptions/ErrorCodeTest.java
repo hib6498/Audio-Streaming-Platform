@@ -23,8 +23,8 @@ class ErrorCodeTest {
     assertThat(ErrorCode.UPLOAD_EXPIRED.status()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(ErrorCode.UPLOAD_OBJECT_MISSING.status()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(ErrorCode.MALFORMED_REQUEST.status()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(ErrorCode.VALIDATION_FAILED.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    assertThat(ErrorCode.PAYLOAD_TOO_LARGE.status()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+    assertThat(ErrorCode.VALIDATION_FAILED.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+    assertThat(ErrorCode.PAYLOAD_TOO_LARGE.status()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
     assertThat(ErrorCode.UNSUPPORTED_MEDIA_TYPE.status())
         .isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     assertThat(ErrorCode.STORAGE_UNAVAILABLE.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
@@ -46,11 +46,11 @@ class ErrorCodeTest {
     assertThat(ErrorCode.forStatus(HttpStatus.METHOD_NOT_ALLOWED))
         .isEqualTo(ErrorCode.METHOD_NOT_ALLOWED);
     assertThat(ErrorCode.forStatus(HttpStatus.NOT_ACCEPTABLE)).isEqualTo(ErrorCode.NOT_ACCEPTABLE);
-    assertThat(ErrorCode.forStatus(HttpStatus.PAYLOAD_TOO_LARGE))
+    assertThat(ErrorCode.forStatus(HttpStatus.CONTENT_TOO_LARGE))
         .isEqualTo(ErrorCode.PAYLOAD_TOO_LARGE);
     assertThat(ErrorCode.forStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE))
         .isEqualTo(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
-    assertThat(ErrorCode.forStatus(HttpStatus.UNPROCESSABLE_ENTITY))
+    assertThat(ErrorCode.forStatus(HttpStatus.UNPROCESSABLE_CONTENT))
         .isEqualTo(ErrorCode.VALIDATION_FAILED);
     assertThat(ErrorCode.forStatus(HttpStatus.BAD_GATEWAY)).isEqualTo(ErrorCode.INTERNAL_ERROR);
   }

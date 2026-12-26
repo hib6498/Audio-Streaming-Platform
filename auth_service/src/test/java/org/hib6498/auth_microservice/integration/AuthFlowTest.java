@@ -2,8 +2,6 @@ package org.hib6498.auth_microservice.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +11,6 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -24,26 +21,25 @@ import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.RabbitMQContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The whole auth service, started for real against PostgreSQL, RabbitMQ and an S3-compatible store
@@ -52,13 +48,12 @@ import software.amazon.awssdk.services.s3.model.S3Object;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthFlowTest {
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String EVENTS_QUEUE = "it-user-events";
   private static final String SERVICE_SECRET = "integration-test-secret-0123456789abcdef";
   private static final String ASSETS_BUCKET = "music-store-assets";
 
-  static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>("postgres:18.4-bookworm");
+  static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
   static final GarageContainer GARAGE = new GarageContainer();
   static Path keysDir;
@@ -122,11 +117,7 @@ class AuthFlowTest {
   @Autowired S3Client s3;
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-  private final TestRestTemplate rest =
-      new TestRestTemplate(
-          new RestTemplateBuilder()
-              .requestFactory(
-                  (Supplier<ClientHttpRequestFactory>) JdkClientHttpRequestFactory::new));
+  private final LenientRest rest = new LenientRest();
   private String base;
 
   @BeforeEach
@@ -246,8 +237,8 @@ class AuthFlowTest {
     assertThat(event).as("a user event must be published after registering").isNotNull();
     JsonNode payload = JSON.readTree(event.getBody());
     assertThat(payload.get("userId").asLong()).isEqualTo(userId);
-    assertThat(payload.get("username").asText()).isEqualTo(username);
-    assertThat(payload.get("displayName").asText()).isEqualTo("Ada");
+    assertThat(payload.get("username").asString()).isEqualTo(username);
+    assertThat(payload.get("displayName").asString()).isEqualTo("Ada");
 
     // --- duplicates and bad input
     assertProblem(
@@ -295,8 +286,8 @@ class AuthFlowTest {
         "INVALID_CREDENTIALS");
     Reply login = post("/auth/login", null, Map.of("username", email, "password", "correct horse"));
     assertThat(login.status()).as(login.text()).isEqualTo(200);
-    String accessToken = login.json().get("accessToken").asText();
-    assertThat(login.json().get("expiresAt").asText()).endsWith("Z");
+    String accessToken = login.json().get("accessToken").asString();
+    assertThat(login.json().get("expiresAt").asString()).endsWith("Z");
     String setCookie = refreshCookieHeader(login);
     assertThat(setCookie)
         .contains("HttpOnly")
@@ -307,14 +298,14 @@ class AuthFlowTest {
     // --- the private profile
     Reply me = get("/users/me", accessToken);
     assertThat(me.status()).isEqualTo(200);
-    assertThat(me.json().get("email").asText()).isEqualTo(email);
+    assertThat(me.json().get("email").asString()).isEqualTo(email);
     assertProblem(get("/users/me", null), 401, "UNAUTHENTICATED");
     assertProblem(get("/users/me", "not.a.jwt"), 401, "TOKEN_INVALID");
 
     Reply patched =
         send(HttpMethod.PATCH, "/users/me", accessToken, "{ \"description\": \"Hello\" }", null);
     assertThat(patched.status()).isEqualTo(200);
-    assertThat(patched.json().get("description").asText()).isEqualTo("Hello");
+    assertThat(patched.json().get("description").asString()).isEqualTo("Hello");
 
     // --- the public profile has no username and no email
     Reply publicProfile = get("/users/" + userId, null);
@@ -408,7 +399,7 @@ class AuthFlowTest {
             null,
             Map.of("id", "audio-service", "secret", SERVICE_SECRET));
     assertThat(login.status()).as(login.text()).isEqualTo(200);
-    String serviceToken = login.json().get("accessToken").asText();
+    String serviceToken = login.json().get("accessToken").asString();
 
     assertProblem(get("/internal/users", null), 401, "UNAUTHENTICATED");
 
@@ -424,7 +415,7 @@ class AuthFlowTest {
         seen.add(user.get("userId").asLong());
         assertThat(user.has("email")).isFalse();
         assertThat(user.has("password")).isFalse();
-        assertThat(user.get("username").asText()).isNotBlank();
+        assertThat(user.get("username").asString()).isNotBlank();
       }
       var next = page.json().get("nextAfterId");
       if (next == null || next.isNull()) break;
@@ -448,7 +439,7 @@ class AuthFlowTest {
                 Map.of("id", "audio-service", "secret", SERVICE_SECRET))
             .json()
             .get("accessToken")
-            .asText();
+            .asString();
 
     assertProblem(get("/internal/users?limit=0", serviceToken), 422, "VALIDATION_FAILED");
     assertProblem(get("/internal/users?limit=101", serviceToken), 422, "VALIDATION_FAILED");
@@ -497,7 +488,7 @@ class AuthFlowTest {
   private String login(String username, String password) {
     Reply login = post("/auth/login", null, Map.of("username", username, "password", password));
     assertThat(login.status()).as(login.text()).isEqualTo(200);
-    return login.json().get("accessToken").asText();
+    return login.json().get("accessToken").asString();
   }
 
   private Reply putAvatar(String token, byte[] bytes, String contentType) {
@@ -550,8 +541,8 @@ class AuthFlowTest {
     JsonNode json() {
       try {
         return JSON.readTree(body);
-      } catch (IOException e) {
-        throw new UncheckedIOException(new String(body, StandardCharsets.UTF_8), e);
+      } catch (JacksonException e) {
+        throw new IllegalStateException(new String(body, StandardCharsets.UTF_8), e);
       }
     }
 
@@ -571,8 +562,8 @@ class AuthFlowTest {
   private Reply post(String path, String token, Object body) {
     try {
       return send(HttpMethod.POST, path, token, JSON.writeValueAsString(body), null);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -605,7 +596,7 @@ class AuthFlowTest {
   private static void assertProblem(Reply reply, int status, String code) {
     assertThat(reply.status()).as(reply.text()).isEqualTo(status);
     assertThat(reply.contentType()).contains("application/problem+json");
-    assertThat(reply.json().get("code").asText()).isEqualTo(code);
+    assertThat(reply.json().get("code").asString()).isEqualTo(code);
   }
 
   private static String pem(String type, byte[] der) {
