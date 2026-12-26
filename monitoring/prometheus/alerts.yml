@@ -1,0 +1,23 @@
+groups:
+  - name: ripple
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        annotations:
+          summary: "{{ $labels.job }} cannot be scraped"
+      - alert: DeadLetteredMessages
+        expr: broker_queue_messages{queue=~".+\\.dlq"} > 0
+        for: 1m
+        annotations:
+          summary: "Messages in {{ $labels.queue }} need a person to look at them"
+      - alert: NoTranscodeWorker
+        expr: broker_queue_consumers{queue="track.transcode"} == 0
+        for: 2m
+        annotations:
+          summary: "No transcoding worker is attached to the queue"
+      - alert: OutboxStuck
+        expr: outbox_oldest_pending_age_seconds > 300
+        for: 2m
+        annotations:
+          summary: "Outbox messages of {{ $labels.job }} are not reaching RabbitMQ"
