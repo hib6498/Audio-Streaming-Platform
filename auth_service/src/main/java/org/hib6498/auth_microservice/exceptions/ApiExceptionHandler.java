@@ -3,6 +3,7 @@ package org.hib6498.auth_microservice.exceptions;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -49,10 +50,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     if (ex instanceof TooManyRequestsException tooMany) {
       HttpHeaders headers = new HttpHeaders();
       headers.putAll(response.getHeaders());
-      headers.set(HttpHeaders.RETRY_AFTER, Long.toString(tooMany.getRetryAfter().toSeconds()));
+      headers.set(HttpHeaders.RETRY_AFTER, Long.toString(wholeSeconds(tooMany.getRetryAfter())));
       return new ResponseEntity<>(response.getBody(), headers, response.getStatusCode());
     }
     return response;
+  }
+
+  // rounded up: a caller told to wait 0 seconds would retry at once and be refused again
+  private static long wholeSeconds(Duration wait) {
+    return wait.plusSeconds(1).minusNanos(1).toSeconds();
   }
 
   @ExceptionHandler(StorageException.class)

@@ -15,7 +15,7 @@ public class CorsConfig {
 
     config.setAllowedOrigins(List.of("http://localhost:5173"));
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-    config.setExposedHeaders(List.of("Location"));
+    config.setExposedHeaders(List.of("Location", "Retry-After"));
     config.setAllowedHeaders(
         List.of("X-Requested-With", "Origin", "Content-Type", "Accept", "Authorization"));
     config.setAllowCredentials(true);

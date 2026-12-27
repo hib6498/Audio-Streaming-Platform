@@ -3,6 +3,8 @@ spring:
   jackson:
     # responses keep the format clients already know
     use-jackson2-defaults: true
+  application:
+    name: auth-microservice
   data:
     redis:
       # generous: a busy CI machine must not fail tests on latency

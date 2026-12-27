@@ -292,7 +292,7 @@ class SecurityRulesTest {
         .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
         .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     mvc.perform(get("/users/9").header("Origin", "http://localhost:5173"))
-        .andExpect(header().string("Access-Control-Expose-Headers", "Location"));
+        .andExpect(header().string("Access-Control-Expose-Headers", "Location, Retry-After"));
   }
 
   // ---------- operational endpoints ----------
