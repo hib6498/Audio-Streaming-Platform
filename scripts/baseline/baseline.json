@@ -354,6 +354,20 @@
      "status": "READY",
      "title": "Shape of You",
      "trackId": "int"
+    },
+    {
+     "artworkUrl": "path:/api/v{n}/tracks/{n}/artwork",
+     "createdAt": "timestamp(Z)",
+     "failureReason": "null",
+     "featuredArtists": [],
+     "owner": {
+      "avatarUrl": "path:/api/v{n}/users/{n}/avatar",
+      "displayName": "string",
+      "userId": "int"
+     },
+     "status": "READY",
+     "title": "Unstoppable",
+     "trackId": "int"
     }
    ],
    "page": "int",
