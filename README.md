@@ -20,7 +20,7 @@ Ripple is an audio streaming platform. Artists sign up, upload tracks, and organ
 | Config server | `config/` | Spring Cloud Config. Serves configuration to both Spring services | 8888 |
 | Frontend | `frontend/` | React + Vite web app | 5173 |
 
-It also needs three pieces of infrastructure, which `docker-compose.yml` provides: **PostgreSQL** (host port 5433), **RabbitMQ** (5672, management UI on 15672) and **Garage**, an S3-compatible object store (3900).
+It also needs four pieces of infrastructure, which `docker-compose.yml` provides: **PostgreSQL** (host port 5433), **RabbitMQ** (5672, management UI on 15672), **Garage**, an S3-compatible object store (3900), and **Redis** (6379).
 
 The API base URLs are `http://localhost:8080/api/v1` (auth) and `http://localhost:8090/api/v1` (audio).
 
@@ -73,6 +73,8 @@ git add . && git commit -m "config"
 ```
 
 The config server only serves **committed** files, so commit after every change.
+
+Redis needs no entry for local development: both services default to `localhost:6379`. Elsewhere, set `spring.data.redis.host` and `spring.data.redis.port`. If you define `management.endpoint.health.group.dependencies.include`, add `redis` to it.
 
 | File | Keys it must contain |
 |---|---|
@@ -136,7 +138,7 @@ The frontend defaults already point at `localhost:8080` and `localhost:8090`.
 ### 5. Start the infrastructure and create the databases and buckets
 
 ```bash
-docker compose up -d postgres rabbit-mq garage config-server
+docker compose up -d postgres rabbit-mq garage redis config-server
 ```
 
 Create the two databases (PostgreSQL only creates a default one):
@@ -221,5 +223,5 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 - **The config server won't start**: `ENCRYPT_KEY` or `CONFIG_REPO_PATH` is missing from the root `.env`, or the config repo has no commit on the `main` branch.
 - **A service can't find its configuration**: you changed a file in the config repo but didn't commit it, or `spring.application.name` doesn't match the file name (`audio-microservice`, `auth-microservice`).
 - **The worker logs "Queue not found"**: the audio service hasn't started yet. The worker keeps retrying and connects once it does.
-- **"Port already in use"**: something else is using 8080, 8090, 5433, 5672 or 3900.
+- **"Port already in use"**: something else is using 8080, 8090, 5433, 5672, 3900 or 6379.
 - **Uploads fail with an S3 error**: check that both buckets exist and that the access key has been allowed on them (step 5).

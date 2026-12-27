@@ -30,6 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -42,8 +43,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The whole audio service, started for real against PostgreSQL, RabbitMQ and an S3-compatible store
- * (all in containers), and driven over HTTP the way a client would. The transcoding worker and the
+ * The whole audio service, started for real against PostgreSQL, RabbitMQ an S3-compatible store and
+ * Redis (all in containers), and driven over HTTP the way a client would. The transcoding worker and the
  * auth service are played by the test. Needs Docker.
  *
  * <p>Containers start once per test run and are shared by every subclass, as is the Spring context.
@@ -60,6 +61,8 @@ public abstract class AbstractIntegrationTest {
   static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.1-management");
   static final GarageContainer GARAGE = new GarageContainer();
+  static final GenericContainer<?> REDIS =
+      new GenericContainer<>("redis:8.2").withExposedPorts(6379);
   static final TestKeys KEYS = TestKeys.generate();
   static final FakeAuthService AUTH = new FakeAuthService();
 
@@ -69,6 +72,7 @@ public abstract class AbstractIntegrationTest {
     POSTGRES.start();
     RABBIT.start();
     GARAGE.start();
+    REDIS.start();
     GARAGE.createBucket(TRACK_BUCKET);
     GARAGE.createBucket(ASSET_BUCKET);
   }
@@ -82,6 +86,9 @@ public abstract class AbstractIntegrationTest {
     // A transaction is the boundary of a use case: nothing may rely on a session staying open
     // after it (Phase 6). A lazy load outside one now fails here instead of working by accident.
     registry.add("spring.jpa.open-in-view", () -> "false");
+
+    registry.add("spring.data.redis.host", REDIS::getHost);
+    registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
 
     registry.add("spring.rabbitmq.host", RABBIT::getHost);
     registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
@@ -116,7 +123,7 @@ public abstract class AbstractIntegrationTest {
     registry.add("management.endpoint.health.probes.enabled", () -> "true");
     registry.add("management.endpoint.health.group.readiness.include", () -> "readinessState,db");
     registry.add(
-        "management.endpoint.health.group.dependencies.include", () -> "db,rabbit,storage");
+        "management.endpoint.health.group.dependencies.include", () -> "db,rabbit,storage,redis");
   }
 
   @LocalServerPort protected int port;

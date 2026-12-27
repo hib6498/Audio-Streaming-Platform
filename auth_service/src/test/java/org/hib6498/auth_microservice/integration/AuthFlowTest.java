@@ -32,6 +32,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -43,7 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The whole auth service, started for real against PostgreSQL, RabbitMQ and an S3-compatible store
- * (Garage) in containers, and driven over HTTP: sign up, sign in, the refresh-token cookie, the
+ * (Garage) and Redis in containers, and driven over HTTP: sign up, sign in, the refresh-token cookie, the
  * user event that audio_service lives on, and avatars in object storage. Needs Docker.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -56,6 +57,8 @@ class AuthFlowTest {
   static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4-management");
   static final GarageContainer GARAGE = new GarageContainer();
+  static final GenericContainer<?> REDIS =
+      new GenericContainer<>("redis:8.2").withExposedPorts(6379);
   static Path keysDir;
 
   static {
@@ -81,6 +84,7 @@ class AuthFlowTest {
     POSTGRES.start();
     RABBIT.start();
     GARAGE.start();
+    REDIS.start();
     GARAGE.createBucket(ASSETS_BUCKET);
   }
 
@@ -90,6 +94,8 @@ class AuthFlowTest {
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
     registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+    registry.add("spring.data.redis.host", REDIS::getHost);
+    registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
     registry.add("spring.rabbitmq.host", RABBIT::getHost);
     registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
     registry.add("spring.rabbitmq.username", () -> "guest");
@@ -115,6 +121,7 @@ class AuthFlowTest {
   @Autowired RabbitTemplate rabbit;
   @Autowired AmqpAdmin amqpAdmin;
   @Autowired S3Client s3;
+  @Autowired org.springframework.data.redis.core.StringRedisTemplate redis;
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   private final LenientRest rest = new LenientRest();
@@ -130,6 +137,13 @@ class AuthFlowTest {
     amqpAdmin.declareQueue(queue);
     amqpAdmin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("user.info"));
     amqpAdmin.purgeQueue(EVENTS_QUEUE);
+  }
+
+  @Test
+  void redis_is_reachable() {
+    redis.opsForValue().set("test:auth", "value", java.time.Duration.ofMinutes(1));
+
+    assertThat(redis.opsForValue().get("test:auth")).isEqualTo("value");
   }
 
   @Test

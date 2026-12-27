@@ -3,6 +3,12 @@ spring:
   jackson:
     # responses keep the format clients already know
     use-jackson2-defaults: true
+  data:
+    redis:
+      # generous: a busy CI machine must not fail tests on latency
+      timeout: 2s
+      repositories:
+        enabled: false
   cloud:
     config:
       enabled: false

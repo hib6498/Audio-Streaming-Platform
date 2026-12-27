@@ -5,6 +5,14 @@ spring:
   application:
     name: audio-microservice
 
+  data:
+    redis:
+      # short, so that an unreachable Redis cannot hold up requests
+      timeout: 200ms
+      connect-timeout: 500ms
+      repositories:
+        enabled: false
+
   config:
     import: "configserver:http://localhost:8888"
 

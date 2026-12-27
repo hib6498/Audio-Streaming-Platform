@@ -47,6 +47,7 @@ class CopyGuardTest {
     {"security/ManagementAccess.java", "security/ManagementAccess.java"},
     {"security/TokenKeys.java", "utils/TokenKeys.java"},
     {"configs/ClockConfig.java", "config/ClockConfig.java"},
+    {"configs/RedisClientConfig.java", "config/RedisClientConfig.java"},
     {"configs/CorrelationIdFilter.java", "config/CorrelationIdFilter.java"},
     {"configs/JacksonConfig.java", "config/JacksonConfig.java"},
     {"configs/CorsConfig.java", "security/CorsConfig.java"},

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts PostgreSQL, RabbitMQ and Garage and creates what the services expect: the two databases
+# Starts PostgreSQL, RabbitMQ, Garage and Redis and creates what the services expect: the two databases
 # and the two buckets. Safe to run again. Replaces the manual "create databases and buckets" steps.
 #
 #   ./scripts/init-infra.sh
@@ -18,8 +18,8 @@ for var in GARAGE_DEFAULT_ACCESS_KEY GARAGE_DEFAULT_SECRET_KEY; do
   [ -n "${!var:-}" ] || { echo "$var is not set in .env" >&2; exit 1; }
 done
 
-echo "Starting PostgreSQL, RabbitMQ and Garage..."
-docker compose up -d --wait postgres rabbit-mq garage
+echo "Starting PostgreSQL, RabbitMQ, Garage and Redis..."
+docker compose up -d --wait postgres rabbit-mq garage redis
 
 user="${POSTGRES_USER:-guest}"
 for db in "${DATABASES[@]}"; do
