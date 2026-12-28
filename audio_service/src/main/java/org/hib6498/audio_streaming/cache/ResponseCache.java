@@ -10,6 +10,12 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -33,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ResponseCache {
   private static final Logger log = LoggerFactory.getLogger(ResponseCache.class);
   private static final int CACHED_PAGES = 5;
+  private static final Duration LONGEST_WAIT = Duration.ofSeconds(5);
   private static final Duration PAUSE_AFTER_FAILURE = Duration.ofSeconds(5);
   // the version changes when a response changes shape, so that old entries are not read back
   private static final String ENTRY_PREFIX = "ripple:cache:v1:";
@@ -44,6 +51,7 @@ public class ResponseCache {
   private final Clock clock;
   private final boolean enabled;
   private final AtomicBoolean failing = new AtomicBoolean();
+  private final ConcurrentMap<String, CompletableFuture<Object>> loading = new ConcurrentHashMap<>();
   private volatile Instant pausedUntil = Instant.MIN;
 
   public ResponseCache(
@@ -99,8 +107,47 @@ public class ResponseCache {
       }
     }
 
-    T value = loader.get();
-    count(name, "miss");
+    return loadOnce(name, entry, ttl, loader);
+  }
+
+  /**
+   * Requests that miss the same entry together share one load, so that an expired or invalidated
+   * entry does not send them all to the database. This holds within one instance only. The entry
+   * carries the generations, so a request made after a write never joins an older load.
+   */
+  @SuppressWarnings("unchecked") // an entry is only ever loaded as one type
+  private <T> T loadOnce(String name, String entry, Duration ttl, Supplier<T> loader) {
+    CompletableFuture<Object> mine = new CompletableFuture<>();
+    CompletableFuture<Object> running = loading.putIfAbsent(entry, mine);
+    if (running != null) {
+      try {
+        T value = (T) running.get(LONGEST_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+        count(name, "shared");
+        return value;
+      } catch (ExecutionException | TimeoutException e) {
+        // that load failed or is stuck: try for ourselves, and report our own outcome
+        count(name, "miss");
+        return loader.get();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("Interrupted while waiting for " + name, e);
+      }
+    }
+    try {
+      count(name, "miss");
+      T value = loader.get();
+      store(name, entry, ttl, value);
+      mine.complete(value);
+      return value;
+    } catch (Throwable e) {
+      mine.completeExceptionally(e);
+      throw e;
+    } finally {
+      loading.remove(entry, mine);
+    }
+  }
+
+  private void store(String name, String entry, Duration ttl, Object value) {
     if (value != null) {
       try {
         redis.opsForValue().set(entry, json.writeValueAsString(value), ttl);
@@ -108,7 +155,6 @@ public class ResponseCache {
         failed(name, e);
       }
     }
-    return value;
   }
 
   /**
