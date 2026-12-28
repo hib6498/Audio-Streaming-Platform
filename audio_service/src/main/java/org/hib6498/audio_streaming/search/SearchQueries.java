@@ -49,11 +49,15 @@ public class SearchQueries {
       LIMIT :limit
       """;
 
-  // Ranking and counting cost grows with the number of matches, so a very common word is cut off
-  // after this many of each kind. It is also the most a paged search can return from one source.
+  // The most a search can return from one source, so every result fits in one query and callers
+  // page through the list themselves.
   private static final int MAX_MATCHES = 200;
   // Fewer for the matches that are only used to reach related results, as each expands to many.
   private static final int MAX_EXPANDED = 50;
+  // Ranking reads every row it is given, so of the titles that merely contain a common word only
+  // the newest are ranked. Exact titles and titles starting with the word are looked up apart, so
+  // that age does not push the best matches out.
+  private static final int RANKED_CANDIDATES = 2000;
 
   // Typo matching is by far the most expensive part, and on a common word it matches thousands of
   // rows that nobody will reach. It is only worth it when little contains what was typed.
@@ -87,43 +91,29 @@ public class SearchQueries {
    * READY tracks: those whose title matches, best first, then the newest tracks of artists whose
    * name matches. Must run inside a transaction.
    */
-  List<Long> trackIds(String term, int limit, long offset) {
-    Fuzzy fuzzy = fuzzyFor(term);
+  List<Long> trackIds(String term) {
     return ids(
-        tracksWith(term, fuzzy)
+        tracksWith(term, fuzzyFor(term))
             + """
             SELECT track_id FROM results
             ORDER BY tier, score DESC, created_at DESC, track_id
-            LIMIT :limit OFFSET :offset
             """,
-        params(term, limit).addValue("offset", offset));
-  }
-
-  long countTracks(String term) {
-    return count(
-        tracksWith(term, fuzzyFor(term)) + "SELECT COUNT(*) FROM results", params(term, 0));
+        params(term, 0));
   }
 
   /**
    * Artists with a READY track: those whose name matches, best first, then the artists on tracks
    * whose title matches. Must run inside a transaction.
    */
-  List<Long> artistIds(String term, int limit, long offset) {
-    Fuzzy fuzzy = fuzzyFor(term);
+  List<Long> artistIds(String term) {
     return ids(
-        artistsWith(term, fuzzy)
+        artistsWith(term, fuzzyFor(term))
             + """
             SELECT m.user_id FROM results m
             JOIN user_info_replica u ON u.user_id = m.user_id
             ORDER BY m.tier, m.score DESC, lower(u.display_name), m.user_id
-            LIMIT :limit OFFSET :offset
             """,
-        params(term, limit).addValue("offset", offset));
-  }
-
-  long countArtists(String term) {
-    return count(
-        artistsWith(term, fuzzyFor(term)) + "SELECT COUNT(*) FROM results", params(term, 0));
+        params(term, 0));
   }
 
   private static String tracksWith(String term, Fuzzy fuzzy) {
@@ -170,14 +160,36 @@ public class SearchQueries {
 
   private static String titleHits(String term, boolean fuzzy, int cap) {
     String column = "lower(t.title)";
+    // similar titles can only be told apart by scoring them all
+    String source =
+        fuzzy
+            ? "tracks t WHERE t.status = :ready AND " + matches(term, column, true)
+            : "(" + titleCandidates(term, cap) + ") t";
     return "SELECT t.track_id, "
         + tier(column)
         + " AS tier, word_similarity(:term, "
         + column
-        + ") AS score, t.created_at FROM tracks t WHERE t.status = :ready AND "
-        + matches(term, column, fuzzy)
+        + ") AS score, t.created_at FROM "
+        + source
         + " ORDER BY tier, score DESC, t.created_at DESC, t.track_id LIMIT "
         + cap;
+  }
+
+  private static String titleCandidates(String term, int cap) {
+    String column = "lower(t.title)";
+    return newestTitles(column + " = :term", cap)
+        + " UNION "
+        + newestTitles(column + " LIKE :prefix ESCAPE '\\'", cap)
+        + " UNION "
+        + newestTitles(matches(term, column, false), RANKED_CANDIDATES);
+  }
+
+  private static String newestTitles(String condition, int limit) {
+    return "(SELECT t.track_id, t.title, t.created_at FROM tracks t WHERE t.status = :ready AND "
+        + condition
+        + " ORDER BY t.created_at DESC, t.track_id DESC LIMIT "
+        + limit
+        + ")";
   }
 
   private static String nameHits(String term, boolean fuzzy, int cap) {

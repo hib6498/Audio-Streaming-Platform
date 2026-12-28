@@ -45,31 +45,36 @@ public class SearchService {
   /** The preview shown while typing: a few of each, and nothing is counted. */
   public SearchSuggestions suggest(String query) {
     String term = SearchTerm.plain(query).text();
-    Page<Long> trackIds = new PageImpl<>(queries.trackIds(term, SUGGESTION_LIMIT, 0));
+    Page<Long> trackIds = new PageImpl<>(slice(queries.trackIds(term), 0, SUGGESTION_LIMIT));
     return new SearchSuggestions(
         trackQueryService.byIds(trackIds, null).items(),
-        artistRefs(queries.artistIds(term, SUGGESTION_LIMIT, 0)));
+        artistRefs(slice(queries.artistIds(term), 0, SUGGESTION_LIMIT)));
   }
 
   public PageResponse<TrackResponse> tracks(String query, PageParams params) {
     String term = SearchTerm.plain(query).text();
     // The query orders itself, so the page must not add a sort of its own.
     var pageable = params.toPageable(Sort.unsorted());
+    List<Long> all = queries.trackIds(term);
     Page<Long> ids =
         new PageImpl<>(
-            queries.trackIds(term, pageable.getPageSize(), pageable.getOffset()),
-            pageable,
-            queries.countTracks(term));
+            slice(all, pageable.getOffset(), pageable.getPageSize()), pageable, all.size());
     return trackQueryService.byIds(ids, null);
   }
 
   public PageResponse<UserRef> artists(String query, PageParams params) {
     String term = SearchTerm.plain(query).text();
     var pageable = params.toPageable(Sort.unsorted());
-    List<Long> found = queries.artistIds(term, pageable.getPageSize(), pageable.getOffset());
-    Page<Long> ids = new PageImpl<>(found, pageable, queries.countArtists(term));
+    List<Long> all = queries.artistIds(term);
+    List<Long> found = slice(all, pageable.getOffset(), pageable.getPageSize());
+    Page<Long> ids = new PageImpl<>(found, pageable, all.size());
     Map<Long, UserRef> refs = userService.refs(found);
     return PageResponse.from(ids, refs::get);
+  }
+
+  private static List<Long> slice(List<Long> all, long offset, int size) {
+    int from = (int) Math.min(offset, all.size());
+    return all.subList(from, Math.min(from + size, all.size()));
   }
 
   private List<UserRef> artistRefs(List<Long> ids) {

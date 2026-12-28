@@ -41,11 +41,8 @@ class SearchQueriesTest {
     long byTitle = track("River", TrackStatus.READY, ada);
     flush();
 
-    assertThat(queries.trackIds("river", 10, 0)).containsExactly(byTitle, byArtist);
-    assertThat(queries.countTracks("river")).isEqualTo(2);
-    assertThat(queries.trackIds("river", 1, 1)).containsExactly(byArtist);
-    assertThat(queries.artistIds("river", 10, 0)).containsExactly(7L, 9L);
-    assertThat(queries.countArtists("river")).isEqualTo(2);
+    assertThat(queries.trackIds("river")).containsExactly(byTitle, byArtist);
+    assertThat(queries.artistIds("river")).containsExactly(7L, 9L);
   }
 
   @Test
@@ -54,8 +51,8 @@ class SearchQueriesTest {
     long both = track("River", TrackStatus.READY, river);
     flush();
 
-    assertThat(queries.trackIds("river", 10, 0)).containsExactly(both);
-    assertThat(queries.trackIds("rivr", 10, 0)).containsExactly(both);
+    assertThat(queries.trackIds("river")).containsExactly(both);
+    assertThat(queries.trackIds("rivr")).containsExactly(both);
   }
 
   @Test
@@ -65,9 +62,19 @@ class SearchQueriesTest {
     track("Harbor Lights", TrackStatus.ENCODING, ada);
     flush();
 
-    assertThat(queries.trackIds("harbor", 10, 0)).isEmpty();
-    assertThat(queries.artistIds("harbor", 10, 0)).isEmpty();
-    assertThat(queries.countArtists("harbor")).isZero();
+    assertThat(queries.trackIds("harbor")).isEmpty();
+    assertThat(queries.artistIds("harbor")).isEmpty();
+  }
+
+  @Test
+  void an_old_exact_or_starting_title_is_not_lost_among_many_newer_matches() {
+    UserInfoEntity ada = user(7, "Ada");
+    long exact = track("Tide", TrackStatus.READY, ada);
+    long starting = track("Tide Pool", TrackStatus.READY, ada);
+    for (int i = 0; i < 2001; i++) track("High tide " + i, TrackStatus.READY, ada);
+    flush();
+
+    assertThat(queries.trackIds("tide")).hasSize(200).startsWith(exact, starting);
   }
 
   private UserInfoEntity user(long id, String name) {
