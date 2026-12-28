@@ -1,8 +1,12 @@
 package org.hib6498.audio_streaming.track;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
+import java.util.Set;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
+import org.hib6498.audio_streaming.cache.Generation;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
@@ -15,13 +19,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.type.TypeReference;
 
 @RestController
 public class TrackQueryController {
+  private static final Duration TTL = Duration.ofSeconds(60);
+
   private final TrackQueryService trackQueryService;
   private final AudioLimits limits;
+  private final ResponseCache cache;
 
-  public TrackQueryController(TrackQueryService trackQueryService, AudioLimits limits) {
+  public TrackQueryController(
+      TrackQueryService trackQueryService, AudioLimits limits, ResponseCache cache) {
+    this.cache = cache;
     this.limits = limits;
     this.trackQueryService = trackQueryService;
   }
@@ -29,7 +39,16 @@ public class TrackQueryController {
   @GetMapping("/tracks")
   public PageResponse<TrackResponse> list(
       @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-    return trackQueryService.listReady(PageParams.of(page, size));
+    PageParams params = PageParams.of(page, size);
+    return cache.getPage(
+        "tracks",
+        "",
+        params.page(),
+        params.size(),
+        TTL,
+        Set.of(Generation.TRACKS),
+        new TypeReference<PageResponse<TrackResponse>>() {},
+        () -> trackQueryService.listReady(params));
   }
 
   @GetMapping("/tracks/{trackId}")

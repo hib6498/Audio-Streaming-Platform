@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.exceptions.ApiException;
@@ -70,7 +72,7 @@ class PlaylistServiceTest {
             trackQueryService,
             userService,
             Clock.fixed(NOW, ZoneOffset.UTC),
-            tx.template());
+            tx.template(), mock(ResponseCache.class));
   }
 
   private PlaylistEntity ownedPlaylist() {

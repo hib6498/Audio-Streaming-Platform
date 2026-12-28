@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
+import org.hib6498.audio_streaming.cache.Uncached;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
@@ -44,7 +45,7 @@ class BrowseControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
 
     mvc =
-        MockMvcBuilders.standaloneSetup(new BrowseController(service))
+        MockMvcBuilders.standaloneSetup(new BrowseController(service, Uncached.responses()))
             .setControllerAdvice(new ApiExceptionHandler())
             .setMessageConverters(new JacksonJsonHttpMessageConverter(builder))
             .build();

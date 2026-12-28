@@ -2,6 +2,8 @@ package org.hib6498.audio_streaming.playlist;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import org.hib6498.audio_streaming.cache.Generation;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.playlist.domain.Playlist;
 import org.hib6498.audio_streaming.playlist.dtos.CreatePlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
@@ -26,6 +28,7 @@ public class PlaylistService {
   private final UserService userService;
   private final Clock clock;
   private final TransactionTemplate transaction;
+  private final ResponseCache responseCache;
 
   public PlaylistService(
       PlaylistRepository playlistRepository,
@@ -34,7 +37,9 @@ public class PlaylistService {
       TrackQueryService trackQueryService,
       UserService userService,
       Clock clock,
-      TransactionTemplate transaction) {
+      TransactionTemplate transaction,
+      ResponseCache responseCache) {
+    this.responseCache = responseCache;
     this.playlistRepository = playlistRepository;
     this.playlistTrackRepository = playlistTrackRepository;
     this.playlistQueryService = playlistQueryService;
@@ -57,6 +62,7 @@ public class PlaylistService {
     Playlist playlist = Playlist.create(ownerId, request.title(), request.description());
     PlaylistEntity entity = PlaylistDomainMapper.toNewEntity(playlist);
     PlaylistDomainMapper.writeBack(playlist, entity);
+    responseCache.invalidate(Generation.PLAYLISTS);
     // Flushed so the row's creation time is set before the answer is built from it.
     return playlistQueryService.toResponse(playlistRepository.saveAndFlush(entity));
   }
@@ -70,6 +76,7 @@ public class PlaylistService {
 
     playlist.edit(patch.hasTitle(), patch.title(), patch.hasDescription(), patch.description());
     PlaylistDomainMapper.writeBack(playlist, entity);
+    responseCache.invalidate(Generation.PLAYLISTS);
     return playlistQueryService.toResponse(entity);
   }
 
@@ -79,6 +86,7 @@ public class PlaylistService {
     PlaylistEntity entity = requireOwned(playlistId, callerId);
     playlistTrackRepository.deleteAllOfPlaylist(playlistId);
     playlistRepository.delete(entity);
+    responseCache.invalidate(Generation.PLAYLISTS);
   }
 
   /**
@@ -93,6 +101,7 @@ public class PlaylistService {
     // Missing or hidden from the caller: TRACK_NOT_FOUND. Visible but not READY: TRACK_NOT_READY.
     trackQueryService.requireReadyFor(trackId, callerId);
     playlistTrackRepository.addIfAbsent(playlistId, trackId, Timestamp.from(clock.instant()));
+    responseCache.invalidate(Generation.PLAYLISTS);
   }
 
   /** Removing a track that is not there, or that no longer exists, is not an error. */
@@ -100,6 +109,7 @@ public class PlaylistService {
   public void removeTrack(Long playlistId, Long trackId, Long callerId) {
     requireOwned(playlistId, callerId);
     playlistTrackRepository.deleteEntry(playlistId, trackId);
+    responseCache.invalidate(Generation.PLAYLISTS);
   }
 
   /** The playlist row, once the domain agrees the caller owns it (403 otherwise). */

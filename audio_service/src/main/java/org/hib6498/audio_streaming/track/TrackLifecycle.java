@@ -3,6 +3,8 @@ package org.hib6498.audio_streaming.track;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.hib6498.audio_streaming.cache.Generation;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
@@ -25,12 +27,15 @@ public class TrackLifecycle {
   private final TrackUserService trackUserService;
   private final ObjectStorage objectStorage;
   private final ApplicationEventPublisher events;
+  private final ResponseCache responseCache;
 
   public TrackLifecycle(
       TrackRepository trackRepository,
       TrackUserService trackUserService,
       ObjectStorage objectStorage,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      ResponseCache responseCache) {
+    this.responseCache = responseCache;
     this.trackRepository = trackRepository;
     this.trackUserService = trackUserService;
     this.objectStorage = objectStorage;
@@ -82,6 +87,7 @@ public class TrackLifecycle {
     if (track.completeTranscode(streamKey)) {
       TrackDomainMapper.writeBack(track, entity);
       trackRepository.save(entity);
+      responseCache.invalidate(Generation.TRACKS);
       return;
     }
     log.info("Ignoring a repeated finished result for track {}", trackId);

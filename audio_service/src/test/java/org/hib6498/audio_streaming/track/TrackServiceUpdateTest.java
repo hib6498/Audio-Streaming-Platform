@@ -2,6 +2,7 @@ package org.hib6498.audio_streaming.track;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.store.ObjectStorage;
@@ -54,7 +56,8 @@ class TrackServiceUpdateTest {
   void setUp() {
     service =
         new TrackService(
-            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template(),
+            mock(ResponseCache.class));
     track = trackOwnedBy(OWNER_ID);
     when(trackRepository.findByIdWithFeatures(TRACK_ID)).thenReturn(Optional.of(track));
   }

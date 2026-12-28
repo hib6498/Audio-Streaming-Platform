@@ -3,12 +3,14 @@ package org.hib6498.audio_streaming.track;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Optional;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
@@ -38,7 +40,8 @@ class TrackLifecycleTest {
 
   @BeforeEach
   void setUp() {
-    lifecycle = new TrackLifecycle(trackRepository, trackUserService, objectStorage, events);
+    lifecycle = new TrackLifecycle(
+            trackRepository, trackUserService, objectStorage, events, mock(ResponseCache.class));
   }
 
   private TrackEntity stored(long id, TrackStatus status) {

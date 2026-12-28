@@ -32,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ResponseCache {
   private static final Logger log = LoggerFactory.getLogger(ResponseCache.class);
+  private static final int CACHED_PAGES = 5;
   private static final Duration PAUSE_AFTER_FAILURE = Duration.ofSeconds(5);
   // the version changes when a response changes shape, so that old entries are not read back
   private static final String ENTRY_PREFIX = "ripple:cache:v1:";
@@ -111,11 +112,29 @@ public class ResponseCache {
   }
 
   /**
+   * Like {@link #get}, for one page of a list. Only the first pages are kept: they are the ones
+   * asked for again and again, and there is no end to the later ones.
+   */
+  public <T> T getPage(
+      String name,
+      String key,
+      int page,
+      int size,
+      Duration ttl,
+      Set<Generation> dependsOn,
+      TypeReference<T> type,
+      Supplier<T> loader) {
+    if (page >= CACHED_PAGES) return loader.get();
+    return get(name, key + '|' + page + '|' + size, ttl, dependsOn, type, loader);
+  }
+
+  /**
    * Makes every response that depends on these groups out of date. Inside a transaction this waits
    * for the commit, as a response loaded before it would still show the old data.
+   *
+   * <p>This happens even when caching is switched off here, as another instance may have it on.
    */
   public void invalidate(Generation... changed) {
-    if (!enabled) return;
     List<Generation> groups = List.of(changed);
     // tried even while reads are paused: a missed invalidation leaves old data until it expires
     AfterCommit.run(

@@ -2,8 +2,10 @@ package org.hib6498.audio_streaming.track;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 
 import java.util.Optional;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.store.ObjectStorage;
@@ -32,7 +34,8 @@ class TrackServiceNotFoundCodesTest {
   void setUp() {
     service =
         new TrackService(
-            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template(),
+            mock(ResponseCache.class));
     // lenient: each test uses only some of these lookups
     lenient().when(trackRepository.findById(99L)).thenReturn(Optional.empty());
     lenient().when(trackRepository.findByIdWithFeatures(99L)).thenReturn(Optional.empty());

@@ -93,7 +93,7 @@ Behind a proxy, set `server.forward-headers-strategy` and have the proxy overwri
 
 ### Response cache
 
-The audio service can keep responses in Redis. `cache.enabled=false` switches this off.
+The audio service caches its public lists and search results in Redis: search suggestions for 30 seconds, the rest for 60. Publishing, editing or deleting a track or playlist invalidates the affected responses at once. A corrected display name can take up to a minute to appear. Only the first five pages of a list are cached, and `cache.enabled=false` switches caching off.
 
 Redis needs no entry for local development: both services default to `localhost:6379`. Elsewhere, set `spring.data.redis.host` and `spring.data.redis.port`. If you define `management.endpoint.health.group.dependencies.include`, add `redis` to it.
 

@@ -17,9 +17,13 @@ import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
 
+@TestPropertySource(properties = "cache.enabled=true")
+@DirtiesContext
 class ResponseCacheFlowTest extends AbstractIntegrationTest {
   @Autowired ResponseCache cache;
   @Autowired TransactionTemplate transactions;

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.hib6498.audio_streaming.cache.Generation;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.domain.InvalidInputException;
 import org.hib6498.audio_streaming.domain.Issue;
 import org.hib6498.audio_streaming.exceptions.ErrorCode;
@@ -34,6 +36,7 @@ public class TrackService {
   private final ApplicationEventPublisher events;
   private final TrackQueryService queryService;
   private final TransactionTemplate transaction;
+  private final ResponseCache responseCache;
 
   public TrackService(
       TrackRepository trackRepository,
@@ -41,7 +44,9 @@ public class TrackService {
       UserService userService,
       ApplicationEventPublisher events,
       TrackQueryService queryService,
-      TransactionTemplate transaction) {
+      TransactionTemplate transaction,
+      ResponseCache responseCache) {
+    this.responseCache = responseCache;
     this.trackRepository = trackRepository;
     this.objectStorage = objectStorage;
     this.userService = userService;
@@ -124,6 +129,7 @@ public class TrackService {
       replaceArtistRows(entity, everyone, track.ownerId());
     }
     TrackDomainMapper.writeBack(track, entity);
+    responseCache.invalidate(Generation.TRACKS);
     return queryService.toResponse(entity, callerId);
   }
 
@@ -136,6 +142,7 @@ public class TrackService {
     // in this transaction, before the track row itself goes.
     events.publishEvent(new TrackDeleted(trackId));
     trackRepository.delete(track);
+    responseCache.invalidate(Generation.TRACKS);
 
     // Files go only once the rows are really gone.
     TrackStoredFiles.removeAfterCommit(objectStorage, trackId, artwork);

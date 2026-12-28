@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageException;
 import org.hib6498.audio_streaming.store.StorageKey;
@@ -48,7 +49,8 @@ class TrackServiceDeleteTest {
   void setUp() {
     service =
         new TrackService(
-            trackRepository, objectStorage, userService, events, trackQueryService, tx.template());
+            trackRepository, objectStorage, userService, events, trackQueryService, tx.template(),
+            mock(ResponseCache.class));
   }
 
   @AfterEach
