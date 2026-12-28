@@ -1,0 +1,139 @@
+{
+  "uid": "ripple-cache-limits",
+  "title": "Ripple cache and rate limits",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Cache hit ratio",
+      "description": "Share of cached reads that did not query the database. It drops after writes.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (cache) (rate(response_cache_total{result=~\"hit|shared\"}[5m])) / sum by (cache) (rate(response_cache_total{result=~\"hit|shared|miss\"}[5m]))",
+          "legendFormat": "{{cache}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Cached reads by result",
+      "description": "hit: from Redis. shared: waited for another request's load. miss: loaded from the database.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (rate(response_cache_total{result=~\"hit|shared|miss\"}[5m]))",
+          "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Rejected requests",
+      "description": "Requests answered 429. A steady rate from normal use means a limit is too tight.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job, policy) (rate(ratelimit_rejected_total[5m]))",
+          "legendFormat": "{{job}} {{policy}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Redis failures",
+      "description": "Rate limit checks and cache operations that could not use Redis or its data.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job) (rate(ratelimit_redis_failures_total[5m]))",
+          "legendFormat": "{{job}} rate limiting"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (cache) (rate(response_cache_total{result=\"error\"}[5m]))",
+          "legendFormat": "cache {{cache}}"
+        }
+      ]
+    }
+  ]
+}

@@ -21,3 +21,11 @@ groups:
         for: 2m
         annotations:
           summary: "Outbox messages of {{ $labels.job }} are not reaching RabbitMQ"
+      # most limits let requests through while Redis is unreachable, so nothing else looks wrong
+      - alert: RedisUnusable
+        expr: >
+          sum by (job) (rate(ratelimit_redis_failures_total[5m])) > 0
+          or sum by (job) (rate(response_cache_total{result="error"}[5m])) > 0
+        for: 2m
+        annotations:
+          summary: "{{ $labels.job }} cannot use Redis for rate limiting or caching"
