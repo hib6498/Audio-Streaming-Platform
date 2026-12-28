@@ -91,6 +91,10 @@ Counts are kept in Redis. Each limit can be changed with `rate-limit.<name>.capa
 
 Behind a proxy, set `server.forward-headers-strategy` and have the proxy overwrite incoming forwarded headers. Otherwise every caller shares the proxy's address, or can fake their own.
 
+### Response cache
+
+The audio service can keep responses in Redis. `cache.enabled=false` switches this off.
+
 Redis needs no entry for local development: both services default to `localhost:6379`. Elsewhere, set `spring.data.redis.host` and `spring.data.redis.port`. If you define `management.endpoint.health.group.dependencies.include`, add `redis` to it.
 
 | File | Keys it must contain |
