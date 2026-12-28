@@ -82,6 +82,8 @@ const MESSAGES: Record<string, string> = {
   MALFORMED_REQUEST: "The request was not valid. Please try again.",
   VALIDATION_FAILED: "Some fields need fixing.",
   STORAGE_UNAVAILABLE: "Storage is unavailable right now. Please try again.",
+  RATE_LIMITED: "Too many requests. Wait a moment and try again.",
+  TOO_MANY_REQUESTS: "Too many attempts. Wait a moment and try again.",
   INTERNAL_ERROR: "Something went wrong on our side. Please try again.",
 };
 

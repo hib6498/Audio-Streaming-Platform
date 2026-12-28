@@ -3,8 +3,10 @@ package org.hib6498.auth_microservice.user;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -14,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -22,7 +25,9 @@ import org.hib6498.auth_microservice.exceptions.ApiException;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.auth_microservice.exceptions.ErrorCode;
+import org.hib6498.auth_microservice.exceptions.TooManyRequestsException;
 import org.hib6498.auth_microservice.exceptions.ValidationFailedException;
+import org.hib6498.auth_microservice.ratelimit.AuthLimits;
 import org.hib6498.auth_microservice.refreshToken.RefreshTokenService.IssuedRefreshToken;
 import org.hib6498.auth_microservice.user.AuthService.Session;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,12 +47,13 @@ class AuthControllerTest {
   private static final Instant REFRESH_EXPIRES = NOW.plusSeconds(7 * 24 * 3600);
 
   private final AuthService authService = mock(AuthService.class);
+  private final AuthLimits limits = mock(AuthLimits.class);
 
   private MockMvc mvcWith(boolean secureCookie) {
     JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
     new JacksonConfig().apiJsonCustomizer().customize(builder);
     RefreshCookies cookies = new RefreshCookies(secureCookie, Clock.fixed(NOW, ZoneOffset.UTC));
-    return MockMvcBuilders.standaloneSetup(new AuthController(authService, cookies))
+    return MockMvcBuilders.standaloneSetup(new AuthController(authService, cookies, limits))
         .setControllerAdvice(new ApiExceptionHandler())
         .setMessageConverters(new JacksonJsonHttpMessageConverter(builder))
         .build();
@@ -173,6 +179,21 @@ class AuthControllerTest {
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
         .andExpect(header().doesNotExist("Set-Cookie"));
+  }
+
+  @Test
+  void a_limited_login_never_reaches_the_password_check() throws Exception {
+    doThrow(new TooManyRequestsException("slow down", Duration.ofMillis(1500)))
+        .when(limits)
+        .login(any(), any());
+
+    mvc.perform(
+            post("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"ada\",\"password\":\"guess\"}"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "2"));
+    verifyNoInteractions(authService);
   }
 
   // ---------------------------------------------------------------- refresh

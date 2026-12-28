@@ -3,6 +3,7 @@ package org.hib6498.auth_microservice.user;
 import java.util.List;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.auth_microservice.exceptions.ValidationFailedException;
+import org.hib6498.auth_microservice.ratelimit.AuthLimits;
 import org.hib6498.auth_microservice.utils.ImageCaching;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -26,8 +27,11 @@ public class UserController {
   private final UserService userService;
   private final ProfileService profileService;
   private final UserPaths paths;
+  private final AuthLimits limits;
 
-  public UserController(UserService userService, ProfileService profileService, UserPaths paths) {
+  public UserController(
+      UserService userService, ProfileService profileService, UserPaths paths, AuthLimits limits) {
+    this.limits = limits;
     this.userService = userService;
     this.profileService = profileService;
     this.paths = paths;
@@ -56,6 +60,7 @@ public class UserController {
   public ResponseEntity<Void> replaceAvatar(
       @RequestPart(value = "file", required = false) MultipartFile file,
       @AuthenticationPrincipal AuthenticatedUser principal) {
+    limits.imageUpload(principal.userId());
     profileService.replaceAvatar(principal.userId(), file);
     return ResponseEntity.noContent().build();
   }

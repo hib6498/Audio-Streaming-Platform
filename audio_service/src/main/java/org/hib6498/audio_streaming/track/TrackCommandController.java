@@ -1,5 +1,6 @@
 package org.hib6498.audio_streaming.track;
 
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
@@ -27,7 +28,11 @@ public class TrackCommandController {
   private final TrackService trackService;
   private final TrackArtworkService artworkService;
 
-  public TrackCommandController(TrackService trackService, TrackArtworkService artworkService) {
+  private final AudioLimits limits;
+
+  public TrackCommandController(
+      TrackService trackService, TrackArtworkService artworkService, AudioLimits limits) {
+    this.limits = limits;
     this.trackService = trackService;
     this.artworkService = artworkService;
   }
@@ -45,6 +50,7 @@ public class TrackCommandController {
       @PathVariable Long trackId,
       @RequestPart(value = "file", required = false) MultipartFile file,
       @AuthenticationPrincipal AuthenticatedUser principal) {
+    limits.imageUpload(principal.userId());
     artworkService.replace(trackId, principal.userId(), file);
     return ResponseEntity.noContent().build();
   }

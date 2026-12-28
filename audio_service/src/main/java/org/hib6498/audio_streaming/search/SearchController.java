@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
@@ -16,11 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class SearchController {
   private final SearchService searchService;
-  private final SearchRateLimiter rateLimiter;
+  private final AudioLimits limits;
 
-  public SearchController(SearchService searchService, SearchRateLimiter rateLimiter) {
+  public SearchController(SearchService searchService, AudioLimits limits) {
     this.searchService = searchService;
-    this.rateLimiter = rateLimiter;
+    this.limits = limits;
   }
 
   /** Returns usernames, which people log in with, so this must never become a public endpoint. */
@@ -64,10 +65,7 @@ public class SearchController {
     return searchService.artists(q, PageParams.of(page, size));
   }
 
-  // Behind a proxy, getRemoteAddr is the caller's only if forwarded headers are trusted
-  // (server.forward-headers-strategy). Reading X-Forwarded-For here would let anyone fake it.
   private void limit(AuthenticatedUser caller, HttpServletRequest request) {
-    rateLimiter.acquire(
-        caller != null ? "user:" + caller.userId() : "ip:" + request.getRemoteAddr());
+    limits.search(caller == null ? null : caller.userId(), request.getRemoteAddr());
   }
 }

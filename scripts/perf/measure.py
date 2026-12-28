@@ -4,17 +4,18 @@ request runs.
 
     python3 scripts/perf/measure.py
 
-Needs the service on a seeded database, PostgreSQL in the compose container, and a search rate limit
-high enough for a few hundred requests a minute. AUDIO_URL, PG_CONTAINER, PG_USER and SAMPLES
+Needs the service on a seeded database with rate limiting switched off (rate-limit.enabled=false),
+and PostgreSQL in the compose container. AUDIO_URL, PG_CONTAINER, PG_USER and SAMPLES
 override the defaults.
 """
-import json, os, re, statistics, subprocess, sys, time, urllib.error, urllib.request, uuid
+import json, logging, os, re, statistics, subprocess, sys, time, urllib.error, urllib.request, uuid
 
 AUDIO = os.environ.get("AUDIO_URL", "http://localhost:8090/api/v1")
 CONTAINER = os.environ.get("PG_CONTAINER", "postgres")
 USER = os.environ.get("PG_USER", "guest")
 SAMPLES = int(os.environ.get("SAMPLES", "100"))
 WARMUP = 10
+log = logging.getLogger("measure")
 STATEMENT = re.compile(r"LOG:\s+(?:statement|execute [^:]*):\s+(select|with|insert|update|delete)\b", re.I)
 
 
@@ -26,14 +27,26 @@ def get(path):
         sys.exit(f"STOPPED: {path} answered {error.code}: {error.read()[:300]!r}")
 
 
+def timed(path):
+    start = time.perf_counter()
+    get(path)
+    return (time.perf_counter() - start) * 1000
+
+
 def timings(path):
-    for _ in range(WARMUP):
-        get(path)
+    log.info("  warming up with %d requests", WARMUP)
+    for number in range(1, WARMUP + 1):
+        taken_ms = timed(path)
+        if number == 1:
+            log.info("  first request took %.0f ms", taken_ms)
     taken = []
-    for _ in range(SAMPLES):
-        start = time.perf_counter()
-        get(path)
-        taken.append((time.perf_counter() - start) * 1000)
+    started = time.monotonic()
+    for number in range(1, SAMPLES + 1):
+        taken.append(timed(path))
+        if number % 10 == 0 or number == SAMPLES:
+            left = (time.monotonic() - started) / number * (SAMPLES - number)
+            log.info("  %d/%d requests, median %.0f ms, about %.0f s left for this endpoint",
+                     number, SAMPLES, statistics.median(taken), left)
     cuts = statistics.quantiles(taken, n=20)
     return statistics.median(taken), cuts[18]
 
@@ -66,6 +79,10 @@ def statements_for(path):
 
 
 def main():
+    # stderr, so that redirecting the output keeps only the result table
+    logging.basicConfig(format="%(asctime)s %(message)s", datefmt="%H:%M:%S", level=logging.INFO)
+    started = time.monotonic()
+    log.info("Looking for a READY track at %s", AUDIO)
     tracks = json.loads(get("/tracks?size=1"))["items"]
     if not tracks:
         sys.exit("STOPPED: there are no READY tracks. Is the service on the seeded database?")
@@ -77,16 +94,23 @@ def main():
         f"/tracks/{tracks[0]['trackId']}/stream-url",
     ]
 
-    measured = {path: timings(path) for path in paths}
+    measured = {}
+    for index, path in enumerate(paths, 1):
+        log.info("Timing %d/%d: %s", index, len(paths), path)
+        measured[path] = timings(path)
 
     counts = {}
+    log.info("Turning on PostgreSQL statement logging")
     log_statements("SET log_statement = 'all'")
     try:
         for path in paths:
+            log.info("Counting queries: %s", path)
             # the lowest of three, so that a background job does not inflate the count
             counts[path] = min(statements_for(path) for _ in range(3))
     finally:
+        log.info("Turning statement logging off again")
         log_statements("RESET log_statement")
+    log.info("Done in %.0f s", time.monotonic() - started)
 
     print(f"{'endpoint':40} {'p50 ms':>9} {'p95 ms':>9} {'queries':>8}")
     for path in paths:

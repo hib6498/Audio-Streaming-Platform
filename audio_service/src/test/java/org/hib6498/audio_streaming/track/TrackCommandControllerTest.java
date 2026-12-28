@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.api.ApiPaths;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiException;
@@ -98,7 +99,9 @@ class TrackCommandControllerTest {
         .thenAnswer(call -> queryService.get(42L, 7L));
 
     mvc =
-        MockMvcBuilders.standaloneSetup(new TrackCommandController(trackService, artworkService))
+        MockMvcBuilders.standaloneSetup(
+                new TrackCommandController(
+                    trackService, artworkService, mock(AudioLimits.class)))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(

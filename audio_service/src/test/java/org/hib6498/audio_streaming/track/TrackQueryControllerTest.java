@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
@@ -61,7 +62,7 @@ class TrackQueryControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
 
     mvc =
-        MockMvcBuilders.standaloneSetup(new TrackQueryController(service))
+        MockMvcBuilders.standaloneSetup(new TrackQueryController(service, mock(AudioLimits.class)))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(new JacksonJsonHttpMessageConverter(builder))

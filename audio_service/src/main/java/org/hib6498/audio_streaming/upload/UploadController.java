@@ -3,6 +3,7 @@ package org.hib6498.audio_streaming.upload;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,7 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class UploadController {
   private final UploadService uploadService;
 
-  public UploadController(UploadService uploadService) {
+  private final AudioLimits limits;
+
+  public UploadController(UploadService uploadService, AudioLimits limits) {
+    this.limits = limits;
     this.uploadService = uploadService;
   }
 
@@ -27,8 +31,9 @@ public class UploadController {
       @Valid @RequestBody CreateUploadRequest request,
       @AuthenticationPrincipal AuthenticatedUser principal,
       HttpServletRequest http) {
-    CreateUploadResponse response =
-        uploadService.start(principal == null ? null : principal.userId(), request);
+    Long userId = principal == null ? null : principal.userId();
+    limits.upload(userId);
+    CreateUploadResponse response = uploadService.start(userId, request);
     URI location = URI.create(http.getContextPath() + "/uploads/" + response.uploadId());
     return ResponseEntity.created(location).body(response);
   }

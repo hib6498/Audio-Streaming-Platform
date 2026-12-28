@@ -1,4 +1,7 @@
 # src/test/resources/application.yaml
+# tests share one address and Redis, so limits would make them depend on each other
+rate-limit:
+  enabled: false
 spring:
   jackson:
     # responses keep the format clients already know

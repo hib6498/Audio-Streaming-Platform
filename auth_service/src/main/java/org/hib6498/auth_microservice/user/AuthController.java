@@ -6,6 +6,7 @@ import java.net.URI;
 import java.time.Instant;
 import org.hib6498.auth_microservice.exceptions.ApiException;
 import org.hib6498.auth_microservice.exceptions.ErrorCode;
+import org.hib6498.auth_microservice.ratelimit.AuthLimits;
 import org.hib6498.auth_microservice.user.AuthService.Session;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +21,10 @@ public class AuthController {
   private final AuthService authService;
   private final RefreshCookies cookies;
 
-  public AuthController(AuthService authService, RefreshCookies cookies) {
+  private final AuthLimits limits;
+
+  public AuthController(AuthService authService, RefreshCookies cookies, AuthLimits limits) {
+    this.limits = limits;
     this.authService = authService;
     this.cookies = cookies;
   }
@@ -28,6 +32,7 @@ public class AuthController {
   @PostMapping("/register")
   public ResponseEntity<RegisterResponse> register(
       @RequestBody RegisterRequest request, HttpServletRequest http) {
+    limits.register(http.getRemoteAddr());
     RegisteredUser user =
         authService.register(
             request.username(), request.email(), request.password(), request.displayName());
@@ -41,6 +46,7 @@ public class AuthController {
   @PostMapping("/login")
   public TokenResponse login(
       @RequestBody LoginRequest request, HttpServletRequest http, HttpServletResponse response) {
+    limits.login(http.getRemoteAddr(), request.username());
     Session session = authService.login(request.username(), request.password());
     cookies.write(http, response, session.refreshToken());
     return new TokenResponse(session.accessToken(), session.expiresAt());
@@ -48,6 +54,7 @@ public class AuthController {
 
   @PostMapping("/refresh")
   public TokenResponse refresh(HttpServletRequest http, HttpServletResponse response) {
+    limits.refresh(http.getRemoteAddr());
     try {
       Session session = authService.refresh(cookies.read(http));
       cookies.write(http, response, session.refreshToken());

@@ -74,6 +74,23 @@ git add . && git commit -m "config"
 
 The config server only serves **committed** files, so commit after every change.
 
+### Rate limits
+
+Counts are kept in Redis. Each limit can be changed with `rate-limit.<name>.capacity` and `rate-limit.<name>.period` in the config repo, and `rate-limit.enabled=false` switches them all off.
+
+| Name | Applies to | Default | If Redis is down |
+|---|---|---|---|
+| `login-ip` | logins from one address | 20 per minute | limits per instance |
+| `login-account` | logins to one account from one address | 5 per minute | limits per instance |
+| `register` | registrations from one address | 20 per hour | limits per instance |
+| `refresh` | token refreshes from one address | 30 per minute | allows |
+| `search` | searches by one user or address | 120 per minute | allows |
+| `stream-url` | stream URLs for one user or address | 60 per minute | allows |
+| `upload` | new uploads by one user | 20 per hour | allows |
+| `image-upload` | artwork or avatar changes by one user | 10 per hour | allows |
+
+Behind a proxy, set `server.forward-headers-strategy` and have the proxy overwrite incoming forwarded headers. Otherwise every caller shares the proxy's address, or can fake their own.
+
 Redis needs no entry for local development: both services default to `localhost:6379`. Elsewhere, set `spring.data.redis.host` and `spring.data.redis.port`. If you define `management.endpoint.health.group.dependencies.include`, add `redis` to it.
 
 | File | Keys it must contain |

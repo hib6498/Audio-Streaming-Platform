@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import org.hib6498.auth_microservice.ratelimit.AuthLimits;
 import org.hib6498.auth_microservice.config.JacksonConfig;
 import org.hib6498.auth_microservice.exceptions.ApiException;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler;
@@ -54,7 +55,8 @@ class UserControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
     mvc =
         MockMvcBuilders.standaloneSetup(
-                new UserController(userService, profileService, new UserPaths("/api/v1")))
+                new UserController(
+                    userService, profileService, new UserPaths("/api/v1"), mock(AuthLimits.class)))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(

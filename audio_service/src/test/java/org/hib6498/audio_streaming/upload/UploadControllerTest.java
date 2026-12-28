@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.configs.JacksonConfig;
 import org.hib6498.audio_streaming.exceptions.ApiException;
 import org.hib6498.audio_streaming.exceptions.ApiExceptionHandler;
@@ -65,7 +66,7 @@ class UploadControllerTest {
     new JacksonConfig().apiJsonCustomizer().customize(builder);
 
     mvc =
-        MockMvcBuilders.standaloneSetup(new UploadController(uploadService))
+        MockMvcBuilders.standaloneSetup(new UploadController(uploadService, mock(AudioLimits.class)))
             .setControllerAdvice(new ApiExceptionHandler())
             .setValidator(validator)
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

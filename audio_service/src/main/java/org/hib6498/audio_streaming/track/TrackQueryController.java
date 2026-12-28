@@ -1,7 +1,9 @@
 package org.hib6498.audio_streaming.track;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
+import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
 import org.hib6498.audio_streaming.track.dtos.StreamUrlResponse;
@@ -17,8 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TrackQueryController {
   private final TrackQueryService trackQueryService;
+  private final AudioLimits limits;
 
-  public TrackQueryController(TrackQueryService trackQueryService) {
+  public TrackQueryController(TrackQueryService trackQueryService, AudioLimits limits) {
+    this.limits = limits;
     this.trackQueryService = trackQueryService;
   }
 
@@ -36,7 +40,10 @@ public class TrackQueryController {
 
   @GetMapping("/tracks/{trackId}/stream-url")
   public ResponseEntity<StreamUrlResponse> streamUrl(
-      @PathVariable Long trackId, @AuthenticationPrincipal AuthenticatedUser principal) {
+      @PathVariable Long trackId,
+      @AuthenticationPrincipal AuthenticatedUser principal,
+      HttpServletRequest request) {
+    limits.streamUrl(callerId(principal), request.getRemoteAddr());
     // a signed link, valid for a short time and for whoever holds it: no cache may keep it
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
