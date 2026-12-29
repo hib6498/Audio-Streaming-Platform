@@ -350,4 +350,22 @@ class TrackQueryServiceTest {
   private static TrackUserEntity row(TrackEntity track, long userId, TrackRole role) {
     return TrackUserEntity.of(track, userId, role);
   }
+
+  @Test
+  void asking_by_id_returns_only_published_tracks_in_the_order_asked() {
+    List<TrackEntity> stored =
+        List.of(
+            TrackFixtures.owned(1L, TrackStatus.READY),
+            TrackFixtures.owned(2L, TrackStatus.DRAFT),
+            TrackFixtures.owned(3L, TrackStatus.READY));
+    stored.forEach(track -> track.setCreatedAt(Timestamp.from(CREATED)));
+    when(trackRepository.findAllById(List.of(3L, 1L, 2L))).thenReturn(stored);
+    when(trackUserRepository.findByTrackIds(List.of(1L, 3L)))
+        .thenReturn(
+            List.of(stored.get(0).getFeatures().get(0), stored.get(2).getFeatures().get(0)));
+
+    assertThat(service.readyByIds(List.of(3L, 1L, 2L), TrackFixtures.OWNER_ID))
+        .extracting(TrackResponse::trackId)
+        .containsExactly(3L, 1L);
+  }
 }

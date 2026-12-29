@@ -14,7 +14,10 @@ import org.springframework.stereotype.Component;
 public class CatalogListener {
   private final CatalogRepository catalog;
 
-  public CatalogListener(CatalogRepository catalog) {
+  private final CatalogService catalogService;
+
+  public CatalogListener(CatalogRepository catalog, CatalogService catalogService) {
+    this.catalogService = catalogService;
     this.catalog = catalog;
   }
 
@@ -44,7 +47,7 @@ public class CatalogListener {
     long id = event.id();
     switch (event.type()) {
       case "track.published" -> catalog.present(CatalogType.TRACK, id);
-      case "track.deleted" -> catalog.deleted(CatalogType.TRACK, id);
+      case "track.deleted" -> catalogService.trackDeleted(id);
       case "playlist.created" -> catalog.present(CatalogType.PLAYLIST, id);
       case "playlist.deleted" -> catalog.deleted(CatalogType.PLAYLIST, id);
       case "artist.upserted" -> catalog.present(CatalogType.ARTIST, id);

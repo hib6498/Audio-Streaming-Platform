@@ -14,6 +14,7 @@ import TrackEditDialog from "./TrackEditDialog";
 import FieldError from "./FieldError";
 import Cover from "./Cover";
 import Icon from "./Icon";
+import LikeButton from "./LikeButton";
 import useRefreshTrackLists from "@/hooks/useRefreshTrackLists";
 import { deleteTrack } from "@/services/trackService";
 import { cn } from "@sglara/cn";
@@ -208,6 +209,7 @@ const TrackCard: React.FC<TrackCardProps> = ({
             />
           </>
         )}
+        {isReady && <LikeButton trackId={track.trackId} title={track.title} />}
         {isReady && (
           <AddToPlaylistButton
             expanded={showDropdown}

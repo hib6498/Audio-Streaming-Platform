@@ -18,6 +18,15 @@ const getTracks = async (page = 0, size = 20): Promise<Page<Track>> => {
   return ensurePage<Track>(data);
 };
 
+/** `GET /tracks?ids=`: the READY ones among the ids, in that order. At most 100. */
+const getTracksByIds = async (ids: number[]): Promise<Track[]> => {
+  if (ids.length === 0) return [];
+  const { data } = await audioApi.get<Track[]>("/tracks", {
+    params: { ids: ids.join(",") },
+  });
+  return data;
+};
+
 /** `GET /tracks/{id}`: public for READY, owner only otherwise. */
 const getTrack = async (trackId: number): Promise<Track> => {
   const { data } = await audioApi.get<Track>(`/tracks/${trackId}`);
@@ -120,6 +129,7 @@ const deleteTrack = async (trackId: number): Promise<void> => {
 export {
   deleteTrack,
   getTracks,
+  getTracksByIds,
   getTrack,
   getTracksForUser,
   getMyTracks,

@@ -26,6 +26,12 @@ class ArchitectureTest {
   }
 
   @Test
+  void modules_keep_their_data_to_themselves_and_transactions_stay_in_use_cases() {
+    ArchitectureRules.noModuleUsesAnotherModulesData("org.hib6498.engagement").check(classes);
+    ArchitectureRules.transactionsOnlyInUseCases().check(classes);
+  }
+
+  @Test
   void dependencies_come_in_through_the_constructor() {
     ArchitectureRules.noFieldInjection().check(classes);
     ArchitectureRules.noAutowired().check(classes);

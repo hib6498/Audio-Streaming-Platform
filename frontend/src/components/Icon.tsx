@@ -39,6 +39,7 @@ const PATHS = {
       <path d="m16 16 4.5 4.5" />
     </>
   ),
+  heart: <path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9C20 15.2 12 20 12 20Z" />,
   list: <path d="M4 7h11M4 12h11M4 17h7M18 14v6M15 17h6" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />,
   trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5" />,

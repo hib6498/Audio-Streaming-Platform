@@ -200,6 +200,19 @@ public class TrackQueryService {
     return new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found.");
   }
 
+  /**
+   * The published ones among {@code ids}, in the order asked. Others are left out, not reported:
+   * anyone may call this, so it must not say which unpublished ids exist.
+   */
+  public List<TrackResponse> readyByIds(List<Long> ids, Long callerId) {
+    List<TrackEntity> ready =
+        trackRepository.findAllById(ids).stream()
+            .filter(track -> track.getTrackStatus() == TrackStatus.READY)
+            .toList();
+    Map<Long, TrackResponse> responses = respond(ready, callerId);
+    return ids.stream().distinct().map(responses::get).filter(Objects::nonNull).toList();
+  }
+
   /** Published track ids above {@code after}, ascending, so a caller can walk all of them. */
   public List<Long> readyIdsAfter(long after, int limit) {
     return trackRepository.findIdsAfter(TrackStatus.READY, after, Limit.of(limit));

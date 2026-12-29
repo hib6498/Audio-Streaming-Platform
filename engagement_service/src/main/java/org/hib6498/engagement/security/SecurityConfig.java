@@ -5,6 +5,7 @@ import org.hib6498.common.security.ManagementAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -41,6 +42,9 @@ public class SecurityConfig {
             request ->
                 request
                     .requestMatchers("/error")
+                    .permitAll()
+                    // counts are public, like the track lists they belong to
+                    .requestMatchers(HttpMethod.GET, "/tracks/stats")
                     .permitAll()
                     .requestMatchers(ManagementAccess.open(environment))
                     .permitAll()

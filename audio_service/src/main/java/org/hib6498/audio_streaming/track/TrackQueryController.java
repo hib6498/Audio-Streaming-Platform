@@ -2,11 +2,14 @@ package org.hib6498.audio_streaming.track;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import org.hib6498.audio_streaming.api.PageParams;
 import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.cache.Generation;
 import org.hib6498.audio_streaming.cache.ResponseCache;
+import org.hib6498.audio_streaming.exceptions.ApiException;
+import org.hib6498.audio_streaming.exceptions.ErrorCode;
 import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.track.domain.TrackStatus;
@@ -49,6 +52,16 @@ public class TrackQueryController {
         Set.of(Generation.TRACKS),
         new TypeReference<PageResponse<TrackResponse>>() {},
         () -> trackQueryService.listReady(params));
+  }
+
+  @GetMapping(value = "/tracks", params = "ids")
+  public List<TrackResponse> byIds(
+      @RequestParam List<Long> ids, @AuthenticationPrincipal AuthenticatedUser principal) {
+    if (ids.size() > PageParams.MAX_SIZE) {
+      throw new ApiException(
+          ErrorCode.MALFORMED_REQUEST, "'ids' takes at most " + PageParams.MAX_SIZE + " values.");
+    }
+    return trackQueryService.readyByIds(ids, callerId(principal));
   }
 
   @GetMapping("/tracks/{trackId}")

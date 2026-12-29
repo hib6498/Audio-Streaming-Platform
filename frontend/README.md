@@ -21,6 +21,7 @@ Copy `.env.example` to `.env`:
 |---|---|
 | `VITE_AUTH_API_BASE_URL` | `auth_service` base, including `/api/v1` |
 | `VITE_AUDIO_API_BASE_URL` | `audio_service` base, including `/api/v1` |
+| `VITE_ENGAGEMENT_API_BASE_URL` | `engagement_service` base, including `/api/v1`. Leave unset to hide likes |
 
 ## API Contract v1
 

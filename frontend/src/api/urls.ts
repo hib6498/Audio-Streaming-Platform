@@ -8,6 +8,10 @@ export const AUTH_BASE_URL: string = import.meta.env.VITE_AUTH_API_BASE_URL ?? "
 export const AUDIO_BASE_URL: string =
   import.meta.env.VITE_AUDIO_API_BASE_URL ?? "";
 
+/** Empty when the engagement service is not set up; its features are then hidden. */
+export const ENGAGEMENT_BASE_URL: string =
+  import.meta.env.VITE_ENGAGEMENT_API_BASE_URL ?? "";
+
 const originOf = (baseUrl: string): string =>
   new URL(baseUrl, window.location.origin).origin;
 

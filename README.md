@@ -241,6 +241,7 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 | RabbitMQ management UI | <http://localhost:15672> (`guest` / `guest`) |
 | Build a service image (from the repository root) | `docker build -f audio_service/Dockerfile .` |
 | Run the common module tests | `./gradlew :common:test` |
+| Show likes in the UI | set `VITE_ENGAGEMENT_API_BASE_URL` in `frontend/.env` |
 | Run the engagement service | `./gradlew :engagement_service:bootRun` (API on 8100, health and metrics on 8101) |
 | Send the existing catalog to the engagement service | start engagement_service once, then start audio_service with `catalog.backfill.on-startup=true` |
 | Run the audio service tests | `./gradlew :audio_service:test` (needs Docker for the container-based tests) |

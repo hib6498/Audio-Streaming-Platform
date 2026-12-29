@@ -12,19 +12,23 @@ import java.util.Base64;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-/** The whole service against real PostgreSQL and RabbitMQ. Needs Docker. */
+/** The whole service against real PostgreSQL, RabbitMQ and Redis. Needs Docker. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 abstract class AbstractIntegrationTest {
   static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.4-bookworm");
   static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.1-management");
+  static final GenericContainer<?> REDIS =
+      new GenericContainer<>("redis:8.2").withExposedPorts(6379);
   static final KeyPair KEYS = generateKeys();
 
   static {
     POSTGRES.start();
     RABBIT.start();
+    REDIS.start();
   }
 
   @DynamicPropertySource
@@ -36,6 +40,8 @@ abstract class AbstractIntegrationTest {
     registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
     registry.add("spring.rabbitmq.username", RABBIT::getAdminUsername);
     registry.add("spring.rabbitmq.password", RABBIT::getAdminPassword);
+    registry.add("spring.data.redis.host", REDIS::getHost);
+    registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
     registry.add("server.servlet.context-path", () -> "/api/v1");
     String publicKey = publicKeyLocation();
     registry.add("rsa.public-key", () -> publicKey);

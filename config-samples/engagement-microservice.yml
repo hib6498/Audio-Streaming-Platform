@@ -1,0 +1,32 @@
+# Copy into the config repo and commit it there. Database and broker credentials and
+# rsa.public-key come from the shared application.yml.
+server:
+  servlet:
+    context-path: /api/v1
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/engagement_service
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+    open-in-view: false
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
+
+management:
+  server:
+    port: 8101
+  # the shared list names checks this service does not have; startup fails on an unknown name
+  endpoint:
+    health:
+      group:
+        dependencies.include: db,rabbit,redis
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

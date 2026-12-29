@@ -19,7 +19,10 @@ class CopyGuardTest {
           "security/JWTUtils.java",
           "security/AuthRSAPublicKey.java",
           "security/AuthenticatedUser.java",
-          "exceptions/ApiException.java");
+          "exceptions/ApiException.java",
+              "exceptions/TooManyRequestsException.java",
+              "api/PageParams.java",
+              "api/PageResponse.java");
 
   @Test
   void the_copies_are_still_identical() throws IOException {

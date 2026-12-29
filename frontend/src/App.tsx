@@ -10,6 +10,7 @@ import HeaderLayout from "./HeaderLayout";
 import ArtistPage from "./pages/artist/ArtistPage";
 import Playlist from "./pages/playlist/Playlist";
 import MyUploads from "./pages/uploads/MyUploads";
+import LikedSongs from "./pages/liked/LikedSongs";
 import SearchResults from "./pages/search/SearchResults";
 
 const App: () => JSX.Element = () => {
@@ -22,6 +23,7 @@ const App: () => JSX.Element = () => {
           <Route path="/user/:id" element={<ArtistPage />}></Route>
           <Route path="/playlist/:id" element={<Playlist />}></Route>
           <Route path="/uploads" element={<MyUploads />}></Route>
+          <Route path="/liked" element={<LikedSongs />}></Route>
           <Route path="/search" element={<SearchResults />}></Route>
         </Route>
         <Route path="/login" element={<Login />}></Route>

@@ -5,6 +5,7 @@ import Search from "@/components/Search";
 import Avatar from "@/components/Avatar";
 import Icon from "@/components/Icon";
 import useAuth from "@/hooks/useAuth";
+import { ENGAGEMENT_BASE_URL } from "@/api/urls";
 import { useState } from "react";
 
 const menuItem =
@@ -95,6 +96,18 @@ const Header: React.FC = () => {
                   >
                     My uploads
                   </button>
+                  {ENGAGEMENT_BASE_URL && (
+                    <button
+                      type="button"
+                      className={menuItem}
+                      onClick={() => {
+                        setShowProfileDropdown(false);
+                        navigate("/liked");
+                      }}
+                    >
+                      Liked songs
+                    </button>
+                  )}
                   <hr className="my-1 border-line" />
                   <button
                     type="button"

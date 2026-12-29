@@ -28,6 +28,18 @@ public class CatalogRepository {
         id);
   }
 
+  /**
+   * Like {@link #exists}, but keeps the item from being deleted until the caller's transaction ends.
+   */
+  public boolean lockPresent(CatalogType type, long id) {
+    return !jdbc.queryForList(
+            "SELECT id FROM catalog_item WHERE type = ? AND id = ? AND NOT deleted FOR SHARE",
+            Long.class,
+            type.name(),
+            id)
+        .isEmpty();
+  }
+
   public boolean exists(CatalogType type, long id) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(

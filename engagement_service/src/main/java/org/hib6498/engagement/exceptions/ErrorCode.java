@@ -10,6 +10,7 @@ public enum ErrorCode {
   TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "The access token is not valid."),
   FORBIDDEN(HttpStatus.FORBIDDEN, "You are not allowed to do this."),
   NOT_FOUND(HttpStatus.NOT_FOUND, "The resource was not found."),
+  TRACK_NOT_FOUND(HttpStatus.NOT_FOUND, "The track was not found."),
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "The requested response format is not available."),
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request could not be understood."),

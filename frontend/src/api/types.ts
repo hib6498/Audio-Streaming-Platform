@@ -64,6 +64,13 @@ export interface Playlist {
   artworkUrl: string;
 }
 
+/** `GET /tracks/stats` on the engagement service. */
+export interface TrackStats {
+  trackId: number;
+  likeCount: number;
+  liked: boolean;
+}
+
 export interface StreamUrl {
   url: string;
   expiresAt: string;
