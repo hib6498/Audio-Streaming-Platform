@@ -22,6 +22,8 @@ public class RabbitMQConfig {
   public static final String TRACK_EVENTS_ROUTING_KEY = "track.events.process";
   public static final String TRACK_COMPLETE_QUEUE = "track.transcode.complete";
 
+  public static final String CATALOG_EXCHANGE = "catalog.exchange";
+
   public static final String DEAD_LETTER_EXCHANGE = "dlx.exchange";
   public static final String DEAD_LETTER_SUFFIX = ".dlq";
   public static final int DELIVERY_LIMIT = 5;
@@ -63,6 +65,12 @@ public class RabbitMQConfig {
   @Bean
   public Queue trackCompleteQueue() {
     return quorumQueueWithDeadLetter(TRACK_COMPLETE_QUEUE);
+  }
+
+  // no queue here: each consumer of the catalog declares and binds its own
+  @Bean
+  public TopicExchange catalogExchange() {
+    return ExchangeBuilder.topicExchange(CATALOG_EXCHANGE).build();
   }
 
   // both use json messages

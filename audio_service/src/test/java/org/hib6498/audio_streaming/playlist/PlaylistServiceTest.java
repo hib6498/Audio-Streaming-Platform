@@ -38,6 +38,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * The rules of changing a playlist: ownership is checked before anything else, in the order the
@@ -72,7 +73,8 @@ class PlaylistServiceTest {
             trackQueryService,
             userService,
             Clock.fixed(NOW, ZoneOffset.UTC),
-            tx.template(), mock(ResponseCache.class));
+            tx.template(), mock(ResponseCache.class),
+            mock(ApplicationEventPublisher.class));
   }
 
   private PlaylistEntity ownedPlaylist() {

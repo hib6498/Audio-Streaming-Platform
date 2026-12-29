@@ -10,6 +10,7 @@ import org.hib6498.audio_streaming.playlist.dtos.PatchPlaylistRequest;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.track.TrackQueryService;
 import org.hib6498.audio_streaming.user.UserService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,6 +30,7 @@ public class PlaylistService {
   private final Clock clock;
   private final TransactionTemplate transaction;
   private final ResponseCache responseCache;
+  private final ApplicationEventPublisher events;
 
   public PlaylistService(
       PlaylistRepository playlistRepository,
@@ -38,7 +40,9 @@ public class PlaylistService {
       UserService userService,
       Clock clock,
       TransactionTemplate transaction,
-      ResponseCache responseCache) {
+      ResponseCache responseCache,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.responseCache = responseCache;
     this.playlistRepository = playlistRepository;
     this.playlistTrackRepository = playlistTrackRepository;
@@ -64,7 +68,9 @@ public class PlaylistService {
     PlaylistDomainMapper.writeBack(playlist, entity);
     responseCache.invalidate(Generation.PLAYLISTS);
     // Flushed so the row's creation time is set before the answer is built from it.
-    return playlistQueryService.toResponse(playlistRepository.saveAndFlush(entity));
+    PlaylistEntity saved = playlistRepository.saveAndFlush(entity);
+    events.publishEvent(new PlaylistCreated(saved.getPlaylistId()));
+    return playlistQueryService.toResponse(saved);
   }
 
   /** The answer is the playlist as it now is, read in the transaction that changed it. */
@@ -86,6 +92,7 @@ public class PlaylistService {
     PlaylistEntity entity = requireOwned(playlistId, callerId);
     playlistTrackRepository.deleteAllOfPlaylist(playlistId);
     playlistRepository.delete(entity);
+    events.publishEvent(new PlaylistDeleted(playlistId));
     responseCache.invalidate(Generation.PLAYLISTS);
   }
 

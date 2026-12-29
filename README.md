@@ -242,6 +242,7 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 | Build a service image (from the repository root) | `docker build -f audio_service/Dockerfile .` |
 | Run the common module tests | `./gradlew :common:test` |
 | Run the engagement service | `./gradlew :engagement_service:bootRun` (API on 8100, health and metrics on 8101) |
+| Send the existing catalog to the engagement service | start engagement_service once, then start audio_service with `catalog.backfill.on-startup=true` |
 | Run the audio service tests | `./gradlew :audio_service:test` (needs Docker for the container-based tests) |
 | Run the worker tests | `cd transcoding && python -m unittest discover -s tests -v` |
 | Run several workers | `docker compose up -d --scale transcoder=3` |

@@ -14,6 +14,8 @@ files**, so a change in one program that the others do not follow fails a test, 
 | Transcode succeeded | `track.transcode.complete` | transcoding worker | audio_service (`TrackProcessingCompleteEvent`) | `track-transcode-succeeded.v1.json` |
 | Transcode failed | `track.transcode.complete` | transcoding worker | audio_service (`TrackProcessingCompleteEvent`) | `track-transcode-failed.v1.json` |
 | User profile changed | `user` (exchange `user.exchange`, key `user.info`) | auth_service (`UserProfileChanged`) | audio_service (`UserProfileChanged`) | `user-profile-changed.v1.json` |
+| User profile changed | `engagement.users` (same exchange and key) | auth_service | engagement_service | `user-profile-changed.v1.json` |
+| Catalog changed | `engagement.catalog` (exchange `catalog.exchange`, key = `type`) | audio_service (`CatalogChanged`) | engagement_service (`CatalogChanged`) | `catalog-changed.v1.json` |
 
 Bodies are JSON (`content_type: application/json`).
 
@@ -46,6 +48,16 @@ A snapshot of what the other services need to show a user. Sent after registrati
 | `userId` | integer | The user |
 | `username` | string | Login name. Never shown publicly |
 | `displayName` | string | The name shown next to the user's tracks and playlists |
+
+### Catalog changed
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schemaVersion` | integer | `1` |
+| `type` | string | `track.published`, `track.deleted`, `playlist.created`, `playlist.deleted` or `artist.upserted` |
+| `id` | integer | The track, playlist or user, as named by `type` |
+
+Messages can arrive twice or out of order. Ids are never reused, so a deletion is final.
 
 ## Rules
 

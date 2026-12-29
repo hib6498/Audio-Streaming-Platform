@@ -24,6 +24,7 @@ import org.hib6498.audio_streaming.track.dtos.TrackResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -197,5 +198,10 @@ public class TrackQueryService {
 
   private static NotFoundException notFound() {
     return new NotFoundException(ErrorCode.TRACK_NOT_FOUND, "The track was not found.");
+  }
+
+  /** Published track ids above {@code after}, ascending, so a caller can walk all of them. */
+  public List<Long> readyIdsAfter(long after, int limit) {
+    return trackRepository.findIdsAfter(TrackStatus.READY, after, Limit.of(limit));
   }
 }

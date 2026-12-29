@@ -88,6 +88,7 @@ public class TrackLifecycle {
       TrackDomainMapper.writeBack(track, entity);
       trackRepository.save(entity);
       responseCache.invalidate(Generation.TRACKS);
+      events.publishEvent(new TrackPublished(trackId));
       return;
     }
     log.info("Ignoring a repeated finished result for track {}", trackId);

@@ -1,6 +1,7 @@
 package org.hib6498.audio_streaming.playlist;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -12,6 +13,7 @@ import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
 import org.hib6498.audio_streaming.user.UserRef;
 import org.hib6498.audio_streaming.user.UserService;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -85,5 +87,9 @@ public class PlaylistQueryService {
 
   private static NotFoundException notFound() {
     return new NotFoundException(ErrorCode.PLAYLIST_NOT_FOUND, "The playlist was not found.");
+  }
+
+  public List<Long> idsAfter(long after, int limit) {
+    return playlistRepository.findIdsAfter(after, Limit.of(limit));
   }
 }

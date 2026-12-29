@@ -18,6 +18,7 @@ import org.hib6498.audio_streaming.exceptions.ForbiddenException;
 import org.hib6498.audio_streaming.exceptions.NotFoundException;
 import org.hib6498.audio_streaming.exceptions.UnauthorizedAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 /**
@@ -118,5 +119,9 @@ public class UserService {
     } catch (DataIntegrityViolationException raced) {
       return userInfoRepository.findById(snapshot.userId()).orElseThrow(() -> raced);
     }
+  }
+
+  public List<Long> idsAfter(long after, int limit) {
+    return userInfoRepository.findIdsAfter(after, Limit.of(limit));
   }
 }
