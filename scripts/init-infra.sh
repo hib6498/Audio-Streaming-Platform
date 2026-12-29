@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts PostgreSQL, RabbitMQ, Garage and Redis and creates what the services expect: the two databases
-# and the two buckets. Safe to run again. Replaces the manual "create databases and buckets" steps.
+# Starts PostgreSQL, RabbitMQ, Garage and Redis and creates what the services expect: the databases
+# and the buckets. Safe to run again. Replaces the manual "create databases and buckets" steps.
 #
 #   ./scripts/init-infra.sh
 #
@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DATABASES=(audio_service auth_service)
+DATABASES=(audio_service auth_service engagement_service)
 BUCKETS=(music-store music-store-assets)
 
 [ -f .env ] || { echo ".env not found in $(pwd)" >&2; exit 1; }

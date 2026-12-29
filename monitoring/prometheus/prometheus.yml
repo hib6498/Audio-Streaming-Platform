@@ -16,6 +16,11 @@ scrape_configs:
     static_configs:
       - targets: ["host.docker.internal:8091"]
 
+  - job_name: engagement-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8101"]
+
   - job_name: rabbitmq
     static_configs:
       - targets: ["rabbit-mq:15692"]

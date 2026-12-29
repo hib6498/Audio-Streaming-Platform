@@ -8,6 +8,7 @@ COPY config/build.gradle config/
 COPY common common
 COPY auth_service/build.gradle auth_service/
 COPY audio_service/build.gradle audio_service/
+COPY engagement_service/build.gradle engagement_service/
 COPY audio_service/src audio_service/src
 # bootJar only: `build` also makes a *-plain.jar, and two jars cannot be copied to one name below
 RUN ./gradlew :audio_service:bootJar --no-daemon && rm -f audio_service/build/libs/*-plain.jar

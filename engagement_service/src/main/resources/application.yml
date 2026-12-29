@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: engagement-microservice
+  config:
+    import: "configserver:http://localhost:8888"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  datasource:
+    hikari:
+      # a health check must not hang while the database is unreachable
+      connection-timeout: 5000
+
+server:
+  port: 8100
+  servlet:
+    context-path: /api/v1
+
+management:
+  server:
+    # operational endpoints need no token, so they are kept off the public port
+    port: 8101
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db

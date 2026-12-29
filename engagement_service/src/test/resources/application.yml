@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: engagement-microservice
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  cloud:
+    config:
+      enabled: false
+  config:
+    import: ""

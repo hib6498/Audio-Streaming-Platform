@@ -16,6 +16,7 @@ Ripple is an audio streaming platform. Artists sign up, upload tracks, and organ
 |---|---|---|---|
 | Auth service | `auth_service/` | Spring Boot. Registration, login, JWT issuing, profile pictures | 8080 |
 | Audio service | `audio_service/` | Spring Boot. Tracks, playlists, artists, uploads, streaming | 8090 |
+| Engagement service | `engagement_service/` | Spring Boot. Listener activity such as likes and plays | 8100 |
 | Common library | `common/` | Infrastructure shared by the Spring services: security, outbox, rate limiting | none |
 | Transcoding worker | `transcoding/` | Python. Converts uploaded audio in the background | none |
 | Config server | `config/` | Spring Cloud Config. Serves configuration to both Spring services | 8888 |
@@ -103,6 +104,7 @@ Redis needs no entry for local development: both services default to `localhost:
 | `application.yml` (shared) | `spring.datasource.username`, `spring.datasource.password`, `spring.datasource.driver-class-name`, `spring.rabbitmq.host/port/username/password`, `rsa.public-key` |
 | `audio-microservice.yml` | `server.servlet.context-path` (`/api/v1`), `spring.datasource.url` (database `audio_service`), `spring.jpa.hibernate.ddl-auto` (`validate`), `spring.cloud.aws.credentials.access-key` / `secret-key`, `spring.cloud.aws.s3.endpoint` (`http://localhost:3900`), `spring.cloud.aws.s3.path-style-access-enabled` (`true`), `spring.cloud.aws.region.static` (`garage`), `s3.track-bucket` (`music-store`), `s3.assets-bucket` (`music-store-assets`), `AUTH_SERVICE_BASE_URL` (`http://localhost:8080/api/v1`), `CLIENT_ID`, `CLIENT_SECRET`, plus the multipart size limits |
 | `auth-microservice.yml` | `spring.datasource.url` (database `auth_service`), `rsa.private-key`, `STORAGE_LOCATION`, `REFRESH_KEY`, `ACCESS_TOKEN_EXPIRATION` (minutes), `REFRESH_TOKEN_EXPIRATION` (days) |
+| `engagement-microservice.yml` | `spring.datasource.url` (database `engagement_service`); see `config-samples/` |
 
 Notes:
 
@@ -163,11 +165,12 @@ The frontend defaults already point at `localhost:8080` and `localhost:8090`.
 docker compose up -d postgres rabbit-mq garage redis config-server
 ```
 
-Create the two databases (PostgreSQL only creates a default one):
+Create the databases (PostgreSQL only creates a default one):
 
 ```bash
 docker exec postgres psql -U guest -c "CREATE DATABASE audio_service;"
 docker exec postgres psql -U guest -c "CREATE DATABASE auth_service;"
+docker exec postgres psql -U guest -c "CREATE DATABASE engagement_service;"
 ```
 
 Create the two buckets and give the access key permission on them:
@@ -238,6 +241,7 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 | RabbitMQ management UI | <http://localhost:15672> (`guest` / `guest`) |
 | Build a service image (from the repository root) | `docker build -f audio_service/Dockerfile .` |
 | Run the common module tests | `./gradlew :common:test` |
+| Run the engagement service | `./gradlew :engagement_service:bootRun` (API on 8100, health and metrics on 8101) |
 | Run the audio service tests | `./gradlew :audio_service:test` (needs Docker for the container-based tests) |
 | Run the worker tests | `cd transcoding && python -m unittest discover -s tests -v` |
 | Run several workers | `docker compose up -d --scale transcoder=3` |
