@@ -1,10 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@sglara/cn";
 import type { TrackStats } from "@/api/types";
-import { ENGAGEMENT_BASE_URL } from "@/api/urls";
 import useAuth from "@/hooks/useAuth";
-import { getTrackStats, setTrackLiked } from "@/services/engagementService";
+import useTrackStats from "@/hooks/useTrackStats";
+import { setTrackLiked } from "@/services/engagementService";
 import Icon from "./Icon";
 
 interface LikeButtonProps {
@@ -14,18 +14,10 @@ interface LikeButtonProps {
 
 /** Renders nothing until the counts arrive, so a service outage only hides likes. */
 const LikeButton: React.FC<LikeButtonProps> = ({ trackId, title }) => {
-  const { user, isReady } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const key = ["track-stats", user?.userId ?? null, trackId];
-
-  const { data: stats } = useQuery({
-    queryKey: key,
-    queryFn: () => getTrackStats(trackId),
-    enabled: isReady && ENGAGEMENT_BASE_URL !== "",
-    staleTime: 30_000,
-    retry: false,
-  });
+  const { data: stats, queryKey: key } = useTrackStats(trackId);
 
   const toggle = useMutation({
     mutationFn: (liked: boolean) => setTrackLiked(trackId, liked),

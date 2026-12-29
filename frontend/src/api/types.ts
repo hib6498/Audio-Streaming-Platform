@@ -68,6 +68,7 @@ export interface Playlist {
 export interface TrackStats {
   trackId: number;
   likeCount: number;
+  playCount: number;
   liked: boolean;
 }
 

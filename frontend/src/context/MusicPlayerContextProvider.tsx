@@ -2,6 +2,9 @@ import { useRef, useState, useEffect, type ReactNode } from "react";
 import type { Track } from "@/api/types";
 import { messageFor } from "@/api/errors";
 import { getTrackStreamUrl } from "@/services/trackService";
+import { ENGAGEMENT_BASE_URL } from "@/api/urls";
+import { recordPlay } from "@/services/engagementService";
+import { advance, newListen } from "./listen";
 import MusicPlayerContext from "./MusicPlayerContext";
 
 export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
@@ -10,6 +13,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   /** When the current stream URL stops working (it lives about 20 minutes). */
   const expiresAtRef = useRef<number>(0);
   const retriedRef = useRef(false);
+  const listenRef = useRef(newListen());
 
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -44,10 +48,21 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onMeta = () => setDuration(a.duration);
-    const onTime = () => setCurrentTime(a.currentTime);
+    const onTime = () => {
+      setCurrentTime(a.currentTime);
+      const listen = listenRef.current;
+      const current = trackRef.current;
+      if (!current || !advance(listen, a.currentTime, a.duration, a.seeking)) return;
+      // a lost play report must never disturb playback
+      if (ENGAGEMENT_BASE_URL) {
+        recordPlay(current.trackId, listen.playId).catch(() => undefined);
+      }
+    };
     const onEnd = () => {
       setPlaying(false);
       setCurrentTime(0);
+      // playing it again is another listen
+      listenRef.current = newListen();
     };
     const onError = () => {
       // Most likely the stream link expired: try once with a fresh one.
@@ -89,6 +104,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       trackRef.current = next;
       expiresAtRef.current = Date.parse(expiresAt);
       retriedRef.current = false;
+      listenRef.current = newListen();
       setTrack(next);
       setCurrentTime(0);
       setDuration(0);

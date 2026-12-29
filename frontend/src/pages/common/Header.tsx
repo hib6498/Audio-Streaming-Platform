@@ -108,6 +108,18 @@ const Header: React.FC = () => {
                       Liked songs
                     </button>
                   )}
+                  {ENGAGEMENT_BASE_URL && (
+                    <button
+                      type="button"
+                      className={menuItem}
+                      onClick={() => {
+                        setShowProfileDropdown(false);
+                        navigate("/recent");
+                      }}
+                    >
+                      Recently played
+                    </button>
+                  )}
                   <hr className="my-1 border-line" />
                   <button
                     type="button"

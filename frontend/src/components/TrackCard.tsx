@@ -15,6 +15,7 @@ import FieldError from "./FieldError";
 import Cover from "./Cover";
 import Icon from "./Icon";
 import LikeButton from "./LikeButton";
+import PlayCount from "./PlayCount";
 import useRefreshTrackLists from "@/hooks/useRefreshTrackLists";
 import { deleteTrack } from "@/services/trackService";
 import { cn } from "@sglara/cn";
@@ -209,6 +210,7 @@ const TrackCard: React.FC<TrackCardProps> = ({
             />
           </>
         )}
+        <PlayCount trackId={track.trackId} />
         {isReady && <LikeButton trackId={track.trackId} title={track.title} />}
         {isReady && (
           <AddToPlaylistButton

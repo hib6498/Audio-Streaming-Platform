@@ -56,6 +56,25 @@ export const setTrackLiked = async (
   else await engagementApi.delete(url);
 };
 
+/** `playId` identifies one listen, so a repeated report is not counted again. */
+export const recordPlay = async (
+  trackId: number,
+  playId: string,
+): Promise<void> => {
+  await engagementApi.post("/plays", { trackId, playId });
+};
+
+/** `GET /me/recently-played`: track ids, most recent first. */
+export const getRecentlyPlayedIds = async (
+  page = 0,
+  size = 20,
+): Promise<Page<number>> => {
+  const { data } = await engagementApi.get<unknown>("/me/recently-played", {
+    params: { page, size },
+  });
+  return ensurePage<number>(data);
+};
+
 /** `GET /me/likes`: ids of the caller's liked tracks, newest first. */
 export const getLikedTrackIds = async (
   page = 0,
