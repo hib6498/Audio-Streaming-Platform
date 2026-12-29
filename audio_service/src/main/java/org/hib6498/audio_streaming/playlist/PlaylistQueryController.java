@@ -7,7 +7,7 @@ import org.hib6498.audio_streaming.api.PageResponse;
 import org.hib6498.audio_streaming.cache.Generation;
 import org.hib6498.audio_streaming.cache.ResponseCache;
 import org.hib6498.audio_streaming.playlist.dtos.PlaylistResponse;
-import org.hib6498.audio_streaming.utils.ImageCaching;
+import org.hib6498.common.utils.ImageCaching;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;

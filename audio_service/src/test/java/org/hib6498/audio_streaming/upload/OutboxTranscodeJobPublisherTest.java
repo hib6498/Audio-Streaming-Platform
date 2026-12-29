@@ -2,8 +2,8 @@ package org.hib6498.audio_streaming.upload;
 
 import static org.mockito.Mockito.verify;
 
-import org.hib6498.audio_streaming.outbox.OutboxWriter;
 import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
+import org.hib6498.common.outbox.OutboxWriter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

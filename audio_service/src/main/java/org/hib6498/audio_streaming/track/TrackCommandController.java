@@ -4,7 +4,7 @@ import org.hib6498.audio_streaming.ratelimit.AudioLimits;
 import org.hib6498.audio_streaming.security.AuthenticatedUser;
 import org.hib6498.audio_streaming.track.dtos.PatchTrackRequest;
 import org.hib6498.audio_streaming.track.dtos.TrackResponse;
-import org.hib6498.audio_streaming.utils.ImageCaching;
+import org.hib6498.common.utils.ImageCaching;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

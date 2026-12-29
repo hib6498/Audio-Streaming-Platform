@@ -7,7 +7,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import org.hib6498.audio_streaming.ratelimit.RateLimitPolicy.OnRedisFailure;
+import org.hib6498.common.ratelimit.LocalRateLimiter;
+import org.hib6498.common.ratelimit.RateLimitDecision;
+import org.hib6498.common.ratelimit.RateLimitPolicy;
+import org.hib6498.common.ratelimit.RateLimitPolicy.OnRedisFailure;
+import org.hib6498.common.ratelimit.RateLimiter;
 import org.junit.jupiter.api.Test;
 
 class RateLimiterTest {

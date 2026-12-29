@@ -7,7 +7,10 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
 import org.hib6498.auth_microservice.exceptions.TooManyRequestsException;
-import org.hib6498.auth_microservice.ratelimit.RateLimitPolicy.OnRedisFailure;
+import org.hib6498.common.ratelimit.RateLimitDecision;
+import org.hib6498.common.ratelimit.RateLimitPolicy;
+import org.hib6498.common.ratelimit.RateLimitPolicy.OnRedisFailure;
+import org.hib6498.common.ratelimit.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 

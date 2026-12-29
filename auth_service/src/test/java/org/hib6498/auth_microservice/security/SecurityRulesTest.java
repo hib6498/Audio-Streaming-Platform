@@ -26,6 +26,8 @@ import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler;
 import org.hib6498.auth_microservice.user.AuthenticatedUser;
 import org.hib6498.auth_microservice.user.UserService;
 import org.hib6498.auth_microservice.utils.JWTUtils;
+import org.hib6498.common.config.CorsConfig;
+import org.hib6498.common.security.ApiSecurityErrorHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

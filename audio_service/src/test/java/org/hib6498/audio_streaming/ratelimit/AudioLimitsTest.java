@@ -7,6 +7,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import org.hib6498.audio_streaming.exceptions.TooManyRequestsException;
+import org.hib6498.common.ratelimit.LocalRateLimiter;
+import org.hib6498.common.ratelimit.RateLimiter;
 import org.junit.jupiter.api.Test;
 
 class AudioLimitsTest {

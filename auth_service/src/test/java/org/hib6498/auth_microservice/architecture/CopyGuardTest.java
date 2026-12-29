@@ -15,11 +15,10 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Keeps the copies that audio_service and auth_service share identical (there is no shared library,
- * so a guard instead). Each file listed below exists in both services and must have the same
- * content, apart from the package line and the application's own package name. Edit one without the
- * other and this test fails in both services. A second test finds identical copies that are not
- * listed yet, so a new duplicate cannot slip in unguarded.
+ * Keeps the few files that audio_service and auth_service still duplicate identical; everything else
+ * they share lives in the common module. Each file listed below must have the same content in both,
+ * apart from the package line and the application's own package name. A second test finds identical
+ * copies that are not listed, so a new duplicate cannot slip in unguarded.
  *
  * <p>The test reads the other service's sources from the sibling directory of the monorepo.
  */
@@ -31,42 +30,12 @@ class CopyGuardTest {
 
   /** {path in audio_service, path in auth_service}, under src/main/java/{package}. */
   private static final String[][] MAIN_COPIES = {
-    {"utils/AfterCommit.java", "utils/AfterCommit.java"},
-    {"utils/ImageSignature.java", "utils/ImageSignature.java"},
-    {"utils/ImageCaching.java", "utils/ImageCaching.java"},
+    // these depend on each service's own ErrorCode
     {"exceptions/ApiException.java", "exceptions/ApiException.java"},
     {"exceptions/ValidationFailedException.java", "exceptions/ValidationFailedException.java"},
-    {"security/ApiSecurityErrorHandler.java", "security/ApiSecurityErrorHandler.java"},
+    // storage stays out of the common module so that services without it need no AWS SDK
     {"store/StoredObject.java", "store/StoredObject.java"},
-    {"outbox/OutboxMessageEntity.java", "outbox/OutboxMessageEntity.java"},
-    {"outbox/OutboxQueue.java", "outbox/OutboxQueue.java"},
-    {"outbox/OutboxRelay.java", "outbox/OutboxRelay.java"},
-    {"outbox/OutboxRepository.java", "outbox/OutboxRepository.java"},
-    {"outbox/OutboxWriter.java", "outbox/OutboxWriter.java"},
-    {"outbox/OutboxMetrics.java", "outbox/OutboxMetrics.java"},
-    {"security/ManagementAccess.java", "security/ManagementAccess.java"},
-    {"security/TokenKeys.java", "utils/TokenKeys.java"},
-    {"configs/ClockConfig.java", "config/ClockConfig.java"},
-    {"configs/RedisClientConfig.java", "config/RedisClientConfig.java"},
-    {"ratelimit/RateLimitPolicy.java", "ratelimit/RateLimitPolicy.java"},
-    {"ratelimit/RateLimitDecision.java", "ratelimit/RateLimitDecision.java"},
-    {"ratelimit/SharedRateLimiter.java", "ratelimit/SharedRateLimiter.java"},
-    {"ratelimit/LocalRateLimiter.java", "ratelimit/LocalRateLimiter.java"},
-    {"ratelimit/RedisRateLimiter.java", "ratelimit/RedisRateLimiter.java"},
-    {"ratelimit/RateLimiter.java", "ratelimit/RateLimiter.java"},
-    {"configs/CorrelationIdFilter.java", "config/CorrelationIdFilter.java"},
-    {"configs/JacksonConfig.java", "config/JacksonConfig.java"},
-    {"configs/CorsConfig.java", "security/CorsConfig.java"},
     {"store/s3/S3ClientConfig.java", "store/s3/S3ClientConfig.java"}
-  };
-
-  /** The same, under src/test/java/{package}. */
-  private static final String[][] TEST_COPIES = {
-    {"architecture/ArchitectureRules.java", "architecture/ArchitectureRules.java"},
-    {"utils/ImageCachingTest.java", "utils/ImageCachingTest.java"},
-    {"outbox/OutboxMetricsTest.java", "outbox/OutboxMetricsTest.java"},
-    {"security/ManagementAccessTest.java", "security/ManagementAccessTest.java"},
-    {"security/TokenKeysTest.java", "utils/TokenKeysTest.java"},
   };
 
   private final Path ownService = Path.of("").toAbsolutePath();
@@ -80,7 +49,6 @@ class CopyGuardTest {
 
     List<String> drift = new ArrayList<>();
     check("src/main/java", MAIN_COPIES, drift);
-    check("src/test/java", TEST_COPIES, drift);
 
     assertThat(drift)
         .as(

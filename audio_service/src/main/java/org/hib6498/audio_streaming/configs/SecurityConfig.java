@@ -1,9 +1,9 @@
 package org.hib6498.audio_streaming.configs;
 
-import org.hib6498.audio_streaming.security.ApiSecurityErrorHandler;
 import org.hib6498.audio_streaming.security.JWTFilter;
-import org.hib6498.audio_streaming.security.ManagementAccess;
 import org.hib6498.audio_streaming.security.PublicEndpoints;
+import org.hib6498.common.security.ApiSecurityErrorHandler;
+import org.hib6498.common.security.ManagementAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;

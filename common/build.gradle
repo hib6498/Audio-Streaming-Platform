@@ -1,0 +1,49 @@
+plugins {
+    id 'java-library'
+    id 'java-test-fixtures'
+    id 'org.springframework.boot' version '4.2.1' apply false
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+dependencyManagement {
+    imports {
+        mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+        mavenBom 'org.springframework.modulith:spring-modulith-bom:2.2.0'
+    }
+}
+
+// Libraries are compile-only so that each service keeps choosing what it runs with, and at which
+// version. A service that uses a shared class must declare that class's libraries itself.
+dependencies {
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
+    compileOnly 'org.springframework.boot:spring-boot-starter-security'
+    compileOnly 'org.springframework.boot:spring-boot-starter-actuator'
+    compileOnly 'org.springframework.boot:spring-boot-starter-data-jpa'
+    compileOnly 'org.springframework.boot:spring-boot-starter-rabbitmq'
+    compileOnly 'org.springframework.boot:spring-boot-starter-data-redis'
+    compileOnly 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
+    compileOnly 'com.bucket4j:bucket4j_jdk17-lettuce:8.23.0'
+    compileOnly 'com.auth0:java-jwt:4.6.2'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testFixturesCompileOnly 'org.springframework.modulith:spring-modulith-core'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.modulith:spring-modulith-core'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+configurations {
+    testImplementation.extendsFrom compileOnly
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // Spring Data and Spring MVC read parameter names; the Boot plugin adds this in the services
+    options.compilerArgs << '-parameters'
+    options.deprecation = true
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

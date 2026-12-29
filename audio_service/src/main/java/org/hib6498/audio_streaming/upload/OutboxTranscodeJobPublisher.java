@@ -1,8 +1,8 @@
 package org.hib6498.audio_streaming.upload;
 
 import org.hib6498.audio_streaming.configs.RabbitMQConfig;
-import org.hib6498.audio_streaming.outbox.OutboxWriter;
 import org.hib6498.audio_streaming.upload.events.TrackProcessEvent;
+import org.hib6498.common.outbox.OutboxWriter;
 import org.springframework.stereotype.Component;
 
 /**

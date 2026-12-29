@@ -18,7 +18,7 @@ import org.hib6498.auth_microservice.exceptions.ValidationFailedException;
 import org.hib6498.auth_microservice.store.InMemoryObjectStorage;
 import org.hib6498.auth_microservice.store.StorageKey;
 import org.hib6498.auth_microservice.store.StoredObject;
-import org.hib6498.auth_microservice.utils.ImageCaching;
+import org.hib6498.common.utils.ImageCaching;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

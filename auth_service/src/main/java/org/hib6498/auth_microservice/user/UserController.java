@@ -4,7 +4,7 @@ import java.util.List;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.auth_microservice.exceptions.ValidationFailedException;
 import org.hib6498.auth_microservice.ratelimit.AuthLimits;
-import org.hib6498.auth_microservice.utils.ImageCaching;
+import org.hib6498.common.utils.ImageCaching;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

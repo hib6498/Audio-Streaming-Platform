@@ -3,6 +3,8 @@ package org.hib6498.auth_microservice.security;
 import java.util.List;
 import org.hib6498.auth_microservice.audio_client.ServiceDetailsService;
 import org.hib6498.auth_microservice.user.UserService;
+import org.hib6498.common.security.ApiSecurityErrorHandler;
+import org.hib6498.common.security.ManagementAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;

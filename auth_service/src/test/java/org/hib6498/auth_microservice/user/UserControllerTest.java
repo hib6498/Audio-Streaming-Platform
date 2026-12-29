@@ -15,14 +15,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
-import org.hib6498.auth_microservice.ratelimit.AuthLimits;
-import org.hib6498.auth_microservice.config.JacksonConfig;
 import org.hib6498.auth_microservice.exceptions.ApiException;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler;
 import org.hib6498.auth_microservice.exceptions.ApiExceptionHandler.FieldIssue;
 import org.hib6498.auth_microservice.exceptions.ErrorCode;
 import org.hib6498.auth_microservice.exceptions.ValidationFailedException;
+import org.hib6498.auth_microservice.ratelimit.AuthLimits;
 import org.hib6498.auth_microservice.user.UserController.PatchProfileRequest;
+import org.hib6498.common.config.JacksonConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

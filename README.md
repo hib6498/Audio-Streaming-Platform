@@ -16,6 +16,7 @@ Ripple is an audio streaming platform. Artists sign up, upload tracks, and organ
 |---|---|---|---|
 | Auth service | `auth_service/` | Spring Boot. Registration, login, JWT issuing, profile pictures | 8080 |
 | Audio service | `audio_service/` | Spring Boot. Tracks, playlists, artists, uploads, streaming | 8090 |
+| Common library | `common/` | Infrastructure shared by the Spring services: security, outbox, rate limiting | none |
 | Transcoding worker | `transcoding/` | Python. Converts uploaded audio in the background | none |
 | Config server | `config/` | Spring Cloud Config. Serves configuration to both Spring services | 8888 |
 | Frontend | `frontend/` | React + Vite web app | 5173 |
@@ -235,6 +236,8 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 | Stop everything in Docker | `docker compose down` |
 | Wipe all data (databases, buckets, queues) | `docker compose down -v`, then redo "Start the infrastructure" |
 | RabbitMQ management UI | <http://localhost:15672> (`guest` / `guest`) |
+| Build a service image (from the repository root) | `docker build -f audio_service/Dockerfile .` |
+| Run the common module tests | `./gradlew :common:test` |
 | Run the audio service tests | `./gradlew :audio_service:test` (needs Docker for the container-based tests) |
 | Run the worker tests | `cd transcoding && python -m unittest discover -s tests -v` |
 | Run several workers | `docker compose up -d --scale transcoder=3` |

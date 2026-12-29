@@ -2,7 +2,10 @@ package org.hib6498.audio_streaming.ratelimit;
 
 import java.time.Duration;
 import org.hib6498.audio_streaming.exceptions.TooManyRequestsException;
-import org.hib6498.audio_streaming.ratelimit.RateLimitPolicy.OnRedisFailure;
+import org.hib6498.common.ratelimit.RateLimitDecision;
+import org.hib6498.common.ratelimit.RateLimitPolicy;
+import org.hib6498.common.ratelimit.RateLimitPolicy.OnRedisFailure;
+import org.hib6498.common.ratelimit.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 

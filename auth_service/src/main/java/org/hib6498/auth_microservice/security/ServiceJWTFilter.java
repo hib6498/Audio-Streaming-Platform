@@ -8,6 +8,7 @@ import java.io.IOException;
 import lombok.NonNull;
 import org.hib6498.auth_microservice.audio_client.ServiceDetailsService;
 import org.hib6498.auth_microservice.utils.JWTUtils;
+import org.hib6498.common.security.ApiSecurityErrorHandler;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;

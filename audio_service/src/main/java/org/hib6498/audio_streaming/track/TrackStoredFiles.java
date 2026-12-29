@@ -4,7 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.hib6498.audio_streaming.store.ObjectStorage;
 import org.hib6498.audio_streaming.store.StorageKey;
 import org.hib6498.audio_streaming.store.StorageKeys;
-import org.hib6498.audio_streaming.utils.AfterCommit;
+import org.hib6498.common.utils.AfterCommit;
 
 /**
  * Removing a deleted track's files. Files go only once the rows are really gone: a leftover file is

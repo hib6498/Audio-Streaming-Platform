@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import java.util.List;
+import org.hib6498.common.architecture.ArchitectureRules;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,7 @@ import org.junit.jupiter.api.Test;
  * Proves the rules are not vacuous: each one is run against the classes in {@code archfixture}
  * (src/test/java/archfixture), which break it on purpose, and must name exactly the offender and
  * not the well-behaved neighbour. The fixtures live outside the application's base package so
- * Spring never scans them. The rules are identical in auth_service (a copy guard enforces that), so
+ * Spring never scans them. The rules are shared by every service, so
  * proving them here proves them there.
  */
 class ArchitectureRulesFireTest {

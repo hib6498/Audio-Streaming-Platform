@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import org.hib6498.common.utils.ImageSignature;
 import org.junit.jupiter.api.Test;
 
 class ImageSignatureTest {
