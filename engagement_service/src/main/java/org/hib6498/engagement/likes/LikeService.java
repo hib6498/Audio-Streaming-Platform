@@ -1,11 +1,11 @@
 package org.hib6498.engagement.likes;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.hib6498.engagement.api.PageParams;
 import org.hib6498.engagement.api.PageResponse;
 import org.hib6498.engagement.catalog.CatalogService;
+import org.hib6498.engagement.counters.TrackCounters;
 import org.hib6498.engagement.exceptions.ApiException;
 import org.hib6498.engagement.exceptions.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -15,10 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class LikeService {
   private final LikeRepository likes;
   private final CatalogService catalog;
+  private final TrackCounters counters;
 
-  public LikeService(LikeRepository likes, CatalogService catalog) {
+  public LikeService(LikeRepository likes, CatalogService catalog, TrackCounters counters) {
     this.likes = likes;
     this.catalog = catalog;
+    this.counters = counters;
   }
 
   @Transactional
@@ -26,23 +28,17 @@ public class LikeService {
     if (!catalog.holdTrack(trackId)) {
       throw new ApiException(ErrorCode.TRACK_NOT_FOUND, "The track was not found.");
     }
-    if (likes.add(userId, trackId)) likes.increment(trackId);
+    if (likes.add(userId, trackId)) counters.addLike(trackId);
   }
 
   @Transactional
   public void unlike(long userId, long trackId) {
-    if (likes.remove(userId, trackId)) likes.decrement(trackId);
+    if (likes.remove(userId, trackId)) counters.removeLike(trackId);
   }
 
-  /** One entry per id asked for, in that order; an unknown track simply has no likes. */
-  @Transactional(readOnly = true)
-  public List<TrackStats> stats(List<Long> trackIds, Long callerId) {
-    if (trackIds.isEmpty()) return List.of();
-    Map<Long, Long> counts = likes.counts(trackIds);
-    Set<Long> liked = callerId == null ? Set.of() : likes.likedAmong(callerId, trackIds);
-    return trackIds.stream()
-        .map(id -> new TrackStats(id, counts.getOrDefault(id, 0L), liked.contains(id)))
-        .toList();
+  /** Which of {@code trackIds} the user likes. */
+  public Set<Long> likedAmong(long userId, List<Long> trackIds) {
+    return likes.likedAmong(userId, trackIds);
   }
 
   @Transactional(readOnly = true)

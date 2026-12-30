@@ -50,6 +50,9 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(ManagementAccess.closed())
                     .denyAll()
+                    // anonymous listening counts too; these are rate limited
+                    .requestMatchers(HttpMethod.POST, "/plays")
+                    .permitAll()
                     .anyRequest()
                     .authenticated())
         .addFilterAfter(jwtFilter, UsernamePasswordAuthenticationFilter.class)

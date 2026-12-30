@@ -42,6 +42,9 @@ abstract class AbstractIntegrationTest {
     registry.add("spring.rabbitmq.password", RABBIT::getAdminPassword);
     registry.add("spring.data.redis.host", REDIS::getHost);
     registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+    // tests run the jobs themselves
+    registry.add("plays.count.cron", () -> "-");
+    registry.add("plays.purge.cron", () -> "-");
     registry.add("server.servlet.context-path", () -> "/api/v1");
     String publicKey = publicKeyLocation();
     registry.add("rsa.public-key", () -> publicKey);

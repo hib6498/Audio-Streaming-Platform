@@ -1,6 +1,5 @@
 package org.hib6498.engagement.likes;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,31 +33,6 @@ public class LikeRepository {
         == 1;
   }
 
-  // the counter is changed in place, so concurrent requests cannot lose each other's updates
-  public void increment(long trackId) {
-    jdbc.update(
-        "INSERT INTO track_stats (track_id, like_count) VALUES (:track, 1)"
-            + " ON CONFLICT (track_id) DO UPDATE SET like_count = track_stats.like_count + 1",
-        Map.of("track", trackId));
-  }
-
-  public void decrement(long trackId) {
-    jdbc.update(
-        "UPDATE track_stats SET like_count = like_count - 1 WHERE track_id = :track",
-        Map.of("track", trackId));
-  }
-
-  public Map<Long, Long> counts(List<Long> trackIds) {
-    Map<Long, Long> counts = new HashMap<>();
-    jdbc.query(
-        "SELECT track_id, like_count FROM track_stats WHERE track_id IN (:tracks)",
-        Map.of("tracks", trackIds),
-        row -> {
-          counts.put(row.getLong("track_id"), row.getLong("like_count"));
-        });
-    return counts;
-  }
-
   public Set<Long> likedAmong(long userId, List<Long> trackIds) {
     return new HashSet<>(
         jdbc.queryForList(
@@ -87,6 +61,5 @@ public class LikeRepository {
 
   public void removeTrack(long trackId) {
     jdbc.update("DELETE FROM track_like WHERE track_id = :track", Map.of("track", trackId));
-    jdbc.update("DELETE FROM track_stats WHERE track_id = :track", Map.of("track", trackId));
   }
 }
