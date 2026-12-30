@@ -7,10 +7,19 @@ spring:
       # uploads must stream through untouched; parsing them here would also apply a 1MB limit
       enabled: false
 
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 30s
+
   cloud:
     gateway:
       server:
         webmvc:
+          # A pattern that matches no address. The gateway is the public edge, so whatever
+          # forwarding headers a client sends are dropped and replaced with what the gateway sees.
+          # It cannot be left unset: then no client address is passed on at all.
+          trusted-proxies: "(?!)"
           # the first match wins, and the services share path prefixes, so audio's catch-all stays last
           routes:
             - id: auth
@@ -28,6 +37,12 @@ spring:
 
 server:
   port: 8000
+  # stops a cloud platform default from taking the client address from a request header
+  forward-headers-strategy: none`
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
 
 management:
   server:

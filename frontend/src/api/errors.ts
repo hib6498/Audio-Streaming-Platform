@@ -71,6 +71,8 @@ const MESSAGES: Record<string, string> = {
   NOT_FOUND: "That could not be found.",
   METHOD_NOT_ALLOWED: "That action is not available.",
   INVALID_TRACK_STATE: "That track is not in a state that allows this.",
+  UPSTREAM_UNAVAILABLE: "That service is unavailable right now. Please try again.",
+  UPSTREAM_TIMEOUT: "That took too long. Please try again.",
   AUTH_UNAVAILABLE: "The user service is unavailable right now. Please try again.",
   UNEXPECTED_RESPONSE: "The server sent something unexpected. Check that the API URLs are correct.",
   TRACK_NOT_READY: "That track is not ready yet.",
