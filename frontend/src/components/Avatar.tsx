@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@sglara/cn";
 import colorFromName from "@/lib/colorFromName";
-import { resolveAuthUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 import type { UserRef } from "@/api/types";
 
 type AvatarSize = "small" | "medium" | "large";
@@ -45,7 +45,7 @@ const Avatar: React.FC<AvatarProps> = ({
 
   // The server always sends an avatar URL (a default image if none was set).
   // Initials are only the fallback when the image fails to load.
-  const src = resolveAuthUrl(user.avatarUrl);
+  const src = resolveApiUrl(user.avatarUrl);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = !!src && failedSrc !== src;
 

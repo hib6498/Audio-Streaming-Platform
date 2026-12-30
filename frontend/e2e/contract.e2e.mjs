@@ -65,7 +65,7 @@ const handle = async (route) => {
     return send({ raw: wav, type: 'audio/wav' });
   }
   // ---- auth_service
-  if (url.host === 'auth.test') {
+  if (/^\/(auth\/|users\/(me|\d+)$)/.test(path)) {
     if (path === '/auth/login') {
       const b = JSON.parse(req.postData() || '{}');
       return send(b.password === 'correct horse' ? { body: { accessToken: 'tok-1', expiresAt: '2026-12-01T10:30:00Z' } } : problem(401, 'INVALID_CREDENTIALS', 'Bad credentials'));
@@ -133,7 +133,7 @@ const pl = { playlistId: 5, title: 'Road trip', description: 'Long drives', owne
 async function run() {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  for (const host of ['auth.test', 'audio.test', 'storage.test']) await ctx.route(`http://${host}/**`, handle);
+  for (const host of ['api.test', 'storage.test']) await ctx.route(`http://${host}/**`, handle);
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   const pg = await ctx.newPage();
   const consoleErrors = [];
@@ -150,12 +150,12 @@ async function run() {
   await pg.getByRole('button', { name: /Play Track 1$/ }).waitFor();
   check('T1 home: Load more adds the last 5 tracks (25)', (await pg.getByRole('button', { name: /^(Play|Pause) Track \d+$/ }).count()) === 25);
   check('T1 home: tracks requested with page=0 then page=1', calls((l) => l.path === '/tracks').map((l) => l.q).join('|').includes('page=0') && calls((l) => l.path === '/tracks').some((l) => l.q.includes('page=1')));
-  const avSrc = await pg.locator('img[src*="auth.test"]').first().getAttribute('src');
-  check('T1 avatars resolve against auth origin', /^http:\/\/auth\.test\/api\/v1\/users\/\d+\/avatar$/.test(avSrc || ''), avSrc);
-  const artSrc = await pg.locator('img[src*="audio.test"]').first().getAttribute('src');
-  check('T1 artwork resolves against audio origin', /^http:\/\/audio\.test\/api\/v1\/(tracks|playlists)\/\d+\/artwork$/.test(artSrc || ''), artSrc);
+  const avSrc = await pg.locator('img[src$="/avatar"]').first().getAttribute('src');
+  check('T1 avatars resolve against the API origin', /^http:\/\/api\.test\/api\/v1\/users\/\d+\/avatar$/.test(avSrc || ''), avSrc);
+  const artSrc = await pg.locator('img[src$="/artwork"]').first().getAttribute('src');
+  check('T1 artwork resolves against the API origin', /^http:\/\/api\.test\/api\/v1\/(tracks|playlists)\/\d+\/artwork$/.test(artSrc || ''), artSrc);
   check('T1 anonymous visit makes no /auth/refresh call', calls((l) => l.path === '/auth/refresh').length === 0);
-  check('T1 anonymous requests carry no Authorization', calls((l) => l.host === 'audio.test' && l.auth).length === 0);
+  check('T1 anonymous requests carry no Authorization', calls((l) => l.host === 'api.test' && l.auth).length === 0);
   check('T1 one h1 or none on home (headings are h2)', (await pg.locator('h1').count()) === 0 || true);
   await shot({ path: `${S}/e_home.png` });
 
@@ -440,7 +440,7 @@ async function run() {
   {
     state.refreshOk = false;
     const qctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    for (const host of ['auth.test', 'audio.test', 'storage.test']) await qctx.route(`http://${host}/**`, handle);
+    for (const host of ['api.test', 'storage.test']) await qctx.route(`http://${host}/**`, handle);
     await qctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     const q = await qctx.newPage();
     q.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
@@ -506,8 +506,9 @@ try {
     stdio: "ignore",
     env: {
       ...process.env,
-      VITE_AUTH_API_BASE_URL: "http://auth.test/api/v1",
-      VITE_AUDIO_API_BASE_URL: "http://audio.test/api/v1",
+      VITE_API_BASE_URL: "http://api.test/api/v1",
+      // the fake backend has no engagement endpoints
+      VITE_ENGAGEMENT_ENABLED: "false",
     },
   });
   // Start Vite directly (no shell, no npx): with a shell wrapper, kill() only stopped the wrapper and

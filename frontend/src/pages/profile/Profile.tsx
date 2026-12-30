@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import DescriptionEditor from "@/components/DescriptionEditor";
-import { resolveAuthUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 import Layover from "@/components/Layover";
 import EntityHeader from "@/components/EntityHeader";
 import Icon from "@/components/Icon";
@@ -83,7 +83,7 @@ const Profile: React.FC = () => {
       )}
 
       <EntityHeader
-        backdrop={resolveAuthUrl(user.avatarUrl)}
+        backdrop={resolveApiUrl(user.avatarUrl)}
         media={
           <div className="group relative w-fit shrink-0">
       <Avatar withHover={false} user={user} size="large" />

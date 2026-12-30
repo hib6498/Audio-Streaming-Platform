@@ -1,30 +1,22 @@
 /**
  * `avatarUrl` and `artworkUrl` are server-relative paths. The contract says to
- * resolve them against the origin of the service that served them and to use
+ * resolve them against the origin of the API that served them and to use
  * them as given (never rebuild them from ids).
  */
 
-export const AUTH_BASE_URL: string = import.meta.env.VITE_AUTH_API_BASE_URL ?? "";
-export const AUDIO_BASE_URL: string =
-  import.meta.env.VITE_AUDIO_API_BASE_URL ?? "";
+/** The gateway, which fronts every service. Relative by default, so the app and the API share an origin. */
+export const API_BASE_URL: string =
+  import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
-/** Empty when the engagement service is not set up; its features are then hidden. */
-export const ENGAGEMENT_BASE_URL: string =
-  import.meta.env.VITE_ENGAGEMENT_API_BASE_URL ?? "";
+/** Set to "false" when the engagement service is not running; its features are then hidden. */
+export const ENGAGEMENT_ENABLED: boolean =
+  import.meta.env.VITE_ENGAGEMENT_ENABLED !== "false";
 
-const originOf = (baseUrl: string): string =>
-  new URL(baseUrl, window.location.origin).origin;
-
-const resolve = (path: string | null | undefined, baseUrl: string) =>
-  path ? new URL(path, originOf(baseUrl)).toString() : undefined;
-
-/** Avatars come from the auth service. */
-export const resolveAuthUrl = (path: string | null | undefined) =>
-  resolve(path, AUTH_BASE_URL);
-
-/** Artwork comes from the audio service. */
-export const resolveAudioUrl = (path: string | null | undefined) =>
-  resolve(path, AUDIO_BASE_URL);
+/** For avatars and artwork. */
+export const resolveApiUrl = (path: string | null | undefined) =>
+  path
+    ? new URL(path, new URL(API_BASE_URL, window.location.origin)).toString()
+    : undefined;
 
 /**
  * Adds a cache-busting query to a server-relative path. Used once, after the

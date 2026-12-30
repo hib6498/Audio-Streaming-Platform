@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ENGAGEMENT_BASE_URL } from "@/api/urls";
+import { ENGAGEMENT_ENABLED } from "@/api/urls";
 import { getTrackStats } from "@/services/engagementService";
 import useAuth from "./useAuth";
 
@@ -10,7 +10,7 @@ const useTrackStats = (trackId: number) => {
   const query = useQuery({
     queryKey,
     queryFn: () => getTrackStats(trackId),
-    enabled: isReady && ENGAGEMENT_BASE_URL !== "",
+    enabled: isReady && ENGAGEMENT_ENABLED,
     staleTime: 30_000,
     retry: false,
   });

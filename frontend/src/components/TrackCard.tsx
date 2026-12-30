@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Track, UserRef } from "@/api/types";
-import { resolveAudioUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 import { messageFor } from "@/api/errors";
 import AddToPlaylistButton from "./AddToPlaylistButton";
 import DropdownMenu from "./DropdownMenu";
@@ -122,7 +122,7 @@ const TrackCard: React.FC<TrackCardProps> = ({
       )}
     >
       <div className="relative size-14 shrink-0 sm:size-16">
-        <Cover src={resolveAudioUrl(track.artworkUrl)} className="size-full rounded-lg" />
+        <Cover src={resolveApiUrl(track.artworkUrl)} className="size-full rounded-lg" />
         <button
           type="button"
           onClick={isCurrent ? toggle : playTrack}

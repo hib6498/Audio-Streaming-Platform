@@ -4,7 +4,7 @@ import usePagedQuery from "@/hooks/usePagedQuery";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { useRef, useState } from "react";
 import type { PublicUser } from "@/api/types";
-import { resolveAuthUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 import Avatar from "@/components/Avatar";
 import TrackCard from "@/components/TrackCard";
 import { getTracksForUser } from "@/services/trackService";
@@ -120,7 +120,7 @@ const ArtistPage: React.FC = () => {
       )}
 
       <EntityHeader
-        backdrop={resolveAuthUrl(shownUser.avatarUrl)}
+        backdrop={resolveApiUrl(shownUser.avatarUrl)}
         media={
           isOwner ? (
             <div className="group relative w-fit shrink-0">

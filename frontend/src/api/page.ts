@@ -12,8 +12,8 @@ export class UnexpectedResponseError extends Error {
 }
 
 const BASE_URL_HINT =
-  "Check VITE_AUTH_API_BASE_URL / VITE_AUDIO_API_BASE_URL in frontend/.env " +
-  "(they must include /api/v1) and that both services are running.";
+  "Check that the gateway and the services are running, and VITE_API_BASE_URL " +
+  "in frontend/.env if you set it (it must include /api/v1).";
 
 /**
  * Every list endpoint answers with `{ items, page, size, totalItems, totalPages }`.

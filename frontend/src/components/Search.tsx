@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "@sglara/cn";
 import type { Track, UserRef } from "@/api/types";
-import { resolveAudioUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 import useDebouncedSearch from "@/hooks/useDebouncedSearch";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
 import { getSuggestions } from "@/services/searchService";
@@ -217,7 +217,7 @@ const Search: React.FC = () => {
                 <p aria-hidden="true" className={heading}>Songs</p>
                 {tracks.map((track, i) => (
                   <div key={track.trackId} {...optionProps(i)}>
-                    <Cover src={resolveAudioUrl(track.artworkUrl)} className="size-10 shrink-0 rounded-md" />
+                    <Cover src={resolveApiUrl(track.artworkUrl)} className="size-10 shrink-0 rounded-md" />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{track.title}</span>
                       <span className="block truncate text-xs text-fg-muted">

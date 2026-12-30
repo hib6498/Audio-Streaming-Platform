@@ -19,12 +19,13 @@ Ripple is an audio streaming platform. Artists sign up, upload tracks, and organ
 | Engagement service | `engagement_service/` | Spring Boot. Listener activity such as likes and plays | 8100 |
 | Common library | `common/` | Infrastructure shared by the Spring services: security, outbox, rate limiting | none |
 | Transcoding worker | `transcoding/` | Python. Converts uploaded audio in the background | none |
-| Config server | `config/` | Spring Cloud Config. Serves configuration to both Spring services | 8888 |
+| Config server | `config/` | Spring Cloud Config. Serves configuration to the Spring services | 8888 |
+| API gateway | `gateway/` | Single entry point that routes `/api/v1` to the services | 8000 |
 | Frontend | `frontend/` | React + Vite web app | 5173 |
 
 It also needs four pieces of infrastructure, which `docker-compose.yml` provides: **PostgreSQL** (host port 5433), **RabbitMQ** (5672, management UI on 15672), **Garage**, an S3-compatible object store (3900), and **Redis** (6379).
 
-The API base URLs are `http://localhost:8080/api/v1` (auth) and `http://localhost:8090/api/v1` (audio).
+Clients call every API through the gateway at `http://localhost:8000/api/v1`.
 
 ---
 
@@ -157,7 +158,7 @@ cp frontend/.env.example frontend/.env
 
 In `transcoding/.env`, set `S3_ACCESS_KEY` and `S3_SECRET_KEY` to the Garage pair from step 1. The other defaults work with Docker Compose. If you run the worker outside Docker, change `RABBITMQ_URL` to `amqp://guest:guest@localhost:5672` and `S3_ENDPOINT` to `http://localhost:3900`.
 
-The frontend defaults already point at `localhost:8080` and `localhost:8090`.
+The frontend sends every API call to `/api/v1`, which its dev server forwards to the API gateway on port 8000.
 
 ### 5. Start the infrastructure and create the databases and buckets
 
@@ -202,7 +203,13 @@ docker compose up -d transcoder
 # 3. auth service
 ./gradlew :auth_service:bootRun
 
-# 4. frontend
+# 4. engagement service (likes and play counts)
+./gradlew :engagement_service:bootRun
+
+# 5. API gateway
+./gradlew :gateway:bootRun
+
+# 6. frontend
 cd frontend && npm install && npm run dev
 ```
 
@@ -241,7 +248,8 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 | RabbitMQ management UI | <http://localhost:15672> (`guest` / `guest`) |
 | Build a service image (from the repository root) | `docker build -f audio_service/Dockerfile .` |
 | Run the common module tests | `./gradlew :common:test` |
-| Show likes and plays in the UI | set `VITE_ENGAGEMENT_API_BASE_URL` in `frontend/.env` |
+| Hide likes and plays in the UI | set `VITE_ENGAGEMENT_ENABLED=false` in `frontend/.env` |
+| Run the gateway tests | `./gradlew :gateway:test` |
 | Run the engagement service | `./gradlew :engagement_service:bootRun` (API on 8100, health and metrics on 8101) |
 | Send the existing catalog to the engagement service | start engagement_service once, then start audio_service with `catalog.backfill.on-startup=true` |
 | Run the audio service tests | `./gradlew :audio_service:test` (needs Docker for the container-based tests) |

@@ -2,7 +2,7 @@ import { useRef, useState, useEffect, type ReactNode } from "react";
 import type { Track } from "@/api/types";
 import { messageFor } from "@/api/errors";
 import { getTrackStreamUrl } from "@/services/trackService";
-import { ENGAGEMENT_BASE_URL } from "@/api/urls";
+import { ENGAGEMENT_ENABLED } from "@/api/urls";
 import { recordPlay } from "@/services/engagementService";
 import { advance, newListen } from "./listen";
 import MusicPlayerContext from "./MusicPlayerContext";
@@ -73,7 +73,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       const current = trackRef.current;
       if (!current || !advance(listen, a.currentTime, a.duration, a.seeking)) return;
       // a lost play report must never disturb playback
-      if (ENGAGEMENT_BASE_URL) {
+      if (ENGAGEMENT_ENABLED) {
         recordPlay(current.trackId, listen.playId).catch(() => undefined);
       }
     };

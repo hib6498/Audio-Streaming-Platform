@@ -14,7 +14,7 @@ export interface Page<T> {
 export interface UserRef {
   userId: number;
   displayName: string;
-  /** Server-relative path on the auth service. Resolve with `resolveAuthUrl`. */
+  /** Server-relative path. Resolve with `resolveApiUrl`. */
   avatarUrl: string;
 }
 
@@ -49,7 +49,7 @@ export interface Track {
   createdAt: string;
   owner: UserRef;
   featuredArtists: UserRef[];
-  /** Server-relative path on the audio service. Resolve with `resolveAudioUrl`. */
+  /** Server-relative path. Resolve with `resolveApiUrl`. */
   artworkUrl: string;
   /** Only set when `status` is `FAILED` and the caller is the owner. */
   failureReason: string | null;

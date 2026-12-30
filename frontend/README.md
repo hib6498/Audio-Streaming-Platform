@@ -19,9 +19,8 @@ Copy `.env.example` to `.env`:
 
 | Variable | Meaning |
 |---|---|
-| `VITE_AUTH_API_BASE_URL` | `auth_service` base, including `/api/v1` |
-| `VITE_AUDIO_API_BASE_URL` | `audio_service` base, including `/api/v1` |
-| `VITE_ENGAGEMENT_API_BASE_URL` | `engagement_service` base, including `/api/v1`. Leave unset to hide likes |
+| `VITE_API_BASE_URL` | API gateway base, including `/api/v1`. The default, `/api/v1`, goes through the dev server's proxy to port 8000 |
+| `VITE_ENGAGEMENT_ENABLED` | `false` hides likes, for when `engagement_service` is not running |
 
 ## API Contract v1
 
@@ -30,10 +29,10 @@ The client follows `API_CONTRACT.md`. Where things live:
 | Folder / file | Job |
 |---|---|
 | `src/api/types.ts` | Types for every request and response (`Page<T>`, `Track`, `Playlist`, `UserRef`, ...) |
-| `src/api/client.ts` | One axios factory for both services: bearer token, refresh-and-retry on `TOKEN_EXPIRED`, never for `/auth/*` |
+| `src/api/client.ts` | One axios factory for every service: bearer token, refresh-and-retry on `TOKEN_EXPIRED`, never for `/auth/*` |
 | `src/api/session.ts` | Access token storage and the single shared refresh (the refresh token is single use) |
 | `src/api/errors.ts` | `getProblem`, `messageFor`, `fieldErrors`: branch on the error `code`, never on `detail` |
-| `src/api/urls.ts` | `resolveAuthUrl` / `resolveAudioUrl` for `avatarUrl` / `artworkUrl` (server-relative paths) |
+| `src/api/urls.ts` | `resolveApiUrl` for `avatarUrl` / `artworkUrl` (server-relative paths) |
 | `src/hooks/usePagedQuery.ts` | Loads the page envelope with a "Load more" button |
 | `src/services/*` | One function per endpoint |
 

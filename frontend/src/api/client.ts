@@ -3,7 +3,7 @@ import axios, {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { AUDIO_BASE_URL, AUTH_BASE_URL, ENGAGEMENT_BASE_URL } from "./urls";
+import { API_BASE_URL } from "./urls";
 import {
   getAccessToken,
   notifySessionLost,
@@ -82,10 +82,10 @@ export const createApiClient = (
 };
 
 /** auth_service: needs the refresh cookie, so credentials are sent. */
-export const authApi = createApiClient(AUTH_BASE_URL, true);
+export const authApi = createApiClient(API_BASE_URL, true);
 
 /** audio_service: bearer token only, no cookies. */
-export const audioApi = createApiClient(AUDIO_BASE_URL, false);
+export const audioApi = createApiClient(API_BASE_URL, false);
 
 /** engagement_service: bearer token only, no cookies. */
-export const engagementApi = createApiClient(ENGAGEMENT_BASE_URL, false);
+export const engagementApi = createApiClient(API_BASE_URL, false);

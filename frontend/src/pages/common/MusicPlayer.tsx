@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import FieldError from "@/components/FieldError";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
 import QueuePanel from "./QueuePanel";
-import { resolveAudioUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 
 const fmt = (s: number) => {
   if (!Number.isFinite(s) || s < 0) return "0:00";
@@ -51,7 +51,7 @@ export const MusicPlayer = () => {
         : "")
     : null;
 
-  const artwork = resolveAudioUrl(current?.artworkUrl);
+  const artwork = resolveApiUrl(current?.artworkUrl);
   const progress = duration ? (currentTime / duration) * 100 : 0;
 
   // While the slider is being dragged only the preview moves. The audio keeps

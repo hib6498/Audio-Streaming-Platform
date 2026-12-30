@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { resolveAudioUrl } from "@/api/urls";
+import { resolveApiUrl } from "@/api/urls";
 import { messageFor } from "@/api/errors";
 import {
   deletePlaylist,
@@ -65,7 +65,7 @@ const Playlist: React.FC = () => {
   }
 
   const data = playlist.data;
-  const artwork = resolveAudioUrl(data.artworkUrl);
+  const artwork = resolveApiUrl(data.artworkUrl);
   const isOwner = data.owner.userId === user?.userId;
 
   const remove = async (trackId: number) => {

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { AUTH_BASE_URL } from "./urls";
+import { API_BASE_URL } from "./urls";
 import type { TokenResponse } from "./types";
 
 const TOKEN_KEY = "aT";
@@ -42,7 +42,7 @@ let inflight: Promise<TokenResponse> | null = null;
  */
 export const refreshAccessToken = (): Promise<TokenResponse> => {
   inflight ??= axios
-    .post<TokenResponse>(`${AUTH_BASE_URL}/auth/refresh`, null, {
+    .post<TokenResponse>(`${API_BASE_URL}/auth/refresh`, null, {
       withCredentials: true,
     })
     .then(({ data }) => {
