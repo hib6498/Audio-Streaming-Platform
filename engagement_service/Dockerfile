@@ -9,6 +9,7 @@ COPY common common
 COPY auth_service/build.gradle auth_service/
 COPY audio_service/build.gradle audio_service/
 COPY engagement_service/build.gradle engagement_service/
+COPY gateway/build.gradle gateway/
 COPY engagement_service/src engagement_service/src
 # bootJar only: `build` also makes a *-plain.jar, and two jars cannot be copied to one name below
 RUN ./gradlew :engagement_service:bootJar --no-daemon && rm -f engagement_service/build/libs/*-plain.jar
