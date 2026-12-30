@@ -48,6 +48,9 @@ const IconButton: React.FC<
   </button>
 );
 
+const menuItem =
+  "flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left font-semibold transition-colors hover:bg-hover";
+
 const STATUS_LABEL: Partial<Record<Track["status"], string>> = {
   DRAFT: "Waiting for the file",
   ENCODING: "Processing",
@@ -66,7 +69,7 @@ const TrackCard: React.FC<TrackCardProps> = ({
   playTrack,
 }) => {
   const { user } = useAuth();
-  const { track: current, playing, toggle } = useMusicPlayer();
+  const { track: current, playing, toggle, addToQueue, queueNext } = useMusicPlayer();
   const [showDropdown, setShowDropdown] = useState<boolean>(false);
   const { playlists, addTrackToPlaylist, createNewPlaylist } = usePlaylists();
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState<boolean>(false);
@@ -248,6 +251,29 @@ const TrackCard: React.FC<TrackCardProps> = ({
           showDropdown={showDropdown}
           closeDropdown={() => setShowDropdown(false)}
         >
+          <button
+            type="button"
+            className={menuItem}
+            onClick={() => {
+              queueNext(track);
+              setShowDropdown(false);
+            }}
+          >
+            <Icon name="next" className="size-4.5" />
+            Play next
+          </button>
+          <button
+            type="button"
+            className={menuItem}
+            onClick={() => {
+              addToQueue(track);
+              setShowDropdown(false);
+            }}
+          >
+            <Icon name="queue" className="size-4.5" />
+            Add to queue
+          </button>
+          <hr className="border-line" />
           {!user ? (
             <p className="p-1 text-fg-muted">
               <Link to="/login" className="font-semibold text-accent underline underline-offset-4">

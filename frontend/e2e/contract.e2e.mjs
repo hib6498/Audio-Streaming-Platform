@@ -436,6 +436,55 @@ async function run() {
       if (['/', '/upload', '/login'].includes(path)) await shot({ path: `${S}/e_${w}_${path === '/' ? 'home' : path.slice(1)}.png` });
     }
   }
+  // T-queue: an anonymous listener; the fake audio lasts 0.1 s, so tracks end by themselves
+  {
+    state.refreshOk = false;
+    const qctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    for (const host of ['auth.test', 'audio.test', 'storage.test']) await qctx.route(`http://${host}/**`, handle);
+    await qctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    const q = await qctx.newPage();
+    q.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
+    await q.goto(ORIGIN);
+    await q.getByRole('button', { name: /Play Track 25/ }).waitFor();
+    const fromMenu = async (index, item) => {
+      await q.getByRole('button', { name: 'Add to playlist' }).nth(index).click();
+      await q.getByRole('button', { name: item }).click();
+    };
+    const queued = () => q.getByRole('list', { name: 'Up next' }).getByRole('listitem').allInnerTexts();
+    const titles = async () => (await queued()).map((text) => text.split('\n')[0]);
+    await fromMenu(2, 'Add to queue');
+    await fromMenu(3, 'Play next');
+    await q.getByRole('button', { name: 'Queue', exact: true }).click();
+    check('Q play next goes ahead of add to queue', (await titles()).join() === 'Track 22,Track 23', await titles());
+    await q.getByRole('button', { name: 'Move Track 23 up' }).click();
+    check('Q entries can be reordered', (await titles()).join() === 'Track 23,Track 22', await titles());
+    await q.reload();
+    await q.getByRole('button', { name: 'Queue', exact: true }).click();
+    check('Q the queue survives a reload', (await titles()).join() === 'Track 23,Track 22', await titles());
+    await q.getByRole('button', { name: 'Close queue' }).click();
+    const played = () => state.log.filter((l) => l.path.endsWith('/stream-url') && l.m === 'GET').map((l) => l.path.split('/')[2]);
+    let mark = played().length;
+    await q.getByRole('button', { name: /Play Track 25/ }).click();
+    await q.waitForTimeout(1500);
+    check('Q each queued track starts when the one before ends', played().slice(mark).join() === '25,23,22', played().slice(mark));
+    check('Q played entries leave the queue', await q.getByRole('button', { name: 'Next track' }).isDisabled());
+    mark = played().length;
+    await q.getByRole('button', { name: 'Previous track' }).click();
+    await q.waitForTimeout(1500);
+    check('Q previous goes back, then playback returns', played().slice(mark).join() === '23,22', played().slice(mark));
+    await fromMenu(4, 'Add to queue');
+    await q.setViewportSize({ width: 375, height: 740 });
+    await q.getByRole('button', { name: 'Queue', exact: true }).click();
+    check('Q no horizontal overflow at 375px', !(await q.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)));
+    if (S) {
+      await q.waitForTimeout(600); // let the panel finish fading in
+      await q.screenshot({ path: `${S}/queue_375.png` });
+    }
+    await q.getByRole('button', { name: 'Remove Track 21 from the queue' }).click();
+    check('Q entries can be removed', (await q.getByText('The queue is empty').count()) === 1);
+    await qctx.close();
+  }
+
   check('T14 no console or page errors', consoleErrors.length === 0, consoleErrors.join(' | '));
   console.log(`\n${results.filter(Boolean).length}/${results.length} passed`);
   await browser.close();

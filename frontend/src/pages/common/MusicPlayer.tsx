@@ -1,10 +1,11 @@
 import type { CSSProperties } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { cn } from "@sglara/cn";
 import Cover from "@/components/Cover";
 import Icon from "@/components/Icon";
 import FieldError from "@/components/FieldError";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
+import QueuePanel from "./QueuePanel";
 import { resolveAudioUrl } from "@/api/urls";
 
 const fmt = (s: number) => {
@@ -13,6 +14,9 @@ const fmt = (s: number) => {
   const sec = Math.floor(s % 60);
   return `${m}:${String(sec).padStart(2, "0")}`;
 };
+
+const skipButton =
+  "flex size-9 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 const fillOf = (percent: number): CSSProperties =>
   ({ "--fill": `${Math.min(100, Math.max(0, percent))}%` }) as CSSProperties;
@@ -29,7 +33,13 @@ export const MusicPlayer = () => {
     volume,
     setVolume,
     error,
+    upNext,
+    hasPrevious,
+    next,
+    previous,
   } = useMusicPlayer();
+  const [showQueue, setShowQueue] = useState(false);
+  const closeQueue = useCallback(() => setShowQueue(false), []);
 
   const current = track ?? null;
 
@@ -109,6 +119,7 @@ export const MusicPlayer = () => {
       )}
 
       <div className="relative h-20 shrink-0 border-t border-line bg-panel/95 backdrop-blur-xl">
+        {showQueue && <QueuePanel onClose={closeQueue} />}
         {error && (
           <div role="alert" className="absolute bottom-full left-4 right-4 mb-2">
             <FieldError className="w-fit rounded-lg border border-danger/40 bg-panel px-3 py-2">
@@ -140,7 +151,17 @@ export const MusicPlayer = () => {
           </div>
 
           {/* Transport */}
-          <div className="flex min-w-0 items-center gap-3 md:order-none">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2 md:order-none">
+            <button
+              type="button"
+              onClick={() => void previous()}
+              aria-label="Previous track"
+              disabled={!current && !hasPrevious}
+              // narrow screens keep the room for the title; full screen has space for it
+              className={cn(skipButton, !isFullscreen && "max-sm:hidden")}
+            >
+              <Icon name="previous" className="size-5" />
+            </button>
             <button
               type="button"
               onClick={toggle}
@@ -149,6 +170,16 @@ export const MusicPlayer = () => {
               className="flex size-11 shrink-0 items-center justify-center rounded-full bg-fg text-canvas transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
             >
               <Icon name={playing ? "pause" : "play"} className="size-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void next()}
+              aria-label="Next track"
+              disabled={upNext.length === 0}
+              className={skipButton}
+            >
+              <Icon name="next" className="size-5" />
             </button>
 
             <div className="flex min-w-0 flex-1 items-center gap-2 max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:-translate-y-1/2 max-md:px-0">
@@ -177,7 +208,17 @@ export const MusicPlayer = () => {
           </div>
 
           {/* Volume and view */}
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setShowQueue((open) => !open)}
+              aria-label="Queue"
+              aria-expanded={showQueue}
+              className="flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-sm text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+            >
+              <Icon name="queue" />
+              {upNext.length > 0 && <span aria-hidden="true">{upNext.length}</span>}
+            </button>
             <div className="hidden items-center gap-2 md:flex">
               <Icon name="volume" className="text-fg-muted" />
               <input
