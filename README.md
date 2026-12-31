@@ -241,6 +241,18 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 
 ---
 
+## Running the services in Docker
+
+Instead of starting the services and the gateway yourself, Compose can run them all. Do the infrastructure and storage setup above first, and stop anything running from the IDE.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.services.yml up -d --build
+```
+
+The frontend still runs with `npm run dev`.
+
+---
+
 ## Deploying behind the gateway
 
 - Make only port 8000 public. The services trust forwarding headers from private network addresses, so a client that reaches one directly can get around the rate limits. Keep the management ports private too.

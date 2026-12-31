@@ -1,0 +1,67 @@
+# Runs the services in Docker too, instead of from the IDE. Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.services.yml up -d --build
+
+# The config repo points at localhost, which inside a container is the container itself.
+# Environment variables take precedence over what the config server sends.
+x-environment: &environment
+  CONFIG_SERVER_URL: "http://config-server:8888"
+  SPRING_RABBITMQ_HOST: "rabbit-mq"
+  SPRING_DATA_REDIS_HOST: "redis"
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    config-server:
+      condition: service_started
+    postgres:
+      condition: service_healthy
+    rabbit-mq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+# Only the management ports are published, for Prometheus. The APIs are reached through the gateway.
+services:
+  auth-service:
+    <<: *service
+    build:
+      context: "."
+      dockerfile: "auth_service/Dockerfile"
+    environment:
+      <<: *environment
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/auth_service"
+      SPRING_CLOUD_AWS_S3_ENDPOINT: "http://garage:3900"
+    ports:
+      - "8081:8081"
+
+  audio-service:
+    <<: *service
+    build:
+      context: "."
+      dockerfile: "audio_service/Dockerfile"
+    environment:
+      <<: *environment
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/audio_service"
+      SPRING_CLOUD_AWS_S3_ENDPOINT: "http://garage:3900"
+      # presigned URLs are opened by the browser, which cannot resolve "garage"
+      S3_PUBLIC_ENDPOINT: "http://localhost:3900"
+      AUTH_SERVICE_BASE_URL: "http://auth-service:8080/api/v1"
+    ports:
+      - "8091:8091"
+
+  engagement-service:
+    <<: *service
+    build:
+      context: "."
+      dockerfile: "engagement_service/Dockerfile"
+    environment:
+      <<: *environment
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/engagement_service"
+    ports:
+      - "8101:8101"
+
+  gateway:
+    environment:
+      AUTH_SERVICE_URL: "http://auth-service:8080"
+      AUDIO_SERVICE_URL: "http://audio-service:8090"
+      ENGAGEMENT_SERVICE_URL: "http://engagement-service:8100"
