@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [audio_service, auth_service]
+        service: [audio_service, auth_service, common, engagement_service, gateway]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
