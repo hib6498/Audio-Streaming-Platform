@@ -10,6 +10,8 @@ npm run dev         # dev server
 npm run lint        # ESLint
 npm run typecheck   # tsc -b
 npm run build       # typecheck + production build
+npm test            # unit and component tests
+npm run test:coverage # the same, with a coverage report
 npm run test:e2e    # browser test against a fake backend that follows the contract
 ```
 
