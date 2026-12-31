@@ -92,7 +92,7 @@ Counts are kept in Redis. Each limit can be changed with `rate-limit.<name>.capa
 | `upload` | new uploads by one user | 20 per hour | allows |
 | `image-upload` | artwork or avatar changes by one user | 10 per hour | allows |
 
-Behind a proxy, set `server.forward-headers-strategy` and have the proxy overwrite incoming forwarded headers. Otherwise every caller shares the proxy's address, or can fake their own.
+Behind a proxy, set `server.request.header.forwarded.strategy` and have the proxy overwrite incoming forwarded headers. Otherwise every caller shares the proxy's address, or can fake their own.
 
 ### Response cache
 
@@ -233,7 +233,7 @@ These need no login. All take `q` (2 to 50 characters) and match track titles an
 - `GET /api/v1/search/suggest?q=` returns up to 5 tracks and 5 artists.
 - `GET /api/v1/search/tracks?q=&page=&size=` and `GET /api/v1/search/artists?q=&page=&size=` are paged. Direct matches come first, then related ones. Very common words are cut off at a few hundred results.
 
-Anonymous callers share one limit per IP address. Behind a proxy, set `server.forward-headers-strategy` so that the address is the caller's.
+Anonymous callers share one limit per IP address. Behind a proxy, set `server.request.header.forwarded.strategy` so that the address is the caller's.
 
 ### Artist picker search
 

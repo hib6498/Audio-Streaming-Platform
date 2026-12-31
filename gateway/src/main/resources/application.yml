@@ -38,7 +38,10 @@ spring:
 server:
   port: 8000
   # stops a cloud platform default from taking the client address from a request header
-  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
 
 logging:
   pattern:
