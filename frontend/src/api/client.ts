@@ -6,6 +6,8 @@ import axios, {
 import { API_BASE_URL } from "./urls";
 import {
   getAccessToken,
+  isSessionRejected,
+  needsRefresh,
   notifySessionLost,
   refreshAccessToken,
 } from "./session";
@@ -29,11 +31,19 @@ export const createApiClient = (
 ): AxiosInstance => {
   const instance = axios.create({ baseURL, withCredentials });
 
-  instance.interceptors.request.use((config) => {
-    const token = getAccessToken();
-    if (token && !isAuthPath(config.url)) {
-      config.headers.Authorization = `Bearer ${token}`;
+  instance.interceptors.request.use(async (config) => {
+    if (isAuthPath(config.url)) return config;
+
+    if (needsRefresh()) {
+      try {
+        await refreshAccessToken();
+      } catch (error) {
+        // otherwise send what we have; a 401 is handled below
+        if (isSessionRejected(error)) notifySessionLost();
+      }
     }
+    const token = getAccessToken();
+    if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
   });
 
@@ -68,7 +78,9 @@ export const createApiClient = (
       try {
         const { accessToken } = await refreshAccessToken();
         original.headers.Authorization = `Bearer ${accessToken}`;
-      } catch {
+      } catch (refreshError) {
+        // An outage is not a sign-out: report it and keep the session.
+        if (!isSessionRejected(refreshError)) return Promise.reject(refreshError);
         // The session is gone. Public endpoints still work without a token, so
         // retry once anonymously; login-only endpoints will answer 401 again.
         notifySessionLost();

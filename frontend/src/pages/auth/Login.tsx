@@ -20,11 +20,11 @@ const Login: React.FC = () => {
     setIsPending(true);
     setMessage(null);
     try {
-      const { accessToken } = await loginUser({
+      const session = await loginUser({
         username: String(form.get("username") ?? ""),
         password: String(form.get("password") ?? ""),
       });
-      await login(accessToken, "/");
+      await login(session, "/");
     } catch (error) {
       setMessage(messageFor(error, "Could not log in. Please try again."));
     } finally {

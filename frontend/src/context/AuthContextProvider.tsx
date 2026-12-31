@@ -6,23 +6,21 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import type { CurrentUser } from "@/api/types";
+import type { CurrentUser, TokenResponse } from "@/api/types";
 import { bustCache } from "@/api/urls";
 import {
   clearAccessToken,
-  getAccessToken,
+  isSessionRejected,
   onSessionLost,
-  refreshAccessToken,
-  setAccessToken,
+  setSession,
+  USER_CACHE_KEY,
 } from "@/api/session";
 import { getCurrentUser, logoutUser } from "@/services/authService";
 import AuthContext from "./AuthContext";
 
-const CACHE_KEY = "cache-user";
-
 const readCachedUser = (): CurrentUser | null => {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(USER_CACHE_KEY);
     return raw ? (JSON.parse(raw) as CurrentUser) : null;
   } catch {
     return null;
@@ -31,8 +29,8 @@ const readCachedUser = (): CurrentUser | null => {
 
 const writeCachedUser = (user: CurrentUser | null): void => {
   try {
-    if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user));
-    else localStorage.removeItem(CACHE_KEY);
+    if (user) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_CACHE_KEY);
   } catch {
     // Storage can be blocked; the cache is only a convenience.
   }
@@ -64,8 +62,8 @@ const AuthContextProvider: React.FC<{ children: ReactNode }> = ({
   }, [setUser]);
 
   const login = useCallback(
-    async (token: string, navigateTo: string | null): Promise<void> => {
-      setAccessToken(token);
+    async (session: TokenResponse, navigateTo: string | null): Promise<void> => {
+      setSession(session);
       try {
         setUser(await getCurrentUser());
       } catch (error) {
@@ -98,22 +96,34 @@ const AuthContextProvider: React.FC<{ children: ReactNode }> = ({
     return () => onSessionLost(null);
   }, [endSession, navigate]);
 
-  // First load: validate the stored session against the server.
+  // Signing in or out in another tab applies here too.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== USER_CACHE_KEY) return;
+      const next = readCachedUser();
+      // a token of the previous account must not be used for the next one
+      if (next?.userId !== userRef.current?.userId) clearAccessToken();
+      userRef.current = next;
+      setUserState(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // First load: restore the session of a returning user.
   useEffect(() => {
     let cancelled = false;
 
     const init = async () => {
       try {
-        if (!getAccessToken()) {
-          // No token. Only a returning user (cached profile) can have a refresh
-          // cookie, so anonymous visitors make no pointless refresh call.
-          if (!userRef.current) return;
-          await refreshAccessToken();
-        }
+        // Only a returning user (cached profile) can have a refresh cookie, so
+        // anonymous visitors make no pointless calls.
+        if (!userRef.current) return;
+        // the API client fetches an access token before sending this
         const me = await getCurrentUser();
         if (!cancelled) setUser(me);
-      } catch {
-        if (!cancelled) endSession();
+      } catch (error) {
+        if (!cancelled && isSessionRejected(error)) endSession();
       } finally {
         if (!cancelled) {
           readyRef.current = true;

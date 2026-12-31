@@ -30,7 +30,7 @@ The client follows `API_CONTRACT.md`. Where things live:
 |---|---|
 | `src/api/types.ts` | Types for every request and response (`Page<T>`, `Track`, `Playlist`, `UserRef`, ...) |
 | `src/api/client.ts` | One axios factory for every service: bearer token, refresh-and-retry on `TOKEN_EXPIRED`, never for `/auth/*` |
-| `src/api/session.ts` | Access token storage and the single shared refresh (the refresh token is single use) |
+| `src/api/session.ts` | Access token (in memory) and the refresh, shared between callers and tabs (the refresh token is single use) |
 | `src/api/errors.ts` | `getProblem`, `messageFor`, `fieldErrors`: branch on the error `code`, never on `detail` |
 | `src/api/urls.ts` | `resolveApiUrl` for `avatarUrl` / `artworkUrl` (server-relative paths) |
 | `src/hooks/usePagedQuery.ts` | Loads the page envelope with a "Load more" button |

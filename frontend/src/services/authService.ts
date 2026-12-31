@@ -1,4 +1,5 @@
 import { authApi } from "@/api/client";
+import { withRefreshLock } from "@/api/session";
 import type {
   CurrentUser,
   RegisterResponse,
@@ -22,7 +23,8 @@ const loginUser = async (info: LoginInfo): Promise<TokenResponse> => {
 /** Revokes the refresh cookie. Logging out must never fail, so errors are swallowed. */
 const logoutUser = async (): Promise<void> => {
   try {
-    await authApi.post("/auth/logout");
+    // waits for a running refresh, so that the newest cookie is the one revoked
+    await withRefreshLock(() => authApi.post("/auth/logout"));
   } catch {
     // The local session is cleared either way.
   }

@@ -30,7 +30,9 @@ const ready = Array.from({ length: 25 }, (_, i) => mkTrack(25 - i));
 const page = (items, p, size, all = items) => ({ items: all.slice(p * size, p * size + size), page: p, size, totalItems: all.length, totalPages: Math.max(1, Math.ceil(all.length / size)) });
 const problem = (status, code, detail, extra = {}) => ({ status, body: { type: 'about:blank', title: 'Error', status, detail, instance: '/x', code, ...extra }, problem: true });
 
-const state = { deleted: [], patches: [], playlistPatch: null, playlistDeleted: false, mePatch: null, log: [], refreshOk: true, pollCount: 0, uploadComplete: 0, storagePut: null, patch: null, artworkPut: false, registerMode: 'conflict' };
+const state = { deleted: [], patches: [], playlistPatch: null, playlistDeleted: false, mePatch: null, log: [], refreshOk: true, refreshDown: false, refreshTokens: [], refreshing: 0, mostRefreshing: 0, pollCount: 0, uploadComplete: 0, storagePut: null, patch: null, artworkPut: false, registerMode: 'conflict' };
+
+const inFifteenMinutes = () => new Date(Date.now() + 15 * 60000).toISOString();
 
 const authed = (req) => {
   const h = req.headers()['authorization'];
@@ -68,9 +70,15 @@ const handle = async (route) => {
   if (/^\/(auth\/|users\/(me|\d+)$)/.test(path)) {
     if (path === '/auth/login') {
       const b = JSON.parse(req.postData() || '{}');
-      return send(b.password === 'correct horse' ? { body: { accessToken: 'tok-1', expiresAt: '2026-12-01T10:30:00Z' } } : problem(401, 'INVALID_CREDENTIALS', 'Bad credentials'));
+      return send(b.password === 'correct horse' ? { body: { accessToken: 'tok-1', expiresAt: inFifteenMinutes() } } : problem(401, 'INVALID_CREDENTIALS', 'Bad credentials'));
     }
-    if (path === '/auth/refresh') return send(state.refreshOk ? { body: { accessToken: 'tok-new', expiresAt: '2026-12-01T10:30:00Z' } } : problem(401, 'REFRESH_TOKEN_INVALID', 'no'));
+    if (path === '/auth/refresh') {
+      state.mostRefreshing = Math.max(state.mostRefreshing, ++state.refreshing);
+      await new Promise((done) => setTimeout(done, 100));
+      state.refreshing--;
+      if (state.refreshDown) return send(problem(502, 'UPSTREAM_UNAVAILABLE', 'down'));
+      return send(state.refreshOk ? { body: { accessToken: state.refreshTokens.shift() ?? 'tok-new', expiresAt: inFifteenMinutes() } } : problem(401, 'REFRESH_TOKEN_INVALID', 'no'));
+    }
     if (path === '/auth/logout') return send({ status: 204 });
     if (path === '/auth/register') {
       if (state.registerMode === 'conflict') return send(problem(409, 'USERNAME_TAKEN', 'taken'));
@@ -174,7 +182,7 @@ async function run() {
   await pg.getByRole('button', { name: 'Log in' }).click();
   await pg.getByRole('button', { name: 'Account menu' }).waitFor();
   check('T2 login lands on home with account menu', pg.url() === ORIGIN + '/');
-  check('T2 token stored', (await pg.evaluate(() => localStorage.getItem('aT'))) === 'tok-1');
+  check('T2 token is kept out of storage', (await pg.evaluate(() => localStorage.getItem('aT'))) === null && calls((l) => l.path === '/users/me').at(-1).auth === 'Bearer tok-1');
 
   // T3 account menu via keyboard
   await pg.getByRole('button', { name: 'Account menu' }).focus();
@@ -230,7 +238,7 @@ async function run() {
   check('T7 one letter is not searched', searches().length === 0);
   await picker.pressSequentially('o');
   await pg.getByRole('option', { name: /Bobby/ }).waitFor();
-  check('T7 typing is debounced into one search, with the token', searches().join() === 'bo' && calls((l) => l.path === '/search/users')[0].auth === 'Bearer tok-1', searches().join());
+  check('T7 typing is debounced into one search, with the token', searches().join() === 'bo' && calls((l) => l.path === '/search/users')[0].auth === 'Bearer tok-new', searches().join());
   await picker.press('ArrowDown');
   await picker.press('Enter');
   check('T7 ArrowDown + Enter adds the second result without saving', (await pg.getByRole('button', { name: 'Remove Bobby' }).count()) === 1 && state.patch === null);
@@ -343,40 +351,53 @@ async function run() {
   check('T9 register body has no confirmPassword', !('confirmPassword' in reg) && reg.username === 'ada', JSON.stringify(reg));
   check('T9 USERNAME_TAKEN shown on the username field (aria-describedby)', await pg.getByLabel('Username', { exact: true }).getAttribute('aria-describedby') !== null);
 
-  // T10 session restore with an expired token
-  await pg.evaluate(() => { localStorage.setItem('aT', 'tok-old'); localStorage.setItem('cache-user', JSON.stringify({ userId: 7, username: 'ada', email: 'a@x', displayName: 'Ada', description: null, avatarUrl: '/api/v1/users/7/avatar' })); });
+  // T10 session restore: the first token from the refresh has already expired
+  await pg.evaluate(() => { localStorage.setItem('aT', 'tok-left-over'); localStorage.setItem('cache-user', JSON.stringify({ userId: 7, username: 'ada', email: 'a@x', displayName: 'Ada', description: null, avatarUrl: '/api/v1/users/7/avatar' })); });
+  state.refreshTokens = ['tok-old'];
   const refreshBefore = calls((l) => l.path === '/auth/refresh').length;
   await pg.goto(ORIGIN + '/');
   await pg.getByRole('button', { name: 'Account menu' }).waitFor();
-  await pg.waitForTimeout(400);
-  check('T10 expired token: exactly one refresh, then session restored', calls((l) => l.path === '/auth/refresh').length - refreshBefore === 1);
+  await pg.waitForTimeout(600);
+  check('T10 restore, then one more refresh for the expired token', calls((l) => l.path === '/auth/refresh').length - refreshBefore === 2);
   check('T10 refresh sent without Authorization', calls((l) => l.path === '/auth/refresh').every((l) => !l.auth));
-  check('T10 new token stored', (await pg.evaluate(() => localStorage.getItem('aT'))) === 'tok-new');
-  // refresh failure -> anonymous, no redirect, public pages still load
+  check('T10 retried with the new token', calls((l) => l.path === '/users/me').at(-1).auth === 'Bearer tok-new');
+  check('T10 a token left by an earlier version is removed', (await pg.evaluate(() => localStorage.getItem('aT'))) === null);
+  // two tabs loading at once must take turns with the single-use cookie
+  const other = await ctx.newPage();
+  state.mostRefreshing = 0;
+  await Promise.all([pg.reload(), other.goto(ORIGIN + '/')]);
+  await pg.getByRole('button', { name: 'Account menu' }).waitFor();
+  await other.getByRole('button', { name: 'Account menu' }).waitFor();
+  check('T10 tabs never refresh at the same time', state.mostRefreshing === 1, state.mostRefreshing);
+  await other.close();
+  // an outage is not a sign-out
+  state.refreshDown = true;
+  await pg.goto(ORIGIN + '/');
+  await pg.waitForTimeout(600);
+  check('T10 refresh unavailable: the session is kept', (await pg.getByRole('button', { name: 'Account menu' }).count()) === 1 && (await pg.evaluate(() => localStorage.getItem('cache-user'))) !== null);
+  state.refreshDown = false;
+  // refresh rejected -> anonymous, no redirect, public pages still load
   state.refreshOk = false;
-  await pg.evaluate(() => { localStorage.setItem('aT', 'tok-old'); });
   await pg.goto(ORIGIN + '/');
   await pg.getByRole('button', { name: 'Log in' }).waitFor();
   await pg.getByRole('button', { name: /Play Track 25/ }).waitFor();
   check('T10 dead session: logged out, stays on home, public data still loads', pg.url() === ORIGIN + '/');
   state.refreshOk = true;
 
-  // T11 bad token on a public endpoint
-  await pg.evaluate(() => { localStorage.setItem('aT', 'tok-bad'); localStorage.removeItem('cache-user'); });
-  await pg.goto(ORIGIN + '/');
-  await pg.getByRole('button', { name: /Play Track 25/ }).waitFor();
-  check('T11 invalid token on a public page does not break it', true);
-
-  // T12 logout
-  await pg.evaluate(() => { localStorage.setItem('aT', 'tok-1'); });
+  // T12 logout, seen by a second tab too
   await pg.goto(ORIGIN + '/login');
   await pg.getByLabel('Username or email').fill('ada'); await pg.getByLabel('Password').fill('correct horse');
   await pg.getByRole('button', { name: 'Log in' }).click();
+  await pg.getByRole('button', { name: 'Account menu' }).waitFor();
+  const second = await ctx.newPage();
+  await second.goto(ORIGIN + '/');
+  await second.getByRole('button', { name: 'Account menu' }).waitFor();
   await pg.getByRole('button', { name: 'Account menu' }).click();
   await pg.getByRole('button', { name: 'Log out' }).click();
   await pg.waitForURL(ORIGIN + '/login');
-  await pg.waitForTimeout(300);
-  check('T12 logout calls POST /auth/logout and clears the token', calls((l) => l.path === '/auth/logout').length === 1 && (await pg.evaluate(() => localStorage.getItem('aT'))) === null);
+  await second.getByRole('button', { name: 'Log in' }).waitFor();
+  check('T12 logout calls POST /auth/logout and signs out other tabs', calls((l) => l.path === '/auth/logout').length === 1);
+  await second.close();
 
   // T15 search box and results page
   await pg.setViewportSize({ width: 1280, height: 800 });
@@ -425,7 +446,7 @@ async function run() {
   check('T15 closing returns to the header', !(await box.isVisible()));
 
   // T13 layout at three widths (logged in)
-  await pg.evaluate(() => { localStorage.setItem('aT', 'tok-1'); localStorage.setItem('cache-user', JSON.stringify({ userId: 7, username: 'ada', email: 'a@x', displayName: 'Ada', description: null, avatarUrl: '/api/v1/users/7/avatar' })); });
+  await pg.evaluate(() => { localStorage.setItem('cache-user', JSON.stringify({ userId: 7, username: 'ada', email: 'a@x', displayName: 'Ada', description: null, avatarUrl: '/api/v1/users/7/avatar' })); });
   for (const w of [320, 768, 1440]) {
     await pg.setViewportSize({ width: w, height: 800 });
     for (const path of ['/', '/login', '/register', '/upload', '/uploads', '/playlist/5', '/user/7', '/search?q=night']) {
