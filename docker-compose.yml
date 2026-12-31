@@ -1,7 +1,7 @@
 name: "audio-streaming"
 
-# Infrastructure for local development. auth_service and audio_service run from the IDE and read
-# their configuration from the config server.
+# Infrastructure for local development. The services run from the IDE and read their configuration
+# from the config server. The gateway can run from the IDE or from here, not both at once.
 
 services:
   config-server:
@@ -13,6 +13,23 @@ services:
       - "${CONFIG_REPO_PATH:?Set CONFIG_REPO_PATH in .env}:/config-repo"
     ports:
       - "8888:8888"
+
+  gateway:
+    build:
+      context: "."
+      dockerfile: "gateway/Dockerfile"
+    environment:
+      AUTH_SERVICE_URL: "http://host.docker.internal:8080"
+      AUDIO_SERVICE_URL: "http://host.docker.internal:8090"
+      ENGAGEMENT_SERVICE_URL: "http://host.docker.internal:8100"
+    ports:
+      - "127.0.0.1:8000:8000"
+      # not limited to loopback: on Linux, Prometheus reaches it through the Docker bridge
+      - "8001:8001"
+    extra_hosts:
+      # the services run on the host; this name is needed on Linux
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
 
   transcoder:
     build:

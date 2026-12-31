@@ -208,6 +208,8 @@ docker compose up -d transcoder
 
 # 5. API gateway
 ./gradlew :gateway:bootRun
+#    or in Docker:
+#    docker compose up -d --build gateway
 
 # 6. frontend
 cd frontend && npm install && npm run dev
@@ -236,6 +238,14 @@ Anonymous callers share one limit per IP address. Behind a proxy, set `server.fo
 ### Artist picker search
 
 `GET /api/v1/search/users?q=` on the audio service returns up to 8 users and needs a login. `q` is 2 to 50 characters and matches display names, allowing for typos. Start it with `@` to match the beginning of a username. Each user may make 120 search requests a minute (`search.rate-limit-per-minute`).
+
+---
+
+## Deploying behind the gateway
+
+- Make only port 8000 public. The services trust forwarding headers from private network addresses, so a client that reaches one directly can get around the rate limits. Keep the management ports private too.
+- If the browser loads the frontend from another origin, set `CORS_ALLOWED_ORIGINS` (comma-separated) on the three services.
+- The gateway takes the client address from the connection itself. With a load balancer in front of it, change `spring.cloud.gateway.server.webmvc.trusted-proxies`, or every client will appear to be the load balancer.
 
 ---
 
