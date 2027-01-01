@@ -68,6 +68,7 @@ spring:
     port: 5672
     username: guest
     password: guest
+    publisher-confirm-type: simple
 rsa:
   public-key: |
 ${indent(publicKey)}
@@ -90,6 +91,7 @@ s3:
   assets-bucket: music-store-assets
 CLIENT_ID: audio-service
 CLIENT_SECRET: ${clientSecret}
+spring.jpa.open-in-view: false
 `,
     // the other settings are in the service's own application.yml
     "engagement-microservice.yml": `

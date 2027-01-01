@@ -112,12 +112,16 @@ try {
 } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
+} finally {
+    // only the Spring services; printed before "down" removes the containers
     try {
-        compose("logs", "--no-color", "--tail", "150");
+        compose(
+            "logs", "--no-color", "--tail", "150",
+            "config-server", "auth-service", "audio-service", "engagement-service", "gateway", "transcoder",
+        );
     } catch {
         // Docker itself is unavailable, which the first error already says
     }
-} finally {
     if (process.env.KEEP_STACK !== "1") {
         try {
             compose("down", "--volumes", "--remove-orphans");

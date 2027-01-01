@@ -22,6 +22,8 @@ export default defineConfig({
     cwd: "..",
     url: ORIGIN,
     reuseExistingServer: false,
+    stdout: "pipe",
+    stderr: "pipe",
     env: { VITE_API_BASE_URL: "/api/v1", VITE_ENGAGEMENT_ENABLED: "true" },
   },
 });

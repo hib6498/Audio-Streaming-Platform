@@ -27,6 +27,9 @@ test("register, log in, upload, play and like", async ({ page }) => {
   const password = "correct horse battery";
   const title = `Smoke ${id}`;
 
+  page.on("console", (msg) => console.log(`[browser] ${msg.type()}: ${msg.text()}`));
+  page.on("pageerror", (err) => console.log(`[browser] ${err.message}`));
+
   await test.step("register", async () => {
     await page.goto("/register");
     await page.getByLabel("Username", { exact: true }).fill(username);
