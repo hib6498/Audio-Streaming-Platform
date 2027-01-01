@@ -13,12 +13,18 @@ export default mergeConfig(
         ? [webStorageOff]
         : [],
       include: ["src/**/*.test.{ts,tsx}"],
+      setupFiles: ["src/test/setup.ts"],
       restoreMocks: true,
       unstubGlobals: true,
       coverage: {
         include: ["src/**/*.{ts,tsx}"],
-        exclude: ["src/**/*.test.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/test/**"],
         reporter: ["text-summary", "html"],
+        thresholds: {
+          "src/api/**": { lines: 90 },
+          "src/utils/**": { lines: 90 },
+          "src/context/**": { lines: 90 },
+        },
       },
     },
   }),
