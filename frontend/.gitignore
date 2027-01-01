@@ -27,3 +27,5 @@ coverage
 e2e/.dist
 playwright-report
 test-results
+smoke/.dist
+smoke/.run

@@ -55,6 +55,15 @@ First time only: `npx playwright install chromium`.
 
 A failed test keeps a trace and a screenshot; `npx playwright show-report` opens them.
 
+## Smoke test against the real backend
+
+`npm run test:smoke` needs Docker and Git. It generates throwaway secrets and a config repository,
+starts the services from the repository's Compose files, then registers, logs in, uploads, plays and
+likes a track in the browser. Everything it created is removed afterwards.
+
+Stop your development stack first, because both use the same ports. Its data is not touched: the
+test runs as a separate Compose project. `KEEP_STACK=1 npm run test:smoke` leaves the containers up.
+
 ## What the UI covers
 
 Register, login, refresh and logout; browse tracks, artists and playlists (paged);

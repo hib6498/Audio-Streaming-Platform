@@ -1,0 +1,21 @@
+# Added on top of docker-compose.yml and docker-compose.services.yml by smoke/run.mjs.
+# The base file fixes container names, which would clash with a development stack's containers.
+services:
+  postgres:
+    container_name: "ripple-smoke-postgres"
+  rabbit-mq:
+    container_name: "ripple-smoke-rabbitmq"
+  redis:
+    container_name: "ripple-smoke-redis"
+  garage:
+    container_name: "ripple-smoke-garage"
+
+  # a clean checkout has no transcoding/.env
+  transcoder:
+    environment:
+      RABBITMQ_URL: "amqp://guest:guest@rabbit-mq:5672"
+      S3_ENDPOINT: "http://garage:3900"
+      S3_ACCESS_KEY: "${GARAGE_DEFAULT_ACCESS_KEY}"
+      S3_SECRET_KEY: "${GARAGE_DEFAULT_SECRET_KEY}"
+      S3_REGION: "garage"
+      S3_BUCKET: "music-store"
