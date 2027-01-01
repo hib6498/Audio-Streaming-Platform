@@ -12,7 +12,7 @@ npm run typecheck   # tsc -b
 npm run build       # typecheck + production build
 npm test            # unit and component tests
 npm run test:coverage # the same, with coverage; fails below the thresholds
-npm run test:e2e    # browser test against a fake backend that follows the contract
+npm run test:e2e    # browser tests against a fake backend that follows the contract
 ```
 
 ## Configuration
@@ -45,12 +45,14 @@ Notes:
 - The search box is disabled: v1 has no search endpoint.
 - Uploads: `POST /uploads`, then `PUT` straight to storage with exactly the returned headers, then `POST /uploads/{id}/complete`, then poll `GET /tracks/{id}` until `READY` or `FAILED`. The audio file is checked (type, 200 MB) before the draft is created.
 
-## Browser test
+## Browser tests
 
-`npm run test:e2e` builds the app, serves it and drives it with Playwright against
-a fake backend that answers exactly as `API_CONTRACT.md` describes (success bodies
-and error codes). First time only: `npx playwright install chromium`.
-Set `E2E_SCREENSHOTS=./shots` to also save screenshots.
+`npm run test:e2e` builds the app, serves it and runs the Playwright tests in
+`e2e/` against a fake backend (`e2e/support/backend.ts`) that answers as
+`API_CONTRACT.md` describes. Each test starts with fresh backend state.
+First time only: `npx playwright install chromium`.
+
+A failed test keeps a trace and a screenshot; `npx playwright show-report` opens them.
 
 ## What the UI covers
 
