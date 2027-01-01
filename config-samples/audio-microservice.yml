@@ -1,0 +1,44 @@
+# Copy into the config repo, fill in the <...> values and commit. Shared settings are in application.yml.
+server:
+  servlet:
+    context-path: /api/v1
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/audio_service
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+  cloud:
+    aws:
+      credentials:
+        # the same pair as GARAGE_DEFAULT_ACCESS_KEY / SECRET_KEY in the root .env
+        access-key: "{cipher}<encrypted-access-key>"
+        secret-key: "{cipher}<encrypted-secret-key>"
+      region:
+        static: garage
+      s3:
+        endpoint: http://localhost:3900
+        path-style-access-enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
+
+s3:
+  track-bucket: music-store
+  assets-bucket: music-store-assets
+
+management:
+  server:
+    port: 8091
+
+AUTH_SERVICE_BASE_URL: http://localhost:8080/api/v1
+CLIENT_ID: audio-service
+# the same value as AUDIO_SERVICE_CLIENT_SECRET in auth-microservice.yml
+CLIENT_SECRET: "{cipher}<encrypted-client-secret>"

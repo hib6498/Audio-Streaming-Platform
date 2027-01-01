@@ -1,0 +1,34 @@
+# Shared by all services. Copy into the config repo, fill in the <...> values and commit.
+spring:
+  datasource:
+    username: <db-username>
+    password: <db-password>
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: <rabbitmq-username>
+    password: <rabbitmq-password>
+    connection-timeout: 5s
+    # required: auth and audio do not start without it
+    publisher-confirm-type: simple
+
+management:
+  endpoints:
+    web.exposure.include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness.include: readinessState,db
+        dependencies.include: db,rabbit,storage,redis
+
+# public half of the signing key; the private half goes in auth-microservice.yml
+rsa:
+  public-key: |
+    -----BEGIN PUBLIC KEY-----
+    <your-public-key>
+    -----END PUBLIC KEY-----
