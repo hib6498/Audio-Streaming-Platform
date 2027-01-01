@@ -12,6 +12,7 @@ npm run typecheck   # tsc -b
 npm run build       # typecheck + production build
 npm test            # unit and component tests
 npm run test:coverage # the same, with coverage; fails below the thresholds
+npm run check:bundle  # after a build: fails if the first load exceeds its size budget
 npm run test:e2e    # browser tests against a fake backend that follows the contract
 ```
 

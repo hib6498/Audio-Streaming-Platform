@@ -54,6 +54,7 @@ export class FakeBackend {
   deletedTracks: string[] = [];
   playlistPatch: { title: string; description: string | null } | null = null;
   playlistDeleted = false;
+  avatarUpload: string | null = null;
   profilePatch: { description: string } | null = null;
 
   likes = new Set<number>();
@@ -64,7 +65,7 @@ export class FakeBackend {
     for (const origin of [API_ORIGIN, STORAGE_ORIGIN]) {
       await context.route(`${origin}/**`, (route) => this.handle(route));
     }
-    await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+    await context.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, (route) => route.abort());
   }
 
   requests(path: string | RegExp, method?: string) {
@@ -132,6 +133,12 @@ export class FakeBackend {
       return { raw: png, type: "image/png" };
     }
     if (/^\/(auth\/|users\/(me|\d+)$)/.test(path)) return this.auth(call);
+    if (path === "/users/me/avatar") {
+      const rejected = this.rejection(call);
+      if (rejected) return rejected;
+      this.avatarUpload = contentType;
+      return { status: 204 };
+    }
     return this.engagement(call) ?? this.audio(method, path, query, call, contentType);
   }
 

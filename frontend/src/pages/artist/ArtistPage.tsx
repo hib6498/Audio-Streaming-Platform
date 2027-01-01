@@ -12,7 +12,7 @@ import { getArtist } from "@/services/artistService";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
 import useAuth from "@/hooks/useAuth";
 import Layover from "@/components/Layover";
-import PhotoPreview from "./PhotoPreview";
+import PhotoPreview from "./LazyPhotoPreview";
 import { isValidImageSize } from "@/utils/imageUtils";
 import { type SelectedFile } from "./SelectedFile.type";
 import { getPlaylistsForUser } from "@/services/playlistService";

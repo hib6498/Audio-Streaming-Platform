@@ -7,7 +7,7 @@ import EntityHeader from "@/components/EntityHeader";
 import Icon from "@/components/Icon";
 import { Skeleton, StateMessage } from "@/components/State";
 import { Link } from "react-router-dom";
-import PhotoPreview from "../artist/PhotoPreview";
+import PhotoPreview from "../artist/LazyPhotoPreview";
 import useAuth from "@/hooks/useAuth";
 import { isValidImageSize } from "@/utils/imageUtils";
 import { type SelectedFile } from "../artist/SelectedFile.type";

@@ -4,6 +4,8 @@ import { cachedAda } from "./data";
 
 interface Fixtures {
   backend: FakeBackend;
+  /** Console errors a test causes on purpose. */
+  expectedErrors: RegExp[];
   signIn: (path?: string) => Promise<void>;
 }
 
@@ -12,7 +14,11 @@ export const test = base.extend<Fixtures>({
     await use(new FakeBackend());
   },
 
-  context: async ({ context, backend }, use) => {
+  expectedErrors: async ({}, use) => {
+    await use([]);
+  },
+
+  context: async ({ context, backend, expectedErrors }, use) => {
     await backend.attach(context);
     const errors: string[] = [];
     context.on("page", (page) => {
@@ -25,7 +31,8 @@ export const test = base.extend<Fixtures>({
       });
     });
     await use(context);
-    expect(errors, "console and page errors").toEqual([]);
+    const unexpected = errors.filter((error) => !expectedErrors.some((known) => known.test(error)));
+    expect(unexpected, "console and page errors").toEqual([]);
   },
 
   /** Opens `path` as a returning user, whose session is restored by a refresh. */

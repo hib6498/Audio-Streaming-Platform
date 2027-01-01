@@ -1,5 +1,4 @@
 import { makeAspectCrop, centerCrop, type Crop } from "react-image-crop";
-import imageCompression from "browser-image-compression";
 
 /**
  * Checks if the image dimensions are below the required minimum.
@@ -65,6 +64,8 @@ export async function compressImage(
       useWebWorker: true,
     };
 
+    // large, and only needed when a picture is saved
+    const { default: imageCompression } = await import("browser-image-compression");
     const compressedBlob = await imageCompression(blob, options);
     return compressedBlob;
   } catch (error) {

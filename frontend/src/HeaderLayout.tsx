@@ -1,8 +1,11 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import LoadBoundary from "./components/LoadBoundary";
 import Header from "./pages/common/Header";
 import { MusicPlayer } from "./pages/common/MusicPlayer";
 
 const HeaderLayout: React.FC = () => {
+  const { pathname } = useLocation();
+
   return (
     <div className="h-full">
       <a
@@ -18,7 +21,10 @@ const HeaderLayout: React.FC = () => {
         className="fixed inset-x-0 bottom-20 top-16 z-1 overflow-y-auto overscroll-contain focus:outline-none"
       >
         <div className="mx-auto w-full max-w-6xl px-4 pb-10 pt-6 sm:px-6">
-          <Outlet />
+          {/* inside the layout, so the header and player stay while a page loads */}
+          <LoadBoundary resetKey={pathname}>
+            <Outlet />
+          </LoadBoundary>
         </div>
       </main>
       <MusicPlayer />
