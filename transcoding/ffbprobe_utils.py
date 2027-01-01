@@ -10,10 +10,10 @@ def probe_audio(file_path: str) -> dict:
         "-select_streams", "a:0",  # assume the uploader is not gonna give a container with multiple streams
         file_path
     ], capture_output=True, text=True)
-    
+
     data = json.loads(result.stdout)
     stream = data["streams"][0]
-    
+
     return {
         "codec": stream.get("codec_name"),
         "bit_rate": int(stream.get("bit_rate", 0)),
@@ -22,20 +22,10 @@ def probe_audio(file_path: str) -> dict:
     }
 
 
-LOSSLESS_CODECS = {"flac", "wav", "alac", "aiff", "pcm_s16le", "pcm_s24le", "pcm_s32le"}
+# the output is an Ogg file, so only these can be copied into it without re-encoding
+COPYABLE_CODECS = {"opus", "vorbis"}
 TARGET_BITRATE = 128_000
 
 def should_transcode(probe: dict) -> bool:
-    codec = probe["codec"]
-    bitrate = probe["bit_rate"]
-
-    if codec in LOSSLESS_CODECS:
-        return True  # always transcode lossless
-
-    if codec == "opus" and bitrate <= TARGET_BITRATE:
-        return False  # already optimal
-
-    if bitrate <= TARGET_BITRATE:
-        return False  # lossy at low bitrate, don't degrade further
-
-    return True  # lossy but high bitrate, transcode to save bandwidth
+    # everything else is re-encoded to Opus, whatever its bitrate
+    return probe["codec"] not in COPYABLE_CODECS or probe["bit_rate"] > TARGET_BITRATE
