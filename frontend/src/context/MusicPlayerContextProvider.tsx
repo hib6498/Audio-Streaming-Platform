@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Track } from "@/api/types";
 import { messageFor } from "@/api/errors";
 import { getTrackStreamUrl } from "@/services/trackService";
@@ -6,6 +6,7 @@ import { ENGAGEMENT_ENABLED } from "@/api/urls";
 import { recordPlay } from "@/services/engagementService";
 import { advance, newListen } from "./listen";
 import MusicPlayerContext from "./MusicPlayerContext";
+import PlayerMeterContext from "./PlayerMeterContext";
 import { loadQueue, moved, newEntry, saveQueue, type QueueEntry } from "./queue";
 
 const HISTORY_LIMIT = 50;
@@ -13,7 +14,10 @@ const HISTORY_LIMIT = 50;
 const RESTART_AFTER_SECONDS = 3;
 
 export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
-  const audioRef = useRef<HTMLAudioElement>(new Audio());
+  // not useRef(new Audio()), which would construct another element on every render
+  const [element] = useState(() => new Audio());
+  const audioRef = useRef(element);
+  const playingRef = useRef(false);
   const trackRef = useRef<Track | null>(null);
   /** When the current stream URL stops working (it lives about 20 minutes). */
   const expiresAtRef = useRef<number>(0);
@@ -35,14 +39,19 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   /** Read by handlers that outlive a render. */
   const queueRef = useRef(upNext);
 
-  const updateQueue = (queue: QueueEntry[]) => {
+  const markPlaying = useCallback((value: boolean) => {
+    playingRef.current = value;
+    setPlaying(value);
+  }, []);
+
+  const updateQueue = useCallback((queue: QueueEntry[]) => {
     queueRef.current = queue;
     setUpNext(queue);
     saveQueue(queue);
-  };
+  }, []);
 
   /** Fetches a fresh URL for the current track and keeps the position. */
-  const refreshStream = async (resume: boolean) => {
+  const refreshStream = useCallback(async (resume: boolean) => {
     const current = trackRef.current;
     if (!current) return;
     const a = audioRef.current;
@@ -59,13 +68,13 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       },
       { once: true },
     );
-  };
+  }, []);
 
   useEffect(() => {
     const a = audioRef.current;
 
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
+    const onPlay = () => markPlaying(true);
+    const onPause = () => markPlaying(false);
     const onMeta = () => setDuration(a.duration);
     const onTime = () => {
       setCurrentTime(a.currentTime);
@@ -78,7 +87,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       }
     };
     const onEnd = () => {
-      setPlaying(false);
+      markPlaying(false);
       setCurrentTime(0);
       // playing it again is another listen
       listenRef.current = newListen();
@@ -110,11 +119,10 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       a.removeEventListener("error", onError);
       a.pause();
     };
-    // refreshStream only reads refs and the stable audio element.
-  }, []);
+  }, [markPlaying, refreshStream]);
 
   /** False only if the track could not be fetched. */
-  const start = async (next: Track): Promise<boolean> => {
+  const start = useCallback(async (next: Track): Promise<boolean> => {
     const a = audioRef.current;
     const request = ++requestRef.current;
     setError(null);
@@ -131,27 +139,27 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       setTrack(next);
       setCurrentTime(0);
       setDuration(0);
-      setPlaying(false);
+      markPlaying(false);
     } catch (e) {
       setError(messageFor(e, "Could not play this track."));
       return false;
     }
     await a.play().catch((e) => setError(messageFor(e, "Could not play this track.")));
     return true;
-  };
+  }, [markPlaying]);
 
-  const remember = (played: Track | null) => {
+  const remember = useCallback((played: Track | null) => {
     if (!played) return;
     historyRef.current = [...historyRef.current, played].slice(-HISTORY_LIMIT);
     setHasPrevious(true);
-  };
+  }, []);
 
-  const play = async (next: Track): Promise<void> => {
+  const play = useCallback(async (next: Track): Promise<void> => {
     const before = trackRef.current;
     if ((await start(next)) && before?.trackId !== next.trackId) remember(before);
-  };
+  }, [remember, start]);
 
-  const next = async (): Promise<void> => {
+  const next = useCallback(async (): Promise<void> => {
     // entries that no longer play, such as deleted tracks, are passed over
     while (queueRef.current.length > 0) {
       const [first, ...rest] = queueRef.current;
@@ -162,9 +170,9 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
     }
-  };
+  }, [remember, start, updateQueue]);
 
-  const previous = async (): Promise<void> => {
+  const previous = useCallback(async (): Promise<void> => {
     const a = audioRef.current;
     const earlier = historyRef.current.at(-1);
     if (!earlier || a.currentTime > RESTART_AFTER_SECONDS) {
@@ -177,79 +185,111 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     // so that "next" returns to where the listener was
     if (current) updateQueue([newEntry(current), ...queueRef.current]);
     await start(earlier);
-  };
+  }, [start, updateQueue]);
 
-  const playFromQueue = async (key: string): Promise<void> => {
+  const playFromQueue = useCallback(async (key: string): Promise<void> => {
     const entry = queueRef.current.find((queued) => queued.key === key);
     if (!entry) return;
     updateQueue(queueRef.current.filter((queued) => queued.key !== key));
     await play(entry.track);
-  };
+  }, [play, updateQueue]);
 
-  const addToQueue = (queued: Track) =>
-    updateQueue([...queueRef.current, newEntry(queued)]);
-  const queueNext = (queued: Track) =>
-    updateQueue([newEntry(queued), ...queueRef.current]);
-  const moveInQueue = (key: string, offset: number) =>
-    updateQueue(moved(queueRef.current, key, offset));
-  const removeFromQueue = (key: string) =>
-    updateQueue(queueRef.current.filter((queued) => queued.key !== key));
-  const clearQueue = () => updateQueue([]);
+  const addToQueue = useCallback(
+    (queued: Track) => updateQueue([...queueRef.current, newEntry(queued)]),
+    [updateQueue],
+  );
+  const queueNext = useCallback(
+    (queued: Track) => updateQueue([newEntry(queued), ...queueRef.current]),
+    [updateQueue],
+  );
+  const moveInQueue = useCallback(
+    (key: string, offset: number) => updateQueue(moved(queueRef.current, key, offset)),
+    [updateQueue],
+  );
+  const removeFromQueue = useCallback(
+    (key: string) => updateQueue(queueRef.current.filter((queued) => queued.key !== key)),
+    [updateQueue],
+  );
+  const clearQueue = useCallback(() => updateQueue([]), [updateQueue]);
 
   useEffect(() => {
     advanceRef.current = next;
   });
 
-  const pause = () => audioRef.current.pause();
+  const pause = useCallback(() => audioRef.current.pause(), []);
 
-  const toggle = () => {
+  const toggle = useCallback(() => {
     const a = audioRef.current;
-    if (playing) return a.pause();
+    if (playingRef.current) return a.pause();
     setError(null);
     if (Date.now() >= expiresAtRef.current - 5_000 && trackRef.current) {
       refreshStream(true).catch((e) => setError(messageFor(e, "Playback failed.")));
       return;
     }
     a.play().catch(() => setError("Playback failed."));
-  };
+  }, [refreshStream]);
 
-  const seek = (seconds: number) => {
+  const seek = useCallback((seconds: number) => {
     audioRef.current.currentTime = seconds;
     setCurrentTime(seconds);
-  };
+  }, []);
 
-  const setVolume = (vol: number) => {
+  const setVolume = useCallback((vol: number) => {
     audioRef.current.volume = vol;
     setVolumeState(vol);
-  };
+  }, []);
+
+  // most of the app reads this value, so it must not change as playback advances
+  const player = useMemo(
+    () => ({
+      track,
+      playing,
+      error,
+      play,
+      pause,
+      toggle,
+      seek,
+      setVolume,
+      upNext,
+      hasPrevious,
+      next,
+      previous,
+      addToQueue,
+      queueNext,
+      moveInQueue,
+      removeFromQueue,
+      clearQueue,
+      playFromQueue,
+    }),
+    [
+      track,
+      playing,
+      error,
+      play,
+      pause,
+      toggle,
+      seek,
+      setVolume,
+      upNext,
+      hasPrevious,
+      next,
+      previous,
+      addToQueue,
+      queueNext,
+      moveInQueue,
+      removeFromQueue,
+      clearQueue,
+      playFromQueue,
+    ],
+  );
+  const meter = useMemo(
+    () => ({ currentTime, duration, volume }),
+    [currentTime, duration, volume],
+  );
 
   return (
-    <MusicPlayerContext.Provider
-      value={{
-        track,
-        playing,
-        currentTime,
-        duration,
-        volume,
-        error,
-        play,
-        pause,
-        toggle,
-        seek,
-        setVolume,
-        upNext,
-        hasPrevious,
-        next,
-        previous,
-        addToQueue,
-        queueNext,
-        moveInQueue,
-        removeFromQueue,
-        clearQueue,
-        playFromQueue,
-      }}
-    >
-      {children}
+    <MusicPlayerContext.Provider value={player}>
+      <PlayerMeterContext.Provider value={meter}>{children}</PlayerMeterContext.Provider>
     </MusicPlayerContext.Provider>
   );
 };

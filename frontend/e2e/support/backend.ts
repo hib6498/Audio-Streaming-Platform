@@ -17,7 +17,25 @@ interface Reply {
   json?: unknown;
   raw?: Buffer;
   type?: string;
+  headers?: Record<string, string>;
 }
+
+// a browser can only seek in audio that is served in ranges
+const audioReply = (file: Buffer, range?: string): Reply => {
+  const asked = range?.match(/^bytes=(\d+)-(\d*)$/);
+  if (!asked) return { raw: file, type: "audio/wav", headers: { "accept-ranges": "bytes" } };
+  const start = Number(asked[1]);
+  const end = asked[2] ? Math.min(Number(asked[2]), file.length - 1) : file.length - 1;
+  return {
+    status: 206,
+    raw: file.subarray(start, end + 1),
+    type: "audio/wav",
+    headers: {
+      "accept-ranges": "bytes",
+      "content-range": `bytes ${start}-${end}/${file.length}`,
+    },
+  };
+};
 
 const problem = (status: number, code: string): Reply => ({
   status,
@@ -106,13 +124,14 @@ export class FakeBackend {
         };
         reply = { status: 200, raw: Buffer.alloc(0), type: "text/plain" };
       } else {
-        reply = { raw: wav(this.audioSeconds), type: "audio/wav" };
+        reply = audioReply(wav(this.audioSeconds), request.headers()["range"]);
       }
     } else {
       reply = await this.answer(call, request.headers()["content-type"] ?? "");
     }
 
     const { status = 200, json, raw, type } = reply;
+    Object.assign(headers, reply.headers);
     if (status === 204) return route.fulfill({ status, headers });
     return route.fulfill({
       status,

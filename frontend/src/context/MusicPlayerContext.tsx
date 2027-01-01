@@ -5,9 +5,6 @@ import type { QueueEntry } from "./queue";
 interface MusicPlayerContextType {
   track: Track | null;
   playing: boolean;
-  currentTime: number;
-  duration: number;
-  volume: number;
   /** Set when a stream URL could not be fetched or playback failed. */
   error: string | null;
   play: (track: Track) => Promise<void>;

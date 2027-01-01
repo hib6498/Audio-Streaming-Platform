@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Track } from "@/api/types";
 import useMusicPlayer from "@/hooks/useMusicPlayer";
+import usePlayerMeter from "@/hooks/usePlayerMeter";
 import { api, problem, server } from "@/test/server";
 import { MusicPlayerProvider } from "./MusicPlayerContextProvider";
 
@@ -56,12 +57,35 @@ beforeEach(() => {
 });
 
 const renderPlayer = () => {
-  const { result } = renderHook(() => useMusicPlayer(), { wrapper: MusicPlayerProvider });
-  // the provider keeps the first element it creates
+  const { result } = renderHook(() => ({ ...useMusicPlayer(), ...usePlayerMeter() }), {
+    wrapper: MusicPlayerProvider,
+  });
   return { result, audio: audios[0] };
 };
 
 describe("MusicPlayerProvider", () => {
+  it("does not re-render player consumers as playback advances", async () => {
+    let renders = 0;
+    const { result } = renderHook(
+      () => {
+        renders += 1;
+        return useMusicPlayer();
+      },
+      { wrapper: MusicPlayerProvider },
+    );
+    await act(() => result.current.play(track(1)));
+    const before = renders;
+
+    act(() => {
+      audios[0].currentTime = 1;
+      audios[0].fire("timeupdate");
+      result.current.setVolume(0.3);
+    });
+
+    expect(renders).toBe(before);
+    expect(audios).toHaveLength(1);
+  });
+
   it("plays, pauses, seeks and changes volume", async () => {
     const { result, audio } = renderPlayer();
     await act(() => result.current.play(track(1)));
